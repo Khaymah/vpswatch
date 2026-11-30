@@ -1,0 +1,25 @@
+# build output
+/bin/
+/dist/
+coverage.out
+*.test
+
+# local data
+*.db
+*.db-wal
+*.db-shm
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+/configs/config.yaml
+
+# editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json

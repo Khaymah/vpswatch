@@ -1,0 +1,39 @@
+version: "2"
+
+linters:
+  enable:
+    - revive
+    - errorlint
+    - gocritic
+    - misspell
+    - unconvert
+    - unparam
+    - nolintlint
+  settings:
+    revive:
+      rules:
+        - name: var-naming
+        - name: receiver-naming
+        - name: error-naming
+        - name: error-strings
+        - name: error-return
+        - name: indent-error-flow
+        - name: increment-decrement
+        - name: range
+        - name: time-naming
+        - name: unexported-return
+        - name: context-as-argument
+        - name: context-keys-type
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [unparam]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Khaymah/vpswatch

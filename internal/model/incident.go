@@ -1,0 +1,25 @@
+package model
+
+import "time"
+
+type Incident struct {
+	ID         int64        `json:"id"`
+	StartedAt  time.Time    `json:"started_at"`
+	EndedAt    time.Time    `json:"ended_at"`
+	Cause      Cause        `json:"cause"`
+	PeakCPUPct float64      `json:"peak_cpu_pct"`
+	AvgCPUPct  float64      `json:"avg_cpu_pct"`
+	BaseCPUPct float64      `json:"base_cpu_pct"`
+	AtPeak     CPUBreakdown `json:"at_peak"`
+	Culprits   []Culprit    `json:"culprits"`
+	NewProcs   []Proc       `json:"new_procs,omitempty"`
+}
+
+func (i Incident) IsOpen() bool { return i.EndedAt.IsZero() }
+
+type Culprit struct {
+	GroupKey string  `json:"group_key"`
+	Kind     Kind    `json:"kind"`
+	CPUPct   float64 `json:"cpu_pct"`
+	SharePct float64 `json:"share_pct"`
+}
