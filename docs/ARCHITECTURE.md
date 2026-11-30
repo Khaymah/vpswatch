@@ -1,8 +1,10 @@
 # المعمارية (Architecture)
 
-> **English summary:** vpswatch is a report-only monitor for a single Linux VPS: a systemd agent
+> **English summary:** vpswatch is a report-only analyzer for a single Linux VPS. A systemd agent
 > collects `/proc`, cgroup v2 and PSI data, records CPU spike incidents and per-service memory
-> breakdowns in SQLite, and serves a read-only TUI over a unix socket. It never changes the host.
+> breakdowns, and judges each service. An unprivileged web process serves a React dashboard over a
+> unix socket, reachable only through an SSH tunnel opened by `vpswatch open` with a one-time
+> launch token (ADR-0001). It never changes the host.
 
 ## الهدف
 
@@ -10,58 +12,77 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 
 1. **مين عمل الـ CPU spike؟** (spike forensics)
 2. **مين ماسك الرام فعلاً؟** (memory attribution)
-3. **إيه اللي شغال، وهل مستخدم فعلاً؟** (service inventory)
-4. **الملفات دي تبع مين، وإيه اللي بيكبر أو مهجور؟** (file audit)
+3. **إيه اللي شغال، وهل مستخدم فعلاً؟** (service inventory + verdicts)
+4. **الملفات دي تبع مين، وإيه اللي بيكبر أو مهجور أو اتغير؟** (file audit + file watch)
 
 الأداة **report + توصيات فقط**، عمرها ما بتعمل kill أو renice أو restart أو delete لأي حاجة.
 
-## الـ Processes
+## المكونات
 
 ```text
-                ┌──────────────── vpswatch-agent (systemd, 24/7) ─────────────────┐
- /proc ────────►│ collect ──Snapshot──► analyze ──Incident/Finding──► store (SQLite)│
- /sys/fs/cgroup►│    │                     ▲                                       │
- /proc/pressure►│    └──► classify ─Groups─┘                                       │
- /proc/net ────►│                 │                                                │
-                │                 ▼                                                │
-                │        ring (last N s) + live (latest view)                      │
-                │                 │                                                │
-                │             ipc/server  ── /run/vpswatch/agent.sock ──┐          │
-                └───────────────────────────────────────────────────────┼──────────┘
-                                                                        ▼
-                                                           vpswatch (TUI, over SSH)
+                 ┌─────────────── السيرفر ───────────────────────────────────────────┐
+ /proc ─────────►│ vpswatch-agent (systemd, CAP_SYS_PTRACE + CAP_DAC_READ_SEARCH)     │
+ /sys/fs/cgroup ►│   collect → classify → analyze → store (SQLite)                    │
+ /proc/pressure ►│   ring + live                                                      │
+ /proc/net ─────►│   ipc server ── /run/vpswatch/agent.sock (0660 root:vpswatch)      │
+                 │                         ▲                                          │
+                 │ vpswatch web (user vpswatch-web, من غير صلاحيات)                    │
+                 │   JSON API + React SPA (embedded) ── /run/vpswatch/web.sock (0660) │
+                 └─────────────────────────▲──────────────────────────────────────────┘
+                                           │ SSH tunnel (unix socket forwarding)
+                 ┌──────── اللابتوب ────────┴─────────┐
+                 │ vpswatch open                      │
+                 │   127.0.0.1:<random> → المتصفح     │
+                 └────────────────────────────────────┘
 ```
 
-- **vpswatch-agent:** systemd service. محتاج قراءة لكل `/proc/<pid>` ‏(`CAP_SYS_PTRACE` + `CAP_DAC_READ_SEARCH`)، مش root.
-- **vpswatch (TUI):** client للقراءة فقط، بيتكلم مع الـ socket بس، فيشتغل بأي user في group ‏`vpswatch`.
+| المكون | بيشتغل فين | صلاحياته | دوره |
+|---|---|---|---|
+| `vpswatch-agent` | السيرفر، systemd | قراءة `/proc` لكل الـ processes | الجمع والتصنيف والتحليل والتخزين |
+| `vpswatch web` | السيرفر، systemd | user عادي، بيقرا من `agent.sock` بس | الـ API والـ UI والـ sessions |
+| `vpswatch open` | اللابتوب (Windows / macOS / Linux) | — | بيفتح الـ tunnel، ويطلب launch token، ويفتح المتصفح |
+
+## الوصول والحماية (ADR-0001)
+
+1. **مفيش TCP port على السيرفر.** ‏`vpswatch web` بيسمع على unix socket بس.
+2. `vpswatch open` بيفتح SSH tunnel من port عشوائي على اللابتوب للـ socket، وبيطلب عبر SSH **launch token**: ‏128-bit، صالح 60 ثانية، ويتستخدم مرة واحدة.
+3. المتصفح بيفتح على `http://127.0.0.1:<port>/?t=<token>`، والـ token بيتبدّل بـ session cookie (HttpOnly و SameSite=Strict) ويتحرق.
+4. Host header allowlist علشان DNS rebinding. والـ session بتموت مع الـ tunnel، أو بعد 15 دقيقة idle.
+5. ‏API read-only. ‏Redaction للـ secrets في الـ cmdlines (`-p…`, `--password=`, `--token=`, `*_KEY=`). ومحتوى `.env` عمره ما يتقري، الـ metadata بس.
+6. الـ SPA بيتبني ويتعمله embed جوه الـ binary. مفيش CDN ولا third-party scripts، والـ CSP بيمنع أي مصدر خارجي.
 
 ## مسؤولية كل package
 
 | Package | مسؤول عن | ممنوع |
 |---|---|---|
-| `model` | الـ types المشتركة بين كل الطبقات | أي I/O، أي import من الـ repo، أي logic غير accessors بسيطة و text encoding |
+| `model` | الـ types المشتركة | أي I/O، أي import من الـ repo |
 | `collect` | قراءة الـ kernel (`/proc`, cgroup, PSI, sockets) | أي حكم أو تحليل |
-| `classify` | تحديد `Kind` لكل process وتجميعهم في `Group` | قراءة `/proc` مباشرة |
-| `analyze` | spike detection، incidents، memory breakdown، rules | أي I/O، لازم يكون pure |
-| `ring` / `live` | آخر N ثانية في الرام + آخر view للـ IPC | — |
-| `store` | SQLite: incidents، samples، rollups | — |
-| `ipc` | الـ protocol والـ server والـ client | — |
-| `tui` | الواجهة | import لـ `collect` أو `store` أو `classify` أو `analyze` |
+| `classify` | تحديد `Kind` وتجميع الـ processes في `Group` | قراءة `/proc` مباشرة |
+| `analyze` | spike detection و incidents و memory breakdown و rules | أي I/O، لازم يكون pure |
+| `redact` | شيل الـ secrets من الـ cmdlines والـ env قبل ما تخرج من الـ agent | — |
+| `ring` / `live` | آخر N ثانية في الرام + آخر view | — |
+| `store` | SQLite: incidents و samples و rollups | — |
+| `ipc` | الـ protocol والـ server والـ client بين الـ agent والـ web | — |
+| `web` | ‏HTTP handlers و launch tokens و sessions و host check، وبيعمل serve للـ SPA | import لـ `collect` أو `store` أو `classify` أو `analyze` |
+| `opener` | جانب اللابتوب: ‏ssh tunnel و token و فتح المتصفح | — |
+| `ui/` (مش Go) | ‏React SPA ‏(Vite + TypeScript)، بيتبني بـ bun، والـ `dist` بيتعمله embed | يكلم أي حاجة غير `/api` |
 
-## قواعد الاعتماد بين الـ packages
+## قواعد الاعتماد
 
 ```text
 model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
        ◄── classify ◄──┤
        ◄── analyze  ◄──┤
+       ◄── redact   ◄──┤
        ◄── store    ◄──┤
        ◄── ring/live◄──┤
-       ◄── ipc      ◄──┴── tui ◄── cmd/vpswatch
+       ◄── ipc      ◄──┴── web ◄── cmd/vpswatch (web | open | status)
+                                    opener ◄──┘
 ```
 
 1. `model` مش بيعمل import لأي package من الـ repo.
-2. `tui` بيتكلم مع الـ agent عن طريق `ipc` بس.
-3. `analyze` بياخد `model` ويرجّع `model`، ويتختبر بـ fixtures مش بـ `/proc` حقيقي.
+2. `web` بيتكلم مع الـ agent عن طريق `ipc` بس، علشان كده بيشتغل من غير صلاحيات.
+3. `analyze` بياخد `model` ويرجّع `model`، ويتختبر بـ fixtures.
 4. `collect` بيقرا من filesystem root ‏(`Source`) علشان الاختبارات تشتغل على `testdata/proc`.
 5. الـ wiring بيحصل في `cmd/*` بس.
 
@@ -69,42 +90,44 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 | القرار | السبب |
 |---|---|
-| `ProcKey = PID + StartTime` | الـ kernel بيعيد استخدام الـ PIDs. ‏`StartTime` هو field 22 في `/proc/<pid>/stat` (clock ticks من الـ boot) وبيفرّق بينهم |
-| `CPUBreakdown.BusyPct()` من غير iowait و steal | الـ spike اللي سببه disk بطيء أو hypervisor مش process بيحرق CPU، والـ incident لازم يفرّق |
-| `Group.CPUPct` من `cpu.stat` بتاع الـ cgroup | بيشمل الـ children اللي ماتت جوه الـ interval ومتشافتش في الـ sampling |
-| `Group.Key` | ‏`<unit>` للـ systemd units (مثلاً `postgresql.service`)، و `exe:<path>` للـ processes اللي من غير unit |
-| `MemBreakdown.AnonBytes` | ده الرقم اللي بنحكم بيه على الخدمة. ‏`FileBytes` عبارة عن page cache قابل للتحرير |
-| `MemBreakdown.PSSBytes` | بيتقري كل 10s مش كل ثانية، لأن قراية `smaps_rollup` مكلفة |
-| `Proc` rates | بتتحسب من الـ sample اللي قبلها لنفس الـ `ProcKey`، وبتبقى صفر أول مرة نشوف الـ process |
-| `Kind` من نوع `string` | أغلب الأنواع جاية من `signatures.yaml` ومحتاجة تزيد من غير recompile |
-| `Verdict` / `Cause` من نوع `uint8` | ثابتة ومربوطة بـ logic في الكود. بتتعمل encode في الـ JSON كأسماء |
-| `Incident.EndedAt` بصفر | معناه إن الـ incident لسه مفتوح (`IsOpen()`) |
-| `Incident.NewProcs` بيتحفظ كامل (`[]Proc`) | الـ processes دي غالباً هتكون ماتت وقت ما حد يبص على الـ incident |
-| `Snapshot.NewProcs` / `ExitedProcs` | نسبةً للـ snapshot اللي قبله |
-| `Pressure.Full*` على CPU | الـ kernels القديمة مش بتطلّعها على مستوى الـ host، فبتفضل صفر |
+| `ProcKey = PID + StartTime` | الـ kernel بيعيد استخدام الـ PIDs. ‏`StartTime` هو field 22 في `/proc/<pid>/stat` وبيفرّق بينهم |
+| `CPUBreakdown.BusyPct()` من غير iowait و steal | الـ spike اللي سببه disk أو hypervisor مش process بيحرق CPU، والـ incident لازم يفرّق |
+| `Group.CPUPct` من `cpu.stat` بتاع الـ cgroup | بيشمل الـ children اللي ماتت جوه الـ interval |
+| `Group.Key` | ‏`<unit>` للـ systemd units، و `exe:<path>` للباقي |
+| `MemBreakdown.AnonBytes` | الرقم اللي بنحكم بيه. ‏`FileBytes` عبارة عن page cache قابل للتحرير |
+| `MemBreakdown.PSSBytes` | بيتقري كل 10s، لأن `smaps_rollup` مكلف |
+| `Proc` rates | بتتحسب من الـ sample اللي قبلها لنفس الـ `ProcKey`، وبتبقى صفر أول مرة |
+| `Kind` من نوع `string` | الأنواع جاية من `signatures.yaml` |
+| `Verdict` / `Cause` من نوع `uint8` | ثابتة، وبتتعمل encode في الـ JSON كأسماء |
+| `Incident.EndedAt` بصفر | الـ incident لسه مفتوح (`IsOpen()`) |
+| `Incident.NewProcs` بيتحفظ كامل | الـ processes دي غالباً هتكون ماتت وقت ما حد يبص |
+| `Pressure.Full*` على CPU | الـ kernels القديمة مش بتطلّعها، فبتفضل صفر |
 
 ## نموذج التشغيل
 
 | Goroutine | Tick | الشغل |
 |---|---|---|
 | collector (fast) | 1s | ‏host stat و cgroup stats و process stat |
-| collector (slow) | 10s | ‏PSS (`smaps_rollup`) و sockets و cmdline للـ processes الجديدة |
+| collector (slow) | 10s | ‏PSS و sockets و cmdline للـ processes الجديدة |
 | analyzer | كل snapshot | ‏spike detection ← incidents |
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
 | ipc server | لكل connection | بيقرا من `live` تحت RWMutex |
 
+الـ UI بيعمل poll على `/api/live` كل 2s. مفيش WebSocket في v1، لأن الـ poll كفاية لمستخدم واحد.
+
 ### ليه cgroup accounting
 
-الـ sampling على `/proc` مش بيشوف الـ processes اللي عمرها أقل من tick (cron jobs، build scripts، forks). لكن `usage_usec` في `cpu.stat` بتاع كل cgroup بيشمل CPU الـ children اللي خلصت، فالـ CPU لكل خدمة بيطلع دقيق حتى لو الـ processes نفسها متشافتش.
+الـ sampling على `/proc` مش بيشوف الـ processes اللي عمرها أقل من tick. لكن `usage_usec` في `cpu.stat` بيشمل CPU الـ children اللي خلصت، فالـ CPU لكل خدمة بيطلع دقيق.
 
 ### ليه iowait و steal منفصلين
 
-على VPS، "CPU 80%" ممكن يبقى الـ hypervisor بيسحب وقت (`steal`)، أو الـ disk بطيء (`iowait`)، وفي الحالتين مفيش process محلي بيحرق CPU. كل incident بيتسجل معاه `Cause` علشان التقرير يقول السبب.
+على VPS، "CPU 80%" ممكن يبقى hypervisor steal أو disk wait. كل incident بيتسجل معاه `Cause`.
 
-## Budget الأداة نفسها
+## Budget
 
-- ‏RAM أقل من 30MB، و CPU أقل من 1% مع حوالي 300 process.
-- الـ systemd unit بيشغّلها بـ `Nice=10` و `IOSchedulingClass=idle` و `MemoryMax=100M`.
+- ‏`vpswatch-agent`: ‏RAM أقل من 30MB، و CPU أقل من 1% مع حوالي 300 process.
+- ‏`vpswatch web`: ‏RAM أقل من 20MB وهو idle.
+- الـ systemd units بتشغّلهم بـ `Nice=10` و `IOSchedulingClass=idle` و `MemoryMax`.
 
 ## المكتبات
 
@@ -112,12 +135,16 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 |---|---|---|
 | `/proc` | `github.com/prometheus/procfs` | ناضجة، وبتغطي smaps_rollup و PSI |
 | cgroup v2 | reader داخلي صغير | المكتبات الموجودة تقيلة أو v1 بس |
-| SQLite | `modernc.org/sqlite` | ‏pure Go، و `CGO_ENABLED=0`، يعني static binary |
-| TUI | `bubbletea` + `lipgloss` + `bubbles` | |
+| SQLite | `modernc.org/sqlite` | ‏pure Go، و `CGO_ENABLED=0` |
+| HTTP | `net/http` (Go 1.22+ routing) | مفيش داعي لـ framework |
+| UI | React + Vite + TypeScript، بيتبني بـ bun | الـ default بتاع الـ owner للـ dashboards |
+| UI design | Aurora Dark tokens + reference prototype | الـ prototype المعتمد |
 | Config | `gopkg.in/yaml.v3` | |
 
 ## المراحل
 
-1. **Phase 1:** ‏collector و classifier و spike forensics و memory breakdown و IPC و TUI (overview و services و incidents).
-2. **Phase 2:** ‏SQLite history و rollups و baselines، والـ rules engine (leak و spin و idle hog و over-provisioned و fd leak و starved و crash loop)، والـ service inventory (systemd و cron و timers و ports و nginx vhosts).
-3. **Phase 3:** ‏file audit (ownership و growth و staleness و waste)، والـ alerts (Telegram/webhook)، وشرح بالـ LLM اختياري.
+التفاصيل والـ checkboxes في `.agents/plans/vpswatch-v1/plan.md`.
+
+1. **Phase 1، Forensics:** ‏collector و classifier و spike detection و memory breakdown و redaction و IPC و web + الوصول عبر SSH، وصفحات Dashboard و CPU Forensics و Memory.
+2. **Phase 2، Services intelligence:** ‏SQLite history و rollups و ranges، والـ baselines، والـ rules (leak و idle و orphan و dead و over-provisioned و crash loop)، وصفحتي Services و System Health.
+3. **Phase 3، Files + alerts:** ‏file audit (ownership و growth و staleness و waste و deleted-open)، و file change watch، و Recent events، و Telegram alerts، وصفحة Settings (للقراءة فقط في v1).

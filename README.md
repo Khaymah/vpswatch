@@ -25,7 +25,7 @@
 make build-linux
 ```
 
-الـ binaries بتطلع في `bin/linux-amd64/` و `bin/linux-arm64/`: ‏`vpswatch-agent` (الـ daemon) و `vpswatch` (الـ TUI).
+الـ binaries بتطلع في `bin/linux-amd64/` و `bin/linux-arm64/`: ‏`vpswatch-agent` (الـ daemon) و `vpswatch` (‏`web` على السيرفر و `open` على اللابتوب).
 
 ## متطلبات السيرفر
 

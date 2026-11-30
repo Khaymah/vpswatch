@@ -8,7 +8,7 @@
 
 كل مفهوم ليه اسم واحد بس في كل الطبقات.
 
-| المفهوم | Go type | SQL | JSON / IPC | TUI label | ممنوع نسميه |
+| المفهوم | Go type | SQL | JSON / IPC | UI label | ممنوع نسميه |
 |---|---|---|---|---|---|
 | السيرفر ككل | `Host` | — | `host` | Host | system, machine, server |
 | process واحد | `Proc` | — | `proc` | Process | task, job |
@@ -22,7 +22,7 @@
 | حكم على خدمة | `Finding` | `findings` | `finding` | Finding | issue, problem |
 | نتيجة الحكم | `Verdict` | `verdict` | `verdict` | Status | status, level |
 
-استخدمنا `Group` بدل `Service` لأن مش كل مجموعة تبقى systemd unit؛ فيه processes متجمعة بالـ executable، وفيه cron jobs و user sessions. لكن الـ TUI بيعرضها "Service" لأن ده الاسم اللي المستخدم بيفكر بيه.
+استخدمنا `Group` بدل `Service` لأن مش كل مجموعة تبقى systemd unit؛ فيه processes متجمعة بالـ executable، وفيه cron jobs و user sessions. لكن الـ UI بيعرضها "Service" لأن ده الاسم اللي المستخدم بيفكر بيه.
 
 ## التسمية في Go
 
@@ -47,11 +47,11 @@
 ## الملفات
 
 - ‏`snake_case.go`، واسمه هو المفهوم الوحيد اللي جواه (`smaps_rollup.go`، `cpu_stat.go`).
-- ملف لكل kernel source في `collect`، وملف لكل شاشة في `tui/views`.
+- ملف لكل kernel source في `collect`، وملف لكل صفحة في `ui/src/pages`.
 - حد مرن حوالي **300 سطر**. لو عدّاه يتقسم حسب المفهوم، مش حسب الحجم.
 - الـ test جنب الملف: `cgroup.go` ← `cgroup_test.go`.
 - الـ fixtures في `testdata/` الخاص بالـ package.
-- الكود الخاص بـ Linux عليه `//go:build linux`، ومعاه ملف `_other.go` بيرجّع `ErrUnsupported` علشان الـ TUI يتبني على macOS.
+- الكود الخاص بـ Linux عليه `//go:build linux`، ومعاه ملف `_other.go` بيرجّع `ErrUnsupported` علشان `vpswatch open` يتبني على Windows و macOS.
 - مسؤولية كل package وممنوعاته متوثقة في `docs/ARCHITECTURE.md`، مش في `doc.go`.
 
 ## الـ Comments
