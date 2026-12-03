@@ -155,7 +155,7 @@ func (a *agent) runFileAudit(ctx context.Context) {
 		defer cancel()
 		audit := auditor.Run(actx, owners, snap.Groups, now)
 		audit.Databases = files.Databases(actx, fsys)
-		audit.SlowQueries = files.SlowQueries(fsys, now)
+		audit.SlowQueries = files.SlowQueries(fsys, now, audit.Databases)
 		if a.store != nil {
 			if old, err := a.store.PathSizesBetween(ctx, now.Add(-8*day), now.Add(-6*day)); err == nil {
 				files.ApplyGrowth(audit.Paths, old)

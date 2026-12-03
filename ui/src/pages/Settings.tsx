@@ -54,19 +54,19 @@ function Editable({ view }: { view: SettingsView }) {
     <div className="settings-page">
       <p className="page-intro">{t("settings.intro")}</p>
       <Notices view={view} />
-      <div className="settings-group" key={epoch}>
-        <Locked off={off}>
+      <div className="settings-group">
+        <Locked off={off} key={`main-${epoch}`}>
           <ChannelsSection view={view} />
           <NotificationsSection view={view} />
         </Locked>
-        <LanguageSection view={view} readOnly={off} />
+        <LanguageSection view={view} readOnly={off} key={`lang-${epoch}`} />
         <details className="advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
           <summary>
             <b>{t("settings.advanced")}</b>
             <span>{t("settings.advancedHelp")}</span>
           </summary>
           <div className="settings-group">
-            <Locked off={off}>
+            <Locked off={off} key={`more-${epoch}`}>
               <ProjectsSection view={view} />
               <IgnoredSection view={view} />
               <AISection view={view} />

@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,7 +20,10 @@ const (
 	slowLineBytes = 4 << 10
 	slowWindow    = 24 * time.Hour
 	maxSlowDBs    = 20
+	maxSlowSecs   = 86400
 )
+
+var slowDBNameRe = regexp.MustCompile(`^[A-Za-z0-9_$.-]{1,64}$`)
 
 var slowLogFixed = []string{"/var/log/mysql/mysql-slow.log", "/var/log/mysql/mariadb-slow.log", "/var/log/mysql/slow.log", "/var/log/mysql-slow.log"}
 
@@ -41,16 +46,28 @@ func slowField(line, key string) (string, bool) {
 	return f[0], true
 }
 
-func slowDBName(s string) string {
-	return model.PlainText(strings.Trim(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), ";")), "`"), 64)
+func slowDBName(s string, known map[string]bool) string {
+	name := strings.Trim(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), ";")), "`")
+	if !slowDBNameRe.MatchString(name) || (known != nil && !known[name]) {
+		return ""
+	}
+	return name
 }
 
-func ParseSlowLog(r io.Reader, now time.Time) model.SlowQueries {
+func slowSeconds(v string) float64 {
+	sec, err := strconv.ParseFloat(v, 64)
+	if err != nil || math.IsNaN(sec) || math.IsInf(sec, 0) || sec < 0 || sec > maxSlowSecs {
+		return 0
+	}
+	return sec
+}
+
+func ParseSlowLog(r io.Reader, now time.Time, known map[string]bool) model.SlowQueries {
 	out := model.SlowQueries{Known: true, Databases: []model.SlowDatabase{}}
 	byDB := map[string]*model.SlowDatabase{}
 	totals := map[string]float64{}
 	var cur slowEntry
-	open, db := false, ""
+	open, body, db := false, false, ""
 	flush := func() {
 		if !open {
 			return
@@ -90,28 +107,30 @@ func ParseSlowLog(r io.Reader, now time.Time) model.SlowQueries {
 		if len(line) > 0 && !long && bytes.IndexByte(line, 0) < 0 {
 			s := strings.TrimRight(string(line), "\r\n")
 			switch {
+			case strings.HasPrefix(s, "# Time:"), strings.HasPrefix(s, "# User@Host:"):
+				flush()
+				body = false
 			case strings.HasPrefix(s, "# Query_time:"):
 				flush()
-				cur, open = slowEntry{db: db}, true
+				cur, open, body = slowEntry{db: db}, true, false
 				if v, ok := slowField(s, "Query_time:"); ok {
-					cur.seconds, _ = strconv.ParseFloat(v, 64)
+					cur.seconds = slowSeconds(v)
 				}
 				if v, ok := slowField(s, "Rows_examined:"); ok {
 					cur.rowsExamined, _ = strconv.ParseUint(v, 10, 64)
 				}
-			case strings.HasPrefix(s, "# Schema:"):
-				if v, ok := slowField(s, "Schema:"); ok && v != "QC_hit:" {
-					db = slowDBName(v)
+			case !body && (strings.HasPrefix(s, "# Schema:") || strings.HasPrefix(s, "# Thread_id:")):
+				if v, ok := slowField(s, "Schema:"); ok {
+					db = slowDBName(v, known)
 					if open {
 						cur.db = db
 					}
 				}
-			case len(s) > 4 && strings.EqualFold(s[:4], "use "):
-				db = slowDBName(s[4:])
-				if open {
-					cur.db = db
-				}
-			case open && strings.HasPrefix(s, "SET timestamp="):
+			case open && !body && len(s) > 4 && strings.EqualFold(s[:4], "use "):
+				db = slowDBName(s[4:], known)
+				cur.db = db
+			case open && !body && strings.HasPrefix(s, "SET timestamp="):
+				body = true
 				sec, _ := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(s, "SET timestamp="), ";"), 10, 64)
 				if sec > 0 {
 					cur.at = time.Unix(sec, 0)
@@ -156,17 +175,21 @@ func slowLogCandidates(fsys FS) []string {
 	return append(out, slowLogFixed...)
 }
 
-func SlowQueries(fsys FS, now time.Time) model.SlowQueries {
+func SlowQueries(fsys DirFS, now time.Time, databases []model.Database) model.SlowQueries {
+	known := map[string]bool{}
+	for _, d := range databases {
+		if d.Engine == engineMySQL {
+			known[d.Name] = true
+		}
+	}
 	for _, p := range slowLogCandidates(fsys) {
-		if _, err := fsys.Readlink(p); err == nil {
-			continue
-		}
-		fi, err := fsys.Stat(p)
-		if err != nil || !fi.Mode().IsRegular() {
-			continue
-		}
-		f, err := fsys.Open(p)
+		f, err := openRegular(fsys.path(p))
 		if err != nil {
+			continue
+		}
+		fi, err := f.Stat()
+		if err != nil {
+			_ = f.Close()
 			continue
 		}
 		if fi.Size() > slowTailBytes {
@@ -175,7 +198,7 @@ func SlowQueries(fsys FS, now time.Time) model.SlowQueries {
 				continue
 			}
 		}
-		out := ParseSlowLog(io.LimitReader(f, slowTailBytes), now)
+		out := ParseSlowLog(io.LimitReader(f, slowTailBytes), now, known)
 		_ = f.Close()
 		out.File = p
 		return out

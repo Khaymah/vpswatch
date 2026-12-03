@@ -35,6 +35,7 @@ var (
 	jwtRe      = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}(\.[A-Za-z0-9_-]*)?`)
 	homeRe     = regexp.MustCompile(`/(home|Users)/[^/\s"':]+`)
 	ipRe       = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b|(?i)\b[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,7}\b|::[0-9a-f]{1,4}\b`)
+	sqlRe      = regexp.MustCompile(`(?i)\(SQL: .*$`)
 	codePathRe = regexp.MustCompile(`(/[A-Za-z0-9_.@-]{1,40}){2,12}\.(php|js|mjs|cjs|ts|tsx|jsx|vue|py|rb|go|java|json|html|twig|sql|sh)\b`)
 	quotedRe   = regexp.MustCompile(`"[^"]*"|'[^']*'|` + "`[^`]*`")
 	tokenRe    = regexp.MustCompile(`\b[A-Za-z0-9_+/=-]{16,}\b`)
@@ -54,6 +55,7 @@ func Mask(line string) string {
 		}
 		s = next
 	}
+	s = sqlRe.ReplaceAllString(s, "(SQL: …)")
 	s = urlRe.ReplaceAllString(s, "<url>")
 	s = jwtRe.ReplaceAllString(s, "<token>")
 	s = awsKeyRe.ReplaceAllString(s, "<token>")
@@ -86,14 +88,37 @@ func Mask(line string) string {
 	return model.PlainText(s, maxMessage)
 }
 
+var (
+	userContentDirs = map[string]bool{"uploads": true, "upload": true, "storage": true, "files": true, "media": true, "tmp": true, "temp": true, "cache": true, "sessions": true, "attachments": true, "documents": true, "users": true, "user": true, "avatars": true, "private": true}
+	siteLogRoots    = []string{"/var/log/nginx/", "/www/wwwlogs/"}
+	sharedLogNames  = map[string]bool{"error.log": true, "nginx_error.log": true, "access.log": true}
+)
+
 func cleanCodePath(p string) string {
 	segs := strings.Split(p, "/")
 	for i, seg := range segs {
-		if len(seg) >= 16 && strings.ContainsAny(seg, "0123456789") {
+		switch {
+		case userContentDirs[strings.ToLower(seg)] && i < len(segs)-1:
+			return strings.Join(segs[:i+1], "/") + "/…"
+		case ipRe.MatchString(seg):
+			segs[i] = "<ip>"
+		case len(seg) >= 16 && strings.ContainsAny(seg, "0123456789"):
 			segs[i] = "<token>"
 		}
 	}
 	return strings.Join(segs, "/")
+}
+
+func SiteLogPath(p string) bool {
+	if !strings.HasSuffix(p, ".log") || strings.Contains(p, "/../") || sharedLogNames[p[strings.LastIndexByte(p, '/')+1:]] {
+		return false
+	}
+	for _, root := range siteLogRoots {
+		if strings.HasPrefix(p, root) && !strings.Contains(p[len(root):], "/") {
+			return true
+		}
+	}
+	return false
 }
 
 func looksLikeError(masked string) bool {

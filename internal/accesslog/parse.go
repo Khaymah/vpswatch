@@ -134,7 +134,7 @@ func requestMillis(fields string) (int, bool) {
 			v, named = strings.CutPrefix(f, "request_time=")
 		}
 		dot := strings.IndexByte(v, '.')
-		if dot < 1 || len(v)-dot-1 != 3 {
+		if dot < 1 || len(v)-dot-1 != 3 || strings.ContainsAny(v, "eE+-xX") {
 			if named {
 				return 0, false
 			}

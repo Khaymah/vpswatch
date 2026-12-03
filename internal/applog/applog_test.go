@@ -140,17 +140,40 @@ func TestSiteErrors_NginxLinesWithoutVisitorData(t *testing.T) {
 
 func TestMask_KeepsSourceFilePathsButNotTokens(t *testing.T) {
 	cases := map[string]string{
-		"TypeError: x is undefined at /var/www/shop-api/src/orders.js:88:14":           "TypeError: x is undefined at /var/www/shop-api/src/orders.js:N:N",
-		"Error in /srv/app/cache/3f9a8b7c6d5e4f3a2b1c0d9e/compiled.php on line 7":      "Error in /srv/app/cache/<token>/compiled.php on line N",
-		"Error: upload failed for /home/maria/site/storage/app/report.json":            "Error: upload failed for /home/<user>/site/storage/app/report.json",
-		"Error: bad session Zm9vYmFyYmF6cXV4L2FiYy8xMjM0NTY3ODkw rejected":             "Error: bad session <token> rejected",
-		"Error: token=/etc/keys/prod/private.json could not be read":                   "Error: token=<secret> could not be read",
-		`Error: cannot open "/var/www/clients/acme/secret-plan.php" for reading`:       `Error: cannot open "…" for reading`,
-		"Error: fetch https://api.example.com/v1/users/list.json?key=abc failed twice": "Error: fetch <url> failed twice",
+		"TypeError: x is undefined at /var/www/shop-api/src/orders.js:88:14":                                   "TypeError: x is undefined at /var/www/shop-api/src/orders.js:N:N",
+		"Error in /srv/app/views/3f9a8b7c6d5e4f3a2b1c0d9e/compiled.php on line 7":                              "Error in /srv/app/views/<token>/compiled.php on line N",
+		"Error in /srv/app/cache/3f9a8b7c6d5e4f3a2b1c0d9e/compiled.php on line 7":                              "Error in /srv/app/cache/… on line N",
+		"Warning: cannot read /www/wwwroot/site/uploads/john.smith.cv/x.php":                                   "Warning: cannot read /www/wwwroot/site/uploads/…",
+		"Warning: include failed for /srv/mirror/10.0.0.1/x.php":                                               "Warning: include failed for /srv/mirror/<ip>/x.php",
+		`SQLSTATE[23000]: Integrity constraint violation (SQL: insert into users (name) values (Mohamed Ali))`: "SQLSTATE[N]: Integrity constraint violation (SQL: …)",
+		"Error: upload failed for /home/maria/site/storage/app/report.json":                                    "Error: upload failed for /home/<user>/site/storage/…",
+		"Error: bad session Zm9vYmFyYmF6cXV4L2FiYy8xMjM0NTY3ODkw rejected":                                     "Error: bad session <token> rejected",
+		"Error: token=/etc/keys/prod/private.json could not be read":                                           "Error: token=<secret> could not be read",
+		`Error: cannot open "/var/www/clients/acme/secret-plan.php" for reading`:                               `Error: cannot open "…" for reading`,
+		"Error: fetch https://api.example.com/v1/users/list.json?key=abc failed twice":                         "Error: fetch <url> failed twice",
 	}
 	for in, want := range cases {
 		if got := Mask(in); got != want {
 			t.Errorf("Mask(%q)\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+func TestSiteLogPath_OnlyPerSiteLogsUnderKnownFolders(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/www/wwwlogs/shop.example.com.error.log": true,
+		"/var/log/nginx/shop.error.log":           true,
+		"/var/log/nginx/error.log":                false,
+		"/www/wwwlogs/nginx_error.log":            false,
+		"/var/log/nginx/sub/shop.error.log":       false,
+		"/var/log/auth.log":                       false,
+		"/etc/shadow":                             false,
+		"/var/log/nginx/../auth.log":              false,
+		"/www/wwwlogs/shop.error":                 false,
+		"":                                        false,
+	} {
+		if got := SiteLogPath(p); got != want {
+			t.Errorf("SiteLogPath(%q) = %v", p, got)
 		}
 	}
 }

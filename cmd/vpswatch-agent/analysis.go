@@ -185,7 +185,7 @@ func (a *agent) siteErrorLogs(app model.App) []string {
 	}
 	shared, own := map[string]bool{}, map[string]bool{}
 	for _, v := range a.view.Inventory().Vhosts {
-		if v.ErrorLog == "" {
+		if !applog.SiteLogPath(v.ErrorLog) {
 			continue
 		}
 		if mine[v.File] {
