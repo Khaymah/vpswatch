@@ -37,6 +37,7 @@ type InsightsInput struct {
 	DiskTrend []model.HostPoint
 	Channels  []model.ChannelStatus
 	Ignored   map[string]bool
+	Posture   model.Posture
 }
 
 var severityWeight = map[string]float64{model.SeverityCritical: 100, model.SeverityWarning: 50, model.SeverityInfo: 10}
@@ -70,6 +71,9 @@ func Insights(in InsightsInput) []model.Insight {
 	}
 	for _, c := range in.Channels {
 		add(notifyFailed(c))
+	}
+	for _, i := range SecurityInsights(in.Now, in.Posture, in.Apps) {
+		add(i, true)
 	}
 	byGroup := AppOfGroup(in.Apps)
 	for _, f := range in.Findings {
