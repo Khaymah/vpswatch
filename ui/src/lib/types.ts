@@ -235,3 +235,60 @@ export interface MemReport {
   unattributed_bytes: number;
   groups: GroupMem[] | null;
 }
+
+export interface PathUsage {
+  path: string;
+  group_key?: string;
+  source: string;
+  bytes: number;
+  files: number;
+  growth_bytes_7d: number;
+  has_growth: boolean;
+  newest_mod_at?: string;
+  last_access_at?: string;
+  atime_mode: string;
+  truncated: boolean;
+}
+
+export interface Waste {
+  kind: string;
+  path: string;
+  group_key?: string;
+  bytes: number;
+  detail: string;
+}
+
+export interface FileAudit {
+  at: string;
+  duration_ns: number;
+  paths: PathUsage[] | null;
+  waste: Waste[] | null;
+  reclaimable_bytes: number;
+  errors?: string[] | null;
+}
+
+export type Severity = "info" | "warning" | "critical";
+
+export interface VpsEvent {
+  id: number;
+  at: string;
+  kind: string;
+  severity: Severity;
+  group_key?: string;
+  path?: string;
+  detail: string;
+}
+
+export interface AppConfig {
+  agent: Record<string, string | number | null>;
+  spike: Record<string, number>;
+  web: Record<string, string | number>;
+  store: Record<string, string | number>;
+  files: { audit_every_ns: number; max_entries: number; watch_paths: string[] | null; watch_debounce_ns: number; max_watches: number };
+  alerts: {
+    min_severity: string;
+    cooldown_ns: number;
+    max_per_hour: number;
+    telegram: { enabled: boolean; credential_file: string; chat_id: string; api_url: string };
+  };
+}

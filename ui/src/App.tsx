@@ -7,6 +7,9 @@ import { CpuForensics } from "./pages/CpuForensics";
 import { Memory } from "./pages/Memory";
 import { Services } from "./pages/Services";
 import { Health } from "./pages/Health";
+import { Files } from "./pages/Files";
+import { Events } from "./pages/Events";
+import { Settings } from "./pages/Settings";
 import { Soon } from "./pages/Soon";
 import { SessionEnded } from "./pages/SessionEnded";
 
@@ -24,6 +27,12 @@ function Routes() {
       return <Services />;
     case "/health":
       return <Health />;
+    case "/files":
+      return <Files />;
+    case "/events":
+      return <Events />;
+    case "/settings":
+      return <Settings />;
     default: {
       const item = NAV.find((n) => n.to === path);
       return <Soon label={item?.label ?? null} />;

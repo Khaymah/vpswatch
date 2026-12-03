@@ -97,3 +97,21 @@ export function uptime(iso: string): string {
   if (isZeroTime(iso)) return "unknown";
   return durationSec((Date.now() - new Date(iso).getTime()) / 1000);
 }
+
+export function durNs(ns: number): string {
+  if (!Number.isFinite(ns) || ns <= 0) return "0";
+  if (ns < 1e6) return `${Math.round(ns / 1e3)}µs`;
+  if (ns < 1e9) return `${Math.round(ns / 1e6)}ms`;
+  const s = ns / 1e9;
+  if (s < 60) return `${+s.toFixed(1)}s`;
+  const m = s / 60;
+  if (m < 60) return `${+m.toFixed(1)}m`;
+  const h = m / 60;
+  if (h < 48) return `${+h.toFixed(1)}h`;
+  return `${+(h / 24).toFixed(1)}d`;
+}
+
+export function signedBytes(n: number): string {
+  if (n === 0) return "0 B";
+  return `${n > 0 ? "+" : "−"}${bytes(Math.abs(n))}`;
+}

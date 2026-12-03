@@ -4,7 +4,8 @@ import { CpuHistoryCard } from "../components/CpuHistoryCard";
 import { Icon } from "../components/Icon";
 import { CauseBadge, KindTag, StackBar, Track, VerdictBadge, VERDICT_RANK } from "../components/Parts";
 import { Link } from "../lib/router";
-import { useFindings, useIncidents, useLive, useMemory } from "../lib/hooks";
+import { EVENT_KINDS, EventDetail, EventTarget, SEVERITY_RANK, SeverityBadge } from "../components/EventParts";
+import { useEvents, useFindings, useIncidents, useLive, useMemory } from "../lib/hooks";
 import { activePct, busyPct, bytes, incidentDuration, isOpen, isZeroTime, num, pct, relative } from "../lib/format";
 import type { Incident, Live } from "../lib/types";
 
@@ -231,6 +232,38 @@ function Findings() {
   );
 }
 
+function RecentEvents() {
+  const events = useEvents("24h", 50);
+  return (
+    <Card title="Recent events" icon="events" linkTo="/events" linkLabel="Events">
+      <Async state={events} isEmpty={(l) => l.length === 0} emptyTitle="No events in the last 24h" emptyHint="Incidents, findings, failed units and file changes show up here." skeletonHeight={160}>
+        {(list) => (
+          <div className="list">
+            {[...list]
+              .sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || new Date(b.at).getTime() - new Date(a.at).getTime())
+              .slice(0, 8)
+              .map((e) => (
+                <div key={e.id} className="row row-event">
+                  <div className="row-main">
+                    <span className="row-title"><EventDetail e={e} /></span>
+                    <span className="row-meta">
+                      {EVENT_KINDS[e.kind] ?? e.kind} · {relative(e.at)}
+                      {e.group_key || e.path ? " · " : ""}
+                      <EventTarget e={e} />
+                    </span>
+                  </div>
+                  <div className="row-end">
+                    <SeverityBadge severity={e.severity} />
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
+      </Async>
+    </Card>
+  );
+}
+
 export function Dashboard() {
   const live = useLive();
   return (
@@ -252,6 +285,7 @@ export function Dashboard() {
         <div className="col">
           <RecentIncidents />
           <Findings />
+          <RecentEvents />
         </div>
       </div>
     </>

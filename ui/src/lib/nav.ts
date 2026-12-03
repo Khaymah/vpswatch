@@ -13,9 +13,9 @@ export const NAV: NavItem[] = [
   { to: "/memory", label: "Memory", icon: "memory" },
   { to: "/services", label: "Services", icon: "services" },
   { to: "/health", label: "System Health", icon: "health" },
-  { to: "/files", label: "File Audit", icon: "files", soon: true },
-  { to: "/events", label: "Events", icon: "events", soon: true },
-  { to: "/settings", label: "Settings", icon: "settings", soon: true },
+  { to: "/files", label: "File Audit", icon: "files" },
+  { to: "/events", label: "Events", icon: "events" },
+  { to: "/settings", label: "Settings", icon: "settings" },
 ];
 
 export function normalize(path: string): string {
