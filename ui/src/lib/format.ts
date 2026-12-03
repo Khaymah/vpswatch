@@ -71,8 +71,21 @@ export function relative(isoTime: string, now = Date.now()): string {
   return spanOf("past", s);
 }
 
+function longDuration(s: number): string {
+  const parts: [number, string][] = [
+    [Math.floor(s / 3600), "hour"],
+    [Math.floor((s % 3600) / 60), "minute"],
+    [s % 60, "second"],
+  ];
+  const first = parts.findIndex(([n]) => n > 0);
+  const shown = first < 0 ? parts.slice(2) : parts.slice(first, first + 2).filter(([n]) => n > 0);
+  const words = shown.map(([n, unit]) => new Intl.NumberFormat(locale(), { style: "unit", unit, unitDisplay: "long" }).format(n));
+  return new Intl.ListFormat(locale(), { style: "long", type: "unit" }).format(words);
+}
+
 export function durationSec(totalSec: number): string {
   const s = Math.max(0, Math.round(totalSec));
+  if (getLang() === "ar") return longDuration(s);
   if (s < 60) return iso(`${s}s`);
   const m = Math.floor(s / 60);
   if (m < 60) return iso(`${m}m ${s % 60}s`);

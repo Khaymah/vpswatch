@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { Ltr } from "../Ltr";
 import { Fact } from "../Section";
 import { PostureCard } from "./PostureCard";
@@ -12,21 +13,49 @@ function kindName(k: string): string {
   return label === key ? k : label;
 }
 
-function PortGroup({ title, list }: { title: string; list: ExposedPort[] }) {
+function Flag({ label }: { label: string }) {
+  return (
+    <span className="badge flag" data-tone="bad">
+      <Icon name="alert" size={12} />
+      {label}
+    </span>
+  );
+}
+
+function PortList({ list, risky }: { list: ExposedPort[]; risky?: boolean }) {
+  return (
+    <ul className="sec-list">
+      {list.map((e) => (
+        <li key={`${e.address}:${e.port}`}>
+          <span>
+            <Ltr className="num">{e.port}</Ltr> · <Ltr>{e.name}</Ltr> · {kindName(e.kind)}
+          </span>
+          <span className="sec-row-end">
+            {risky && <Flag label={t("sec.exp.open")} />}
+            <Ltr className="mono row-meta">{e.address}</Ltr>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PortGroup({ title, list, risky, folded }: { title: string; list: ExposedPort[]; risky?: boolean; folded?: boolean }) {
   if (list.length === 0) return null;
+  if (folded) {
+    return (
+      <details className="tech-details sec-group">
+        <summary>
+          {title} ({count(list.length)})
+        </summary>
+        <PortList list={list} />
+      </details>
+    );
+  }
   return (
     <div className="sec-group">
       <h3 className="section-title">{title}</h3>
-      <ul className="sec-list">
-        {list.map((e) => (
-          <li key={`${e.address}:${e.port}`}>
-            <span>
-              <Ltr className="num">{e.port}</Ltr> · <Ltr>{e.name}</Ltr> · {kindName(e.kind)}
-            </span>
-            <Ltr className="mono row-meta">{e.address}</Ltr>
-          </li>
-        ))}
-      </ul>
+      <PortList list={list} risky={risky} />
     </div>
   );
 }
@@ -42,9 +71,9 @@ export function ExposedCard({ p }: { p: Posture }) {
   const sentence = (p.exposed ?? []).length === 0 ? t("sec.exp.none") : split.risky.length > 0 ? t("sec.exp.bad") : t("sec.exp.ok");
   return (
     <PostureCard id="sec-exposed" title={t("sec.q.exposed")} state={state} sentence={sentence}>
-      <PortGroup title={t("sec.exp.risky")} list={split.risky} />
-      <PortGroup title={t("sec.exp.expected")} list={split.expected} />
+      <PortGroup title={t("sec.exp.risky")} list={split.risky} risky />
       <PortGroup title={t("sec.exp.other")} list={split.other} />
+      <PortGroup title={t("sec.exp.expected")} list={split.expected} folded />
       <dl className="facts">
         <Fact label={t("sec.fw.label")}>{firewallText(p)}</Fact>
       </dl>
@@ -65,6 +94,22 @@ export function AccessCard({ p }: { p: Posture }) {
   const sentence = !s.config_known && !s.log_known ? t("sec.acc.unknown") : s.config_known && s.root_login === "yes" ? t("sec.acc.root") : s.config_known && s.password_login ? t("sec.acc.pw") : fresh.length > 0 ? t("sec.acc.newLogins") : t("sec.acc.ok");
   return (
     <PostureCard id="sec-access" title={t("sec.q.access")} state={accessCard(p)} sentence={sentence}>
+      {fresh.length > 0 && (
+        <div className="sec-group">
+          <h3 className="section-title">{t("sec.acc.newLabel")}</h3>
+          <ul className="sec-list">
+            {fresh.map((x) => (
+              <li key={x.address}>
+                <span>
+                  <Ltr className="mono">{x.address}</Ltr> · {t("sec.acc.times", { n: count(x.count) })}
+                </span>
+                <Flag label={t("sec.acc.newFlag")} />
+              </li>
+            ))}
+          </ul>
+          <p className="note">{t("sec.acc.newHelp")}</p>
+        </div>
+      )}
       <dl className="facts">
         {s.config_known && <Fact label={t("sec.acc.password")}>{t(s.password_login ? "sec.acc.on" : "sec.acc.off")}</Fact>}
         {s.config_known && <Fact label={t("sec.acc.rootLabel")}>{rootText(s.root_login)}</Fact>}
@@ -79,15 +124,7 @@ export function AccessCard({ p }: { p: Posture }) {
             ))}
           </Fact>
         )}
-        {s.log_known && (
-          <Fact label={t("sec.acc.newLabel")}>
-            {fresh.length === 0 ? t("sec.acc.none") : fresh.map((x) => (
-              <span key={x.address} className="block">
-                <Ltr className="mono">{x.address}</Ltr> · {t("sec.acc.times", { n: count(x.count) })}
-              </span>
-            ))}
-          </Fact>
-        )}
+        {s.log_known && fresh.length === 0 && <Fact label={t("sec.acc.newLabel")}>{t("sec.acc.none")}</Fact>}
       </dl>
     </PostureCard>
   );

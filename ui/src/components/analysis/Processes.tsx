@@ -12,17 +12,17 @@ export function Processes({ procs }: { procs: AppProc[] }) {
   const [all, setAll] = useState(false);
   if (procs.length === 0) return <p className="row-meta">{t("an.procNone")}</p>;
   const heaviest = largestShare(procs, (p) => p.rss_bytes);
+  const busiest = largestShare(procs, (p) => p.cpu_pct);
   const shown = all ? procs : procs.slice(0, COLLAPSED);
   return (
     <>
       {heaviest && heaviest.rss_bytes > 0 && (
-        <p className="plain-sentence">
-          {t("an.heaviestMem", { name: heaviest.name, size: bytes(heaviest.rss_bytes) })}
-        </p>
+        <p className="plain-sentence lead">{t("an.heaviestMem", { name: heaviest.name, size: bytes(heaviest.rss_bytes) })}</p>
       )}
+      {busiest && busiest.cpu_pct >= 1 && <p className="plain-sentence lead">{t("an.heaviestCpu", { name: busiest.name, v: pct(busiest.cpu_pct) })}</p>}
       <ul className="proc-tree">
         {shown.map((p) => (
-          <li key={p.pid} className="proc" style={{ paddingInlineStart: `${Math.min(p.depth, MAX_INDENT) * 16}px` }}>
+          <li key={p.pid} className="proc" data-child={p.depth > 0 ? "1" : undefined} style={{ marginInlineStart: `${Math.min(p.depth, MAX_INDENT) * 18}px` }}>
             <span className="proc-name">
               <Ltr className="mono">{p.name}</Ltr> <Ltr className="row-meta">#{p.pid}</Ltr>
             </span>

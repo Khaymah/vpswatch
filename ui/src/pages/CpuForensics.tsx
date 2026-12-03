@@ -79,7 +79,9 @@ function PeakBreakdown({ incident }: { incident: Incident }) {
         ))}
         <span style={{ color: "var(--color-track)" }}>
           <i />
-          <em style={{ color: "var(--text-secondary)", fontStyle: "normal" }}>Idle {pct(c.idle_pct)}</em>
+          <em style={{ color: "var(--text-secondary)", fontStyle: "normal" }}>
+            {t("cpu.idle")} {pct(c.idle_pct)}
+          </em>
         </span>
       </div>
     </>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { afterEach, beforeEach } from "vitest";
 import { iso, setLang } from "../i18n";
-import { bytes, durNs, futureSpan, isZeroTime, rate, relative, since, until, uptime } from "./format";
+import { bytes, durNs, durationSec, futureSpan, isZeroTime, rate, relative, since, until, uptime } from "./format";
 
 describe("bytes", () => {
   it("handles zero, negative and NaN", () => {
@@ -121,5 +121,23 @@ describe("uptime", () => {
     expect(uptime(ago(2 * 86400 + 2 * 3600 + 120))).toBe("يومان وساعتان");
     expect(uptime(ago(5 * 86400 + 3 * 3600 + 120))).toBe(`${iso("5")} أيام و${iso("3")} ساعات`);
     expect(uptime(ago(7 * 86400 + 120))).toBe(`${iso("7")} أيام`);
+  });
+});
+
+describe("durationSec", () => {
+  afterEach(() => setLang("en"));
+  it("stays compact in english", () => {
+    setLang("en");
+    expect(durationSec(45)).toBe("45s");
+    expect(durationSec(1200)).toBe("20m 0s");
+    expect(durationSec(3780)).toBe("1h 3m");
+  });
+  it("uses arabic words and drops empty parts", () => {
+    setLang("ar");
+    expect(durationSec(1200)).toBe("20 دقيقة");
+    expect(durationSec(1205)).toBe("20 دقيقة و5 ثوان");
+    expect(durationSec(120)).toBe("دقيقتان");
+    expect(durationSec(3780)).toBe("ساعة و3 دقائق");
+    expect(durationSec(0)).toBe("0 ثانية");
   });
 });

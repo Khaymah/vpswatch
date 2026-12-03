@@ -5,7 +5,7 @@ import { Section } from "../components/Section";
 import { ShareTable } from "../components/report/ShareTable";
 import { useReport } from "../lib/hooks";
 import { dateOnly } from "../lib/format";
-import { DEFAULT_PERIOD, PERIODS, showProjects, type Period } from "../lib/report";
+import { DEFAULT_PERIOD, PERIODS, isUnassigned, showProjects, type Period } from "../lib/report";
 import { t, tx, type Key } from "../i18n";
 import type { LText, Report as ReportData } from "../lib/types";
 
@@ -45,6 +45,7 @@ function Body({ report, days }: { report: ReportData; days: Period }) {
       {showProjects(projects) && (
         <Section id="report-projects" title={t("report.projects")}>
           <ShareTable rows={projects} byProject />
+          {projects.some((p) => isUnassigned(p.name)) && <p className="row-meta screen-only">{t("report.noProjectHelp")}</p>}
         </Section>
       )}
       <Section id="report-apps" title={t("report.apps")}>

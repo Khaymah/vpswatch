@@ -30,10 +30,10 @@ func TestReport_SharesProjectsAndCSV(t *testing.T) {
 	if len(r.Projects) != 2 || r.Projects[0].Name != "عميل أ" || r.Projects[0].Apps != 2 || r.Projects[0].SharePct != 100 || r.Projects[1].Name != "" {
 		t.Fatalf("projects %+v", r.Projects)
 	}
-	if !r.HasHistory || len(r.Happened) != 2 || !strings.Contains(r.Happened[0].AR, "4 ارتفاعاً") || r.Happened[1].EN != "1 deploy" || len(r.Fixed) != 1 || len(r.Next) != 1 {
+	if !r.HasHistory || len(r.Happened) != 2 || r.Happened[0].AR != "4 ارتفاعات في استهلاك المعالج" || r.Happened[1].AR != "نُشرت نسخ جديدة مرة واحدة" || r.Happened[1].EN != "1 deploy" || len(r.Fixed) != 1 || r.Fixed[0].AR != "انتهت مشكلتان" || len(r.Next) != 1 {
 		t.Errorf("story: happened %+v fixed %+v next %+v", r.Happened, r.Fixed, r.Next)
 	}
-	if !strings.Contains(r.Summary.AR, "shop (75%)") || !strings.Contains(r.Summary.EN, "vps1") {
+	if !strings.Contains(r.Summary.AR, "shop 75%") || !strings.Contains(r.Summary.AR, "آخر 30 يوماً") || !strings.Contains(r.Summary.AR, "3 تطبيقات") || !strings.Contains(r.Summary.EN, "vps1") {
 		t.Errorf("summary %+v", r.Summary)
 	}
 	csv := ReportCSV(r)

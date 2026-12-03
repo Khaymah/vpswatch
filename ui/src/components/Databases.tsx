@@ -10,13 +10,20 @@ function engineName(e: string): string {
   return label === key ? e : label;
 }
 
+const PG_OID = /^oid (\d+)$/;
+
+function dbName(d: Database): string {
+  const m = d.engine === "postgres" ? PG_OID.exec(d.name) : null;
+  return m ? t("db.unnamed", { n: m[1] ?? "" }) : d.name;
+}
+
 function Item({ d }: { d: Database }) {
   const tables = [...(d.tables ?? [])].sort((a, b) => b.bytes - a.bytes).slice(0, 5);
   return (
     <li className="db-item">
       <div className="db-head">
         <span className="db-title">
-          <Ltr className="mono">{d.name}</Ltr>
+          {PG_OID.test(d.name) && d.engine === "postgres" ? <span>{dbName(d)}</span> : <Ltr className="mono">{d.name}</Ltr>}
           <span className="badge" data-tone="plain">{engineName(d.engine)}</span>
         </span>
         <span className="num">{bytes(d.bytes)}</span>
@@ -55,7 +62,9 @@ export function Databases({ databases }: { databases: Database[] }) {
         </div>
       ) : (
         <>
-          {top && <p className="plain-sentence">{t("db.biggest", { name: top.name, engine: engineName(top.engine), size: bytes(top.bytes) })}</p>}
+          <p className="row-meta">{t("db.note")}</p>
+          {hasPg && <p className="row-meta">{t("db.pgName")}</p>}
+          {top && <p className="plain-sentence">{t("db.biggest", { name: dbName(top), engine: engineName(top.engine), size: bytes(top.bytes) })}</p>}
           {user.length > 0 && (
             <ul className="db-list">
               {user.map((d) => (
@@ -73,10 +82,8 @@ export function Databases({ databases }: { databases: Database[] }) {
               </ul>
             </details>
           )}
-          {hasPg && <p className="note">{t("db.pgName")}</p>}
         </>
       )}
-      <p className="note">{t("db.note")}</p>
     </section>
   );
 }

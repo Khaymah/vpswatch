@@ -60,7 +60,7 @@
   }
   html, body { background: #fff; color: #111; }
   body { font-size: 12px; min-height: 0; }
-  .sidebar, .topbar, .scrim, .report-actions, .palette, .stale, .status-counts { display: none !important; }
+  .sidebar, .topbar, .scrim, .report-actions, .palette, .stale, .status-counts, .screen-only { display: none !important; }
   .app { display: block; min-height: 0; }
   .content { padding: 0; gap: 14px; }
   .report-print-title { display: block; border-bottom: 2px solid #111; padding-bottom: 8px; }

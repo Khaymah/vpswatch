@@ -1,9 +1,9 @@
 .settings-page { width: 100%; max-width: 880px; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; }
 .settings-page fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .settings-group { display: flex; flex-direction: column; gap: 16px; }
-.advanced > summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--border-default); }
+.advanced > summary { cursor: pointer; padding: 14px 18px; border-radius: var(--radius-lg); background: var(--color-surface); border: 1px solid var(--border-default); color: var(--text-secondary); }
 .advanced > summary b { font-weight: var(--weight-medium); font-size: var(--text-md); color: var(--text-primary); }
-.advanced > summary span { font-size: var(--text-xs); color: var(--text-secondary); }
+.advanced > summary span { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--text-secondary); }
 .advanced[open] > summary { margin-bottom: 16px; }
 .set-card { padding: 20px; gap: 16px; }
 .set-card .card-head h2 { font-weight: var(--weight-medium); }
@@ -57,6 +57,9 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 14px; line-height
 .insight-id { font-size: var(--text-2xs); color: var(--text-tertiary); margin-top: 6px; overflow-wrap: anywhere; }
 .insight-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .onboard { padding: 20px; display: flex; flex-direction: column; gap: 16px; border-inline-start: 4px solid var(--accent-violet); }
+.onboard-banner { padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border-inline-start: 4px solid var(--accent-violet); }
+.onboard-banner h2 { font-size: var(--text-md); font-weight: var(--weight-medium); }
+.onboard-banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
 .onboard-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .onboard-head h2 { font-size: var(--text-xl); font-weight: var(--weight-medium); }
 .onboard-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--text-2xs); }

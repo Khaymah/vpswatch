@@ -64,24 +64,36 @@ func finishShares(rows []model.ShareRow) {
 
 type eventLine struct {
 	kind       string
-	one, many  string
+	ar         func(n int) string
 	enOne, enN string
 }
 
+func arTimes(n int) string {
+	return arCount(n, "مرة واحدة", "مرتين", "مرات", "مرة")
+}
+
+func arSpikes(n int) string {
+	return arCount(n, "ارتفاع واحد", "ارتفاعان", "ارتفاعات", "ارتفاعاً")
+}
+
+func arProblems(n int) string {
+	return arCount(n, "مشكلة واحدة", "مشكلتان", "مشاكل", "مشكلة")
+}
+
 var happenedLines = []eventLine{
-	{model.EventIncidentOpened, "ارتفاع واحد في استهلاك المعالج", "%d ارتفاعاً في استهلاك المعالج", "1 CPU spike", "%d CPU spikes"},
-	{model.EventUnitFailed, "فشلت خدمة واحدة", "فشلت خدمات %d مرة", "1 service failure", "%d service failures"},
-	{model.EventAppRestarted, "إعادة تشغيل واحدة لتطبيق", "%d إعادة تشغيل للتطبيقات", "1 app restart", "%d app restarts"},
-	{model.EventAppDeployed, "نشر واحد لنسخة جديدة", "%d مرة نُشرت فيها نسخ جديدة", "1 deploy", "%d deploys"},
-	{model.EventPackagesChanged, "تغيّرت حزم النظام مرة واحدة", "تغيّرت حزم النظام %d مرة", "system packages changed once", "system packages changed %d times"},
-	{model.EventFindingOpened, "ظهرت مشكلة واحدة", "ظهرت %d مشكلة", "1 problem appeared", "%d problems appeared"},
+	{model.EventIncidentOpened, func(n int) string { return arSpikes(n) + " في استهلاك المعالج" }, "1 CPU spike", "%d CPU spikes"},
+	{model.EventUnitFailed, func(n int) string { return "فشلت الخدمات " + arTimes(n) }, "1 service failure", "%d service failures"},
+	{model.EventAppRestarted, func(n int) string { return "أُعيد تشغيل التطبيقات " + arTimes(n) }, "1 app restart", "%d app restarts"},
+	{model.EventAppDeployed, func(n int) string { return "نُشرت نسخ جديدة " + arTimes(n) }, "1 deploy", "%d deploys"},
+	{model.EventPackagesChanged, func(n int) string { return "تغيّرت حزم النظام " + arTimes(n) }, "system packages changed once", "system packages changed %d times"},
+	{model.EventFindingOpened, func(n int) string { return "ظهرت " + arProblems(n) }, "1 problem appeared", "%d problems appeared"},
 }
 
 func countText(n int, l eventLine) model.Text {
 	if n == 1 {
-		return model.Text{AR: l.one, EN: l.enOne}
+		return model.Text{AR: l.ar(n), EN: l.enOne}
 	}
-	return model.Text{AR: fmt.Sprintf(l.many, n), EN: fmt.Sprintf(l.enN, n)}
+	return model.Text{AR: l.ar(n), EN: fmt.Sprintf(l.enN, n)}
 }
 
 func Report(in ReportInput) model.Report {
@@ -130,10 +142,10 @@ func Report(in ReportInput) model.Report {
 		}
 	}
 	if n := in.Events[model.EventFindingResolved]; n > 0 {
-		r.Fixed = append(r.Fixed, countText(n, eventLine{one: "انتهت مشكلة واحدة", many: "انتهت %d مشكلة", enOne: "1 problem was resolved", enN: "%d problems were resolved"}))
+		r.Fixed = append(r.Fixed, countText(n, eventLine{ar: func(n int) string { return "انتهت " + arProblems(n) }, enOne: "1 problem was resolved", enN: "%d problems were resolved"}))
 	}
 	if n := in.Events[model.EventIncidentClosed]; n > 0 {
-		r.Fixed = append(r.Fixed, countText(n, eventLine{one: "انتهى ارتفاع واحد في المعالج", many: "انتهى %d ارتفاعاً في المعالج", enOne: "1 CPU spike ended", enN: "%d CPU spikes ended"}))
+		r.Fixed = append(r.Fixed, countText(n, eventLine{ar: func(n int) string { return "انتهى " + arSpikes(n) + " في المعالج" }, enOne: "1 CPU spike ended", enN: "%d CPU spikes ended"}))
 	}
 	for _, i := range in.Overview.Insights {
 		if i.Severity != model.SeverityInfo && len(r.Next) < 5 {
@@ -145,10 +157,10 @@ func Report(in ReportInput) model.Report {
 		if n == 3 || a.SharePct <= 0 {
 			break
 		}
-		top = append(top, fmt.Sprintf("%s (%.0f%%)", a.Name, a.SharePct))
+		top = append(top, fmt.Sprintf("%s %.0f%%", a.Name, a.SharePct))
 	}
 	r.Summary = model.Text{
-		AR: fmt.Sprintf("تقرير آخر %d يوماً للسيرفر %s: %d تطبيقاً.", in.Days, in.Host, len(r.Apps)),
+		AR: fmt.Sprintf("تقرير آخر %s للسيرفر %s: %s.", arCount(in.Days, "يوم", "يومين", "أيام", "يوماً"), in.Host, arCount(len(r.Apps), "تطبيق واحد", "تطبيقان", "تطبيقات", "تطبيقاً")),
 		EN: fmt.Sprintf("Report for the last %d days on %s: %d apps.", in.Days, in.Host, len(r.Apps)),
 	}
 	if len(top) > 0 {

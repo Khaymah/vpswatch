@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { Ltr } from "../Ltr";
 import { PostureCard } from "./PostureCard";
 import { certNeedsAttention, certProblem, certsCard, siteView, sitesCard } from "../../lib/posture";
@@ -38,6 +39,7 @@ export function SitesCard({ p }: { p: Posture }) {
   return (
     <PostureCard id="sec-sites" title={t("sec.q.sites")} state={sitesCard(p)} sentence={sitesSentence(p)}>
       {!p.sites_on && <span className="badge" data-tone="idle">{t("sec.sites.offBadge")}</span>}
+      {p.sites_on && <p className="row-meta">{t("sec.sites.note")}</p>}
       {sites.length > 0 && (
         <table className="stack-table">
           <thead>
@@ -55,18 +57,16 @@ export function SitesCard({ p }: { p: Posture }) {
           </tbody>
         </table>
       )}
-      <p className="note">{t("sec.sites.note")}</p>
     </PostureCard>
   );
 }
 
-function certNote(s: SiteCheck): { key: Key; bad: boolean } {
+function certNote(s: SiteCheck): { key: Key; tone: "ok" | "warn" | "bad" } {
   const problem = certProblem(s);
-  if (problem === "expired") return { key: "sec.cert.expired", bad: true };
-  if (problem === "name_mismatch") return { key: "sec.cert.name_mismatch", bad: true };
-  if (problem === "untrusted") return { key: "sec.cert.untrusted", bad: true };
-  if (problem) return { key: "sec.cert.untrusted", bad: true };
-  return certNeedsAttention(s) ? { key: "sec.cert.soon", bad: true } : { key: "sec.cert.fine", bad: false };
+  if (problem === "expired") return { key: "sec.cert.expired", tone: "bad" };
+  if (problem === "name_mismatch") return { key: "sec.cert.name_mismatch", tone: "bad" };
+  if (problem) return { key: "sec.cert.untrusted", tone: "bad" };
+  return certNeedsAttention(s) ? { key: "sec.cert.soon", tone: "warn" } : { key: "sec.cert.fine", tone: "ok" };
 }
 
 function certsSentence(p: Posture, withTls: SiteCheck[]): string {
@@ -104,7 +104,10 @@ export function CertsCard({ p }: { p: Posture }) {
                     </td>
                     <td data-label={t("sec.certs.col.left")}>{days > 0 ? futureSpan(days * 86400) : t("sec.cert.expired")}</td>
                     <td data-label={t("sec.certs.col.note")}>
-                      <span className="badge" data-tone={n.bad ? "warn" : "ok"}>{t(n.key)}</span>
+                      <span className="badge flag" data-tone={n.tone}>
+                        {n.tone === "bad" && <Icon name="alert" size={12} />}
+                        {t(n.key)}
+                      </span>
                     </td>
                   </tr>
                 );

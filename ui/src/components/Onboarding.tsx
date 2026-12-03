@@ -121,6 +121,7 @@ function Panel({ view }: { view: SettingsView }) {
   });
   const [finished, setFinished] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [open, setOpen] = useState(false);
   const w = useWrite();
   const n = STEPS.indexOf(step);
   const last = n === STEPS.length - 1;
@@ -175,14 +176,43 @@ function Panel({ view }: { view: SettingsView }) {
     );
   }
 
+  if (!open) {
+    return (
+      <section className="onboard-banner surface-card" aria-labelledby="onb-b">
+        <div className="onboard-banner-text">
+          <h2 id="onb-b">{n === 0 ? t("onb.banner") : t("onb.bannerStep", { n: n + 1, total: STEPS.length })}</h2>
+          <p className="set-help">{t("onb.bannerHelp")}</p>
+        </div>
+        <div className="btn-row">
+          <button type="button" className="btn btn-aurora" onClick={() => setOpen(true)}>
+            {n === 0 ? t("onb.start") : t("onb.resume")}
+          </button>
+          <button type="button" className="btn btn-ghost edge-light" onClick={() => setClosed(true)}>
+            {t("onb.later")}
+          </button>
+          <button type="button" className="btn btn-ghost edge-light" disabled={w.busy} onClick={() => void finish()}>
+            {t("onb.skip")}
+          </button>
+        </div>
+        <WriteNotice fail={w.fail} />
+      </section>
+    );
+  }
+
   return (
     <section className="onboard surface-card" aria-labelledby="onb-h">
       <div className="onboard-head">
         <h2 id="onb-h">{t("onb.title")}</h2>
-        <button type="button" className="btn btn-ghost edge-light btn-sm" disabled={w.busy} onClick={() => void finish()}>
-          {t("onb.skip")}
-        </button>
+        <div className="btn-row">
+          <button type="button" className="btn btn-ghost edge-light btn-sm" onClick={() => setOpen(false)}>
+            {t("onb.later")}
+          </button>
+          <button type="button" className="btn btn-ghost edge-light btn-sm" disabled={w.busy} onClick={() => void finish()}>
+            {t("onb.skip")}
+          </button>
+        </div>
       </div>
+      <p className="set-help">{t("onb.bannerHelp")}</p>
       <ol className="onboard-steps" aria-label={t("onb.steps")}>
         {STEPS.map((s, i) => (
           <li key={s} aria-current={s === step ? "step" : undefined}>
