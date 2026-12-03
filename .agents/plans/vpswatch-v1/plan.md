@@ -39,18 +39,18 @@ Acceptance: History survives restarts, 6h-7d ranges work, every group has a usag
 - [x] analyze: rules memory_leak, cpu_spin, idle_hog, over_provisioned, fd_leak, starved, crash_loop
 - [x] inventory: systemd units/timers state, crontabs, pm2 list, nginx vhost → upstream port mapping and last request
 - [x] usage verdicts: Active / Idle / Orphan / Dead
-- [ ] ui: range selector backed by rollups
-- [ ] ui: Services page (search, filters, detail with evidence and advice)
-- [ ] ui: System Health page (PSI, steal history, failed units, agent self-usage)
+- [x] ui: range selector backed by rollups
+- [x] ui: Services page (search, filters, detail with evidence and advice)
+- [x] ui: System Health page (PSI, steal history, failed units, agent self-usage)
 
 ## Phase 3: Phase 3 Files and alerts
 Acceptance: Disk is attributed to owners with flags and reclaimable totals, watched paths report changes, Telegram alert on incidents and findings, Settings page shows config
-- [ ] files: ownership mapping (WorkingDirectory, cwd, nginx root, open files)
-- [ ] files: daily size snapshots and growth, staleness with mount atime accuracy
-- [ ] files: waste detectors (unrotated logs, backups, node_modules, deleted-but-open, duplicates)
-- [ ] files: change watch on /etc, /var/www, cron (fanotify or inotify), metadata only
-- [ ] events feed in the agent
-- [ ] alerts: Telegram with rate limiting
+- [x] files: ownership mapping (WorkingDirectory, cwd, nginx root, open files)
+- [x] files: daily size snapshots and growth, staleness with mount atime accuracy
+- [x] files: waste detectors (unrotated logs, backups, node_modules, deleted-but-open, duplicates)
+- [x] files: change watch on /etc, /var/www, cron (fanotify or inotify), metadata only
+- [x] events feed in the agent
+- [x] alerts: Telegram with rate limiting
 - [ ] ui: File Audit page, Recent events, Settings (read-only view of config)
 
 ## Notes
