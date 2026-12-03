@@ -17,8 +17,8 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] collect: loop with fast/slow ticks producing model.Snapshot
 - [x] redact: cmdline and env secret patterns, table tests
 - [x] classify: signatures.yaml loader, matcher scoring, grouper by cgroup/unit/exe
-- [ ] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
-- [ ] analyze: host and per-group memory breakdown
+- [x] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
+- [x] analyze: host and per-group memory breakdown
 - [ ] ring + live: generic ring buffer and latest view
 - [ ] ipc: protocol, server on agent.sock, client
 - [ ] cmd/vpswatch-agent: wiring, config defaults, signal handling
