@@ -18,7 +18,7 @@ Acceptance: a stranger can install vpswatch on any mainstream distro with one co
 - [x] ci: release workflow on v* tags (bun UI build, GoReleaser binaries, nfpm deb/rpm, ghcr image, checksums signed with cosign)
 - [x] install.sh: distro/arch/init detection, download, checksum verify, mode flags, idempotent re-run
 - [x] cli: `vpswatch update` with checksum verification
-- [x] docker: image and run docs with host /proc and cgroup mounts; proc_root support verified
+- [ ] docker: image and run docs with host /proc and cgroup mounts; proc_root support verified (written; image never built or run here: no Docker in this container)
 - [x] ci: test workflow on PRs (go test, lint, ui-test)
 
 ## Phase 8: Open source readiness
