@@ -28,12 +28,17 @@ func TestServices_UsageVerdicts(t *testing.T) {
 			{Key: "exe:/opt/miner", Kind: model.KindUnknown},
 			{Key: "session-1.scope", Unit: "session-1.scope", Kind: model.KindUserSession},
 			{Key: "kernel", Kind: model.KindKernel},
+			{Key: "pm2:api", Kind: "node"},
 		},
 		Stats: map[string]GroupStats{"web.service": day, "quiet.service": day, "busy.service": busy},
 		Inventory: model.Inventory{
 			Units:  []model.Unit{{Name: "web.service", ActiveState: "active", SubState: "running"}, {Name: "broken.service", ActiveState: "failed", SubState: "failed", NRestarts: 5}},
 			Vhosts: []model.Vhost{{ServerNames: []string{"app.example.com"}, UpstreamPorts: []uint16{3000}, LastRequestAt: now.Add(-time.Hour)}, {ServerNames: []string{"gone.example.com"}, UpstreamPorts: []uint16{8081}}},
-			PM2:    []model.PM2App{{Name: "worker", Owner: "deploy"}},
+			PM2: []model.PM2App{
+				{Name: "worker", Owner: "deploy"},
+				{Name: "api", Owner: "deploy", DaemonRunning: true, PIDs: []int32{42}},
+				{Name: "stopped", Owner: "deploy", DaemonRunning: true},
+			},
 		},
 		Findings: []model.Finding{{GroupKey: "busy.service", Rule: RuleCPUSpin, Verdict: model.VerdictWasteful}},
 	}
@@ -47,6 +52,8 @@ func TestServices_UsageVerdicts(t *testing.T) {
 		"broken.service":         model.UsageDead,
 		"vhost:gone.example.com": model.UsageDead,
 		"pm2:worker":             model.UsageDead,
+		"pm2:stopped":            model.UsageDead,
+		"pm2:api":                model.UsageUnknown,
 	}
 	if len(got) != len(want) {
 		t.Errorf("got %d reports: %v", len(got), got)

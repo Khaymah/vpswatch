@@ -57,7 +57,13 @@ func TestCron_ParsesAllSourcesAndRedacts(t *testing.T) {
 func TestPM2_ReadsUserDumps(t *testing.T) {
 	apps := PM2(fixture)
 	if len(apps) != 1 || apps[0].Owner != "deploy" || apps[0].Instances != 2 || apps[0].Cwd != "/srv/api" {
-		t.Errorf("got %+v", apps)
+		t.Fatalf("got %+v", apps)
+	}
+	if !apps[0].DaemonRunning || !reflect.DeepEqual(apps[0].PIDs, []int32{4242}) {
+		t.Errorf("daemon %v pids %v (pid 4243 is gone)", apps[0].DaemonRunning, apps[0].PIDs)
+	}
+	if al := PM2Aliases(apps); al[4242] != "pm2:"+apps[0].Name || len(al) != 1 {
+		t.Errorf("aliases %v", al)
 	}
 }
 

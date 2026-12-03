@@ -37,14 +37,12 @@ func Services(in ServicesInput) []model.ServiceReport {
 	}
 	listening := map[uint16]bool{}
 	running := map[string]bool{}
-	hasPM2 := false
 	var out []model.ServiceReport
 	for _, g := range in.Groups {
 		if g.Kind == model.KindKernel {
 			continue
 		}
 		running[g.Key] = true
-		hasPM2 = hasPM2 || g.Kind == "pm2"
 		for _, p := range g.Ports {
 			listening[p] = true
 		}
@@ -80,7 +78,7 @@ func Services(in ServicesInput) []model.ServiceReport {
 		r.Verdict = verdictOf(r.Findings, hasStats)
 		out = append(out, r)
 	}
-	out = append(out, deadServices(in, running, listening, hasPM2, findingsFor)...)
+	out = append(out, deadServices(in, running, listening, findingsFor)...)
 	sort.Slice(out, func(i, j int) bool { return out[i].GroupKey < out[j].GroupKey })
 	return out
 }
@@ -100,7 +98,7 @@ func usageOf(g model.Group, st GroupStats, hasStats bool, lastReq, lastTimer, no
 		return model.UsageActive, fmt.Sprintf("nginx served a request %s ago", ago(now.Sub(lastReq)))
 	case !lastTimer.IsZero() && now.Sub(lastTimer) <= recentRequest:
 		return model.UsageActive, fmt.Sprintf("timer fired %s ago", ago(now.Sub(lastTimer)))
-	case g.Unit == "" && g.Kind != "pm2":
+	case g.Unit == "" && g.Kind != "pm2" && !strings.HasPrefix(g.Key, "pm2:"):
 		return model.UsageOrphan, "running outside systemd: nothing restarts it and nothing tracks it"
 	case hasStats && st.AvgCPUPct >= activeCPUPct:
 		return model.UsageActive, fmt.Sprintf("%.1f%% CPU on average over %s", st.AvgCPUPct, hours(st.Span))
@@ -116,7 +114,7 @@ func usageOf(g model.Group, st GroupStats, hasStats bool, lastReq, lastTimer, no
 	return model.UsageUnknown, "not enough history yet"
 }
 
-func deadServices(in ServicesInput, running map[string]bool, listening map[uint16]bool, hasPM2 bool, findingsFor map[string][]model.Finding) []model.ServiceReport {
+func deadServices(in ServicesInput, running map[string]bool, listening map[uint16]bool, findingsFor map[string][]model.Finding) []model.ServiceReport {
 	var out []model.ServiceReport
 	for _, u := range in.Inventory.Units {
 		if running[u.Name] || u.ActiveState != "failed" {
@@ -140,11 +138,15 @@ func deadServices(in ServicesInput, running map[string]bool, listening map[uint1
 			UsageReason: fmt.Sprintf("nginx proxies to %s but nothing listens there (%s)", strings.Join(dead, ", "), v.File),
 			Vhosts:      []string{vhostName(v)}})
 	}
-	if len(in.Inventory.PM2) > 0 && !hasPM2 {
-		for _, a := range in.Inventory.PM2 {
-			out = append(out, model.ServiceReport{GroupKey: "pm2:" + a.Name, Kind: "pm2", Usage: model.UsageDead,
-				UsageReason: fmt.Sprintf("saved in %s's pm2 dump but the pm2 daemon is not running", a.Owner)})
+	for _, a := range in.Inventory.PM2 {
+		if a.Running() || running["pm2:"+a.Name] {
+			continue
 		}
+		reason := fmt.Sprintf("saved in %s's pm2 dump (%s) but the pm2 daemon is not running", a.Owner, a.Home)
+		if a.DaemonRunning {
+			reason = fmt.Sprintf("in %s's pm2 list but not running (stopped or errored in pm2)", a.Owner)
+		}
+		out = append(out, model.ServiceReport{GroupKey: "pm2:" + a.Name, Kind: "pm2", Usage: model.UsageDead, UsageReason: reason})
 	}
 	return out
 }

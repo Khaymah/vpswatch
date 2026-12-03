@@ -4,6 +4,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/Khaymah/vpswatch/internal/model"
 )
@@ -11,7 +12,26 @@ import (
 const KernelGroupKey = "kernel"
 
 type Grouper struct {
-	m *Matcher
+	m       *Matcher
+	aliases atomic.Pointer[map[int32]string]
+}
+
+func (gr *Grouper) SetAliases(a map[int32]string) { gr.aliases.Store(&a) }
+
+func (gr *Grouper) aliasFor(p model.Proc, byPID map[int32]model.Proc) (string, bool) {
+	ap := gr.aliases.Load()
+	if ap == nil || len(*ap) == 0 {
+		return "", false
+	}
+	if k, ok := (*ap)[p.Key.PID]; ok {
+		return k, true
+	}
+	if parent, ok := byPID[p.PPID]; ok {
+		if k, ok := (*ap)[parent.Key.PID]; ok {
+			return k, true
+		}
+	}
+	return "", false
 }
 
 func New(sigs []Signature) *Grouper { return &Grouper{m: NewMatcher(sigs)} }
@@ -32,9 +52,18 @@ func (gr *Grouper) Group(procs []model.Proc, cgroups []model.Cgroup) []model.Gro
 	for _, c := range cgroups {
 		byPath[c.Path] = c
 	}
+	byPID := make(map[int32]model.Proc, len(procs))
+	for _, p := range procs {
+		byPID[p.Key.PID] = p
+	}
 	accs := map[string]*groupAcc{}
+	split := map[string]bool{}
 	for _, p := range procs {
 		key, unit, cg := KeyFor(p)
+		if alias, ok := gr.aliasFor(p, byPID); ok {
+			key, unit = alias, ""
+			split[cg] = true
+		}
 		a := accs[key]
 		if a == nil {
 			a = &groupAcc{g: model.Group{Key: key, Unit: unit, CgroupPath: cg}, cgroup: cg, ports: map[uint16]struct{}{}}
@@ -58,7 +87,13 @@ func (gr *Grouper) Group(procs []model.Proc, cgroups []model.Cgroup) []model.Gro
 	}
 	out := make([]model.Group, 0, len(accs))
 	for _, a := range accs {
+		if split[a.cgroup] {
+			a.g.Unit = ""
+		}
 		gr.finish(a, byPath)
+		if split[a.cgroup] && strings.HasSuffix(a.g.Key, ".service") {
+			a.g.Unit = a.g.Key
+		}
 		out = append(out, a.g)
 	}
 	sort.Slice(out, func(i, j int) bool {

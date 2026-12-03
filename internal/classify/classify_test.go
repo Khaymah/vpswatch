@@ -115,3 +115,27 @@ func TestGrouper_Group_SessionScopeKind(t *testing.T) {
 		}
 	}
 }
+
+func TestGrouper_Group_PM2AliasesSplitApps(t *testing.T) {
+	procs := []model.Proc{
+		{Key: model.ProcKey{PID: 100}, Comm: "node", Exe: "/usr/bin/node", CgroupPath: "/system.slice/pm2-sab.service", CPUPct: 1, Cmdline: []string{"PM2 v6.0.13: God Daemon (/home/sab/.pm2)"}},
+		{Key: model.ProcKey{PID: 200}, PPID: 100, Comm: "node", Exe: "/usr/bin/node", CgroupPath: "/system.slice/pm2-sab.service", CPUPct: 5, RSSBytes: 50},
+		{Key: model.ProcKey{PID: 201}, PPID: 200, Comm: "sh", Exe: "/usr/bin/dash", CgroupPath: "/system.slice/pm2-sab.service", CPUPct: 2, RSSBytes: 5},
+		{Key: model.ProcKey{PID: 300}, PPID: 100, Comm: "node", Exe: "/usr/bin/node", CgroupPath: "/system.slice/pm2-sab.service", CPUPct: 7},
+	}
+	gr := New(DefaultSignatures())
+	gr.SetAliases(map[int32]string{200: "pm2:api", 300: "pm2:web"})
+	got := map[string]model.Group{}
+	for _, g := range gr.Group(procs, []model.Cgroup{{Path: "/system.slice/pm2-sab.service", CPUPct: 15}}) {
+		got[g.Key] = g
+	}
+	if g := got["pm2:api"]; len(g.Procs) != 2 || g.CPUPct != 7 || g.Mem.AnonBytes != 55 {
+		t.Errorf("api %+v", g)
+	}
+	if g := got["pm2:web"]; g.CPUPct != 7 {
+		t.Errorf("web %+v", g)
+	}
+	if g := got["pm2-sab.service"]; len(g.Procs) != 1 || g.CPUPct != 1 || g.Unit != "pm2-sab.service" {
+		t.Errorf("daemon group %+v", g)
+	}
+}

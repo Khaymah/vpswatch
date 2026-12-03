@@ -33,12 +33,17 @@ type CronEntry struct {
 }
 
 type PM2App struct {
-	Name      string `json:"name"`
-	Owner     string `json:"owner"`
-	Script    string `json:"script"`
-	Cwd       string `json:"cwd"`
-	Instances int    `json:"instances"`
+	Name          string  `json:"name"`
+	Owner         string  `json:"owner"`
+	Home          string  `json:"home"`
+	Script        string  `json:"script"`
+	Cwd           string  `json:"cwd"`
+	Instances     int     `json:"instances"`
+	DaemonRunning bool    `json:"daemon_running"`
+	PIDs          []int32 `json:"pids"`
 }
+
+func (a PM2App) Running() bool { return len(a.PIDs) > 0 }
 
 type Vhost struct {
 	File          string    `json:"file"`
