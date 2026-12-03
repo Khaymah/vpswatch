@@ -126,7 +126,7 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 
 ## Always
 - [ ] Verify every release on the real server: each wrong or unclear insight becomes a fixture and a fix
-- [ ] Budget: agent RAM < 30 MiB and CPU < 1% of host outside audits, with log reading on
+- [ ] Budget: agent RAM < 30 MiB and CPU < 1% of host outside audits, with log reading on (measured in the build container on 2026-12-03, 4 cores, no nginx logs to tail: RSS 24.2 and 28.4 MiB in two runs, CPU 1.6% of one core = 0.4% of the host before the first file audit. Open until measured on the real server with access logs; on a single-core host the same load would be about 1.6%)
 - [x] Security review for B (log reading), W (write path), S (setup script, key handling), X (login data): two reviews on 2026-12-03 (0.2 backend, then 0.3 to 0.5), fixes and accepted risks recorded in ADR-0004 to ADR-0007; plus a code and UX review of the dashboard writes (import, revision check, timeouts)
 
 ## Notes
