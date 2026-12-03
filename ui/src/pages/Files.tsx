@@ -4,7 +4,9 @@ import { Link } from "../lib/router";
 import { useFileAudit } from "../lib/hooks";
 import { groupLink } from "../lib/nav";
 import { bytes, count, durNs, isZeroTime, relative, signedBytes } from "../lib/format";
-import { t, useLang, type Key } from "../i18n";
+import { Databases } from "../components/Databases";
+import { wasteLabel } from "../lib/waste";
+import { t, useLang } from "../i18n";
 import type { FileAudit, PathUsage, Waste } from "../lib/types";
 
 const BIGGEST = 10;
@@ -16,12 +18,6 @@ function Owner({ g }: { g?: string }) {
       <Ltr>{g}</Ltr>
     </Link>
   );
-}
-
-function wasteLabel(kind: string): string {
-  const key = `waste.${kind}` as Key;
-  const label = t(key);
-  return label === key ? kind : label;
 }
 
 function WasteList({ waste }: { waste: Waste[] }) {
@@ -159,6 +155,7 @@ function Body({ audit }: { audit: FileAudit }) {
           <Biggest paths={paths} />
         </div>
       </section>
+      <Databases databases={audit.databases ?? []} />
       <details className="tech-details app-tech surface-card">
         <summary>{t("files.details")}</summary>
         <AllPaths paths={paths} />

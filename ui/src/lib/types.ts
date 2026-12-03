@@ -110,8 +110,19 @@ export interface Culprit {
   share_pct: number;
 }
 
+export type TriggerKind = "traffic" | "cron" | "change" | "unknown";
+
+export interface Trigger {
+  kind: TriggerKind;
+  text: LText;
+  evidence: string[] | null;
+}
+
 export interface Incident {
   id: number;
+  app_id?: string;
+  trigger?: Trigger;
+  before?: VpsEvent[] | null;
   started_at: string;
   ended_at: string;
   cause: Cause;
@@ -300,6 +311,23 @@ export interface FileAudit {
   waste: Waste[] | null;
   reclaimable_bytes: number;
   errors?: string[] | null;
+  databases?: Database[] | null;
+}
+
+export interface DBTable {
+  name: string;
+  bytes: number;
+}
+
+export interface Database {
+  engine: string;
+  name: string;
+  path: string;
+  bytes: number;
+  system: boolean;
+  tables: DBTable[] | null;
+  growth_bytes_7d: number;
+  has_growth: boolean;
 }
 
 export type Severity = "info" | "warning" | "critical";
@@ -475,6 +503,7 @@ export interface SettingsData {
   insights: { unused_after_days: number; ignored: IgnoredInsight[] | null };
   projects: ProjectSettings[] | null;
   update: { channel: "auto" | "stable" | "rc" | "off" };
+  checks: { sites: boolean; backup_dirs: string[] | null };
 }
 
 export interface ChannelStatus {
@@ -494,4 +523,138 @@ export interface SettingsView {
   writable: boolean;
   needs_restart: boolean;
   restart_command: string;
+}
+
+export interface AppProc {
+  pid: number;
+  ppid: number;
+  depth: number;
+  name: string;
+  cpu_pct: number;
+  rss_bytes: number;
+  threads: number;
+  fds: number;
+  started_at: string;
+}
+
+export interface HourTraffic {
+  at: string;
+  requests: number;
+  bots: number;
+  errors_5xx: number;
+}
+
+export interface MemoryTrend {
+  growth_bytes_per_day: number;
+  r2: number;
+  growing: boolean;
+  days_until_pressure: number;
+  text: LText;
+}
+
+export interface AppDisk {
+  total_bytes: number;
+  growth_bytes_7d: number;
+  has_growth: boolean;
+  paths: PathUsage[] | null;
+  waste: Waste[] | null;
+}
+
+export interface LogErrorGroup {
+  source: string;
+  message: string;
+  count: number;
+  last_at: string;
+}
+
+export type Pattern = "steady" | "peak_hour" | "quiet" | "mixed" | "unknown";
+
+export interface AppAnalysis {
+  app_id: string;
+  at: string;
+  processes: AppProc[] | null;
+  heatmap: number[][];
+  heatmap_samples: number[][];
+  pattern: Pattern;
+  pattern_text: LText;
+  peak_hour: number;
+  memory: MemoryTrend;
+  disk: AppDisk;
+  traffic: HourTraffic[] | null;
+  error_bursts: HourTraffic[] | null;
+  timeline: VpsEvent[] | null;
+  log_errors: LogErrorGroup[] | null;
+}
+
+export interface TLSCheck {
+  not_after: string;
+  days_left: number;
+  issuer?: string;
+  problem?: string;
+}
+
+export interface SiteCheck {
+  domain: string;
+  url: string;
+  at: string;
+  ok: boolean;
+  status: number;
+  millis: number;
+  error?: string;
+  failing_for: number;
+  since: string;
+  tls?: TLSCheck | null;
+}
+
+export interface ExposedPort {
+  port: number;
+  address: string;
+  app_id?: string;
+  name: string;
+  kind: string;
+}
+
+export interface LoginSource {
+  address: string;
+  count: number;
+}
+
+export interface BackupTarget {
+  kind: string;
+  name: string;
+  last_at: string;
+  last_bytes: number;
+  prev_bytes: number;
+  count: number;
+  file?: string;
+}
+
+export interface HygieneFinding {
+  kind: string;
+  path: string;
+  site?: string;
+}
+
+export interface Posture {
+  at: string;
+  sites_at: string;
+  sites_on: boolean;
+  sites: SiteCheck[] | null;
+  exposed: ExposedPort[] | null;
+  firewall: { known: boolean; active: boolean; name?: string };
+  ssh: {
+    config_known: boolean;
+    password_login: boolean;
+    root_login: string;
+    log_known: boolean;
+    failed_24h: number;
+    top_sources: LoginSource[] | null;
+    new_logins: LoginSource[] | null;
+    accepted_24h: number;
+    accepted_password_24h: number;
+  };
+  updates: { known: boolean; pending: number; security: number; reboot_required: boolean; kernel_newer: boolean; os: string; eol: string; eol_known: boolean };
+  backups: { dirs: string[] | null; files: number; targets: BackupTarget[] | null; tools: string[] | null };
+  hygiene: HygieneFinding[] | null;
+  cert_renewal_found: boolean;
 }

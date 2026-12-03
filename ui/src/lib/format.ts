@@ -177,3 +177,9 @@ export function weekdayName(n: number): string {
 export function hourLabel(h: number): string {
   return `${String(h).padStart(2, "0")}:00`;
 }
+
+export function dateOnly(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "–";
+  return d.toLocaleDateString(locale(), { year: "numeric", month: "long", day: "numeric" });
+}

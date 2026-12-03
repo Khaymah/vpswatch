@@ -20,6 +20,9 @@ describe("string tables", () => {
   it("keep the agreed arabic vocabulary", () => {
     expect(ar["nav.home"]).toBe("الرئيسية");
     expect(ar["nav.apps"]).toBe("التطبيقات");
+    expect(ar["nav.security"]).toBe("الأمان");
+    expect(ar["sec.state.attention"]).toBe("يحتاج انتباهك");
+    expect(ar["sec.state.pending"]).toBe("لم نتحقق بعد");
     expect(ar["nav.files"]).toBe("الملفات");
     expect(ar["nav.settings"]).toBe("الإعدادات");
     expect(ar["common.details"]).toBe("تفاصيل تقنية");

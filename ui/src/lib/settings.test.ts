@@ -34,6 +34,7 @@ const base = (): SettingsData => ({
   insights: { unused_after_days: 14, ignored: null },
   projects: null,
   update: { channel: "auto" },
+  checks: { sites: true, backup_dirs: null },
 });
 
 describe("channel payload", () => {
@@ -215,5 +216,18 @@ describe("onboarding trigger", () => {
     expect(needsOnboarding(view(true, true))).toBe(false);
     expect(needsOnboarding(view(false, false))).toBe(false);
     expect(needsOnboarding(undefined)).toBe(false);
+  });
+});
+
+describe("checks section", () => {
+  it("builds the payload from the draft and rejects bad folders", async () => {
+    const { buildChecks, checksDraft } = await import("./settingsBuild");
+    const s = base();
+    expect(checksDraft(s)).toEqual({ sites: true, backupDirs: "" });
+    const ok = buildChecks(s, { sites: false, backupDirs: "/www/backup\n\n/srv/dumps\n/www/backup" });
+    expect(ok).toMatchObject({ ok: true });
+    if (ok.ok) expect(ok.settings.checks).toEqual({ sites: false, backup_dirs: ["/www/backup", "/srv/dumps"] });
+    expect(buildChecks(s, { sites: true, backupDirs: "relative/dir" })).toEqual({ ok: false, error: "settings.err.path" });
+    expect(buildChecks(s, { sites: true, backupDirs: Array.from({ length: 33 }, (_, i) => `/d${i}`).join("\n") })).toEqual({ ok: false, error: "settings.err.pathsCount" });
   });
 });

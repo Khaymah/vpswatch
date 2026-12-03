@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
 import { Async } from "../components/Async";
 import { GroupHistory } from "../components/GroupHistory";
 import { InsightCard } from "../components/InsightCard";
+import { AppWhere } from "../components/analysis/AppWhere";
 import { Ltr } from "../components/Ltr";
 import { Track } from "../components/Parts";
+import { Fact, Section } from "../components/Section";
 import { StateBadge } from "./Apps";
 import { Link, useSearchParam } from "../lib/router";
 import { dataOf } from "../lib/feed";
@@ -13,24 +14,6 @@ import { describeCron } from "../lib/cron";
 import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
 import { t, tx, type Key } from "../i18n";
 import type { App, AppDomain } from "../lib/types";
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section className="app-section surface-card" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="fact">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
 
 function Domain({ d }: { d: AppDomain }) {
   const human = Math.max(0, d.requests_24h - d.bot_requests_24h);
@@ -191,6 +174,8 @@ function Detail({ app }: { app: App }) {
         <h4 className="section-title">{t("app.history")}</h4>
         {groups[0] ? <GroupHistory key={groups[0]} groupKey={groups[0]} historyOff={historyOff} /> : <p className="row-meta">{t("app.noHistory")}</p>}
       </Section>
+
+      <AppWhere appId={app.id} />
 
       <details className="tech-details app-tech surface-card">
         <summary>{t("common.details")}</summary>

@@ -3,6 +3,7 @@ import { Async } from "../components/Async";
 import { CopyLine } from "../components/CopyLine";
 import { BackupSection } from "../components/settings/BackupSection";
 import { ChannelsSection } from "../components/settings/ChannelsSection";
+import { ChecksSection } from "../components/settings/ChecksSection";
 import { ConfigDetails } from "../components/settings/ConfigDetails";
 import { FilesSection } from "../components/settings/FilesSection";
 import { IgnoredSection } from "../components/settings/IgnoredSection";
@@ -56,6 +57,7 @@ function Editable({ view }: { view: SettingsView }) {
         <ChannelsSection view={view} />
         <ProblemsSection view={view} />
         <FilesSection view={view} />
+        <ChecksSection view={view} />
         <IgnoredSection view={view} />
         <ProjectsSection view={view} />
         <UpdatesSection view={view} />

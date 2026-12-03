@@ -12,6 +12,7 @@ import { Files } from "./pages/Files";
 import { Health } from "./pages/Health";
 import { Home } from "./pages/Home";
 import { Memory } from "./pages/Memory";
+import { Security } from "./pages/Security";
 import { Services } from "./pages/Services";
 import { SessionEnded } from "./pages/SessionEnded";
 import { Settings } from "./pages/Settings";
@@ -26,6 +27,8 @@ function RoutedPage() {
       return <Apps />;
     case "/app":
       return <AppDetail />;
+    case "/security":
+      return <Security />;
     case "/files":
       return <Files />;
     case "/settings":

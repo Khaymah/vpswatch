@@ -3,6 +3,7 @@ import { Ltr } from "../components/Ltr";
 import { Async } from "../components/Async";
 import { Card } from "../components/Card";
 import { CpuHistoryCard } from "../components/CpuHistoryCard";
+import { IncidentCause } from "../components/IncidentCause";
 import { CauseBadge, KindTag, StackBar, Track } from "../components/Parts";
 import { useNav, useSearchParam } from "../lib/router";
 import { useIncident, useIncidents, useLive } from "../lib/hooks";
@@ -108,6 +109,7 @@ function Detail({ incident }: { incident: Incident }) {
         {open && <span className="badge" data-tone="open">{t("cpu.openBadge")}</span>}
         <CauseBadge cause={incident.cause} />
       </div>
+      <IncidentCause incident={incident} />
       <div className="detail-grid">
         {compare.map((c) => (
           <div className="stat" key={c.label}>

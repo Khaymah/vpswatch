@@ -10,6 +10,7 @@ export interface NavItem {
 export const NAV_MAIN: NavItem[] = [
   { to: "/", label: "nav.home", icon: "dashboard" },
   { to: "/apps", label: "nav.apps", icon: "services" },
+  { to: "/security", label: "nav.security", icon: "eye" },
   { to: "/files", label: "nav.files", icon: "files" },
   { to: "/settings", label: "nav.settings", icon: "settings" },
 ];

@@ -97,6 +97,20 @@ export function buildFiles(latest: SettingsData, d: FilesDraft): Built {
   return { ok: true, settings: { ...latest, files: { extra_roots: roots, watch_paths: watch, audit_every_ns: minToNs(audit) } } };
 }
 
+export interface ChecksDraft {
+  sites: boolean;
+  backupDirs: string;
+}
+
+export const checksDraft = (s: SettingsData): ChecksDraft => ({ sites: s.checks.sites, backupDirs: toLines(s.checks.backup_dirs) });
+
+export function buildChecks(latest: SettingsData, d: ChecksDraft): Built {
+  const dirs = fromLines(d.backupDirs);
+  if (dirs.length > 32) return fail("settings.err.pathsCount");
+  if (!dirs.every(cleanPath)) return fail("settings.err.path");
+  return { ok: true, settings: { ...latest, checks: { sites: d.sites, backup_dirs: dirs } } };
+}
+
 export function buildProjects(latest: SettingsData, list: ProjectSettings[]): Built {
   const err = projectError(list);
   if (err) return fail(err);
