@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -15,21 +16,58 @@ import (
 )
 
 const (
-	auditFirst     = 2 * time.Minute
-	growthLookback = 7 * 24 * time.Hour
+	auditFirst       = 2 * time.Minute
+	eventQueue       = 1024
+	eventBatch       = 256
+	watchDetailLimit = 20
+	watchRetry       = 10 * time.Minute
+	day              = 24 * time.Hour
 )
 
 func (a *agent) emit(e model.Event) {
-	if a.store != nil {
-		id, err := a.store.InsertEvent(context.Background(), e)
-		if err != nil {
-			slog.Warn("persist event", "kind", e.Kind, "err", err)
-		}
-		e.ID = id
+	if a.eventCh == nil {
+		a.record([]model.Event{e})
+		return
 	}
-	a.view.AddEvent(e)
-	if a.notifier != nil {
-		a.notifier.Notify(e)
+	select {
+	case a.eventCh <- e:
+	default:
+		slog.Warn("event queue full, dropping event", "kind", e.Kind)
+	}
+}
+
+func (a *agent) record(batch []model.Event) {
+	if a.store != nil {
+		if err := a.store.InsertEvents(context.Background(), batch); err != nil {
+			slog.Warn("persist events", "count", len(batch), "err", err)
+		}
+	}
+	for _, e := range batch {
+		a.view.AddEvent(e)
+		if a.notifier != nil {
+			a.notifier.Notify(e)
+		}
+	}
+}
+
+func (a *agent) runEvents(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case e := <-a.eventCh:
+			batch := []model.Event{e}
+		drain:
+			for len(batch) < eventBatch {
+				select {
+				case next := <-a.eventCh:
+					batch = append(batch, next)
+				default:
+					break drain
+				}
+			}
+			a.record(batch)
+		}
 	}
 }
 
@@ -86,8 +124,16 @@ func (a *agent) diffUnits(now time.Time, units []model.Unit) {
 	for _, u := range units {
 		cur[u.Name] = u.ActiveState
 	}
+	if len(units) == 0 {
+		return
+	}
 	a.mu.Lock()
 	prev := a.unitStates
+	for name, st := range prev {
+		if _, ok := cur[name]; !ok {
+			cur[name] = st
+		}
+	}
 	a.unitStates = cur
 	a.mu.Unlock()
 	if prev == nil {
@@ -112,7 +158,7 @@ func (a *agent) runFileAudit(ctx context.Context) {
 		defer cancel()
 		audit := auditor.Run(actx, owners, snap.Groups, now)
 		if a.store != nil {
-			if old, err := a.store.PathSizesSince(ctx, now.Add(-growthLookback)); err == nil {
+			if old, err := a.store.PathSizesBetween(ctx, now.Add(-8*day), now.Add(-6*day)); err == nil {
 				files.ApplyGrowth(audit.Paths, old)
 			} else {
 				slog.Warn("path size history", "err", err)
@@ -131,12 +177,75 @@ func (a *agent) runWatch(ctx context.Context) {
 		return
 	}
 	w := watch.Watcher{Root: a.cfg.Agent.ProcRoot, Paths: a.cfg.Files.WatchPaths, Debounce: a.cfg.Files.WatchDebounce, MaxWatches: a.cfg.Files.MaxWatches}
-	err := w.Run(ctx, func(cs []watch.Change) {
-		for _, c := range cs {
-			a.emit(model.Event{At: c.At, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: c.Path, Detail: strings.Join(c.Ops, ", ")})
+	for {
+		err := w.Run(ctx, func(cs []watch.Change) {
+			for _, e := range changeEvents(cs, a.cfg.Files.WatchPaths) {
+				a.emit(e)
+			}
+		})
+		if err == nil || ctx.Err() != nil {
+			return
 		}
-	})
-	if err != nil {
-		slog.Warn("file change watch stopped", "err", err)
+		slog.Warn("file change watch stopped, retrying later", "err", err, "retry_in", watchRetry)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(watchRetry):
+		}
 	}
+}
+
+func changeEvents(cs []watch.Change, roots []string) []model.Event {
+	if len(cs) <= watchDetailLimit {
+		out := make([]model.Event, 0, len(cs))
+		for _, c := range cs {
+			out = append(out, model.Event{At: c.At, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: c.Path, Detail: strings.Join(c.Ops, ", ")})
+		}
+		return out
+	}
+	type agg struct {
+		count int
+		at    time.Time
+		ops   map[string]bool
+	}
+	byRoot := map[string]*agg{}
+	var order []string
+	for _, c := range cs {
+		r := rootOf(c.Path, roots)
+		g, ok := byRoot[r]
+		if !ok {
+			g = &agg{ops: map[string]bool{}}
+			byRoot[r] = g
+			order = append(order, r)
+		}
+		g.count++
+		if c.At.After(g.at) {
+			g.at = c.At
+		}
+		for _, op := range c.Ops {
+			g.ops[op] = true
+		}
+	}
+	out := make([]model.Event, 0, len(order))
+	for _, r := range order {
+		g := byRoot[r]
+		ops := make([]string, 0, len(g.ops))
+		for op := range g.ops {
+			ops = append(ops, op)
+		}
+		sort.Strings(ops)
+		out = append(out, model.Event{At: g.at, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: r, Detail: fmt.Sprintf("%d paths changed (%s)", g.count, strings.Join(ops, ", "))})
+	}
+	return out
+}
+
+func rootOf(p string, roots []string) string {
+	best := p
+	bestLen := 0
+	for _, r := range roots {
+		if (p == r || strings.HasPrefix(p, strings.TrimSuffix(r, "/")+"/")) && len(r) > bestLen {
+			best, bestLen = r, len(r)
+		}
+	}
+	return best
 }

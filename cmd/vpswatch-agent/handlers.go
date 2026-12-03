@@ -7,8 +7,10 @@ import (
 	"os/user"
 	"time"
 
+	"github.com/Khaymah/vpswatch/internal/config"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/model"
+	"github.com/Khaymah/vpswatch/internal/redact"
 	"github.com/Khaymah/vpswatch/internal/store"
 )
 
@@ -121,7 +123,7 @@ func (a *agent) handlers() map[string]ipc.Handler {
 			return a.events(ctx, p)
 		},
 		ipc.MethodConfigGet: func(context.Context, json.RawMessage) (any, error) {
-			return a.cfg, nil
+			return publicConfig(a.cfg), nil
 		},
 		ipc.MethodHistoryRange: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			p, err := decodeRange(raw)
@@ -162,6 +164,14 @@ func (a *agent) events(ctx context.Context, p eventsParams) ([]model.Event, erro
 		list = []model.Event{}
 	}
 	return list, err
+}
+
+func publicConfig(c config.Config) config.Config {
+	if c.Alerts.Telegram.ChatID != "" {
+		c.Alerts.Telegram.ChatID = redact.Mask
+	}
+	c.Files.WatchPaths = append([]string(nil), c.Files.WatchPaths...)
+	return c
 }
 
 func decodeRange(raw json.RawMessage) (rangeParams, error) {

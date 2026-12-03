@@ -33,6 +33,7 @@ type agent struct {
 	writer    *store.Writer
 	restarts  *analyze.RestartTracker
 	notifier  *alert.Notifier
+	eventCh   chan model.Event
 
 	mu          sync.Mutex
 	nextID      int64
@@ -65,6 +66,7 @@ func newAgent(cfg config.Config) (*agent, error) {
 		detector:  analyze.NewDetector(spikeConfig(cfg.Spike)),
 		view:      live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
 		restarts:  analyze.NewRestartTracker(24 * time.Hour),
+		eventCh:   make(chan model.Event, eventQueue),
 	}
 	a.openStore()
 	a.setupAlerts()
@@ -148,9 +150,9 @@ func (a *agent) recordIncident(inc model.Incident, change analyze.Change, now ti
 func (a *agent) incidentEvent(inc model.Incident, change analyze.Change, now time.Time) {
 	switch change {
 	case analyze.ChangeOpened:
-		go a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d: %s spike, active %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct)})
+		a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d: %s spike, peak %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct)})
 	case analyze.ChangeClosed:
-		go a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct)})
+		a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct)})
 	}
 }
 
@@ -180,6 +182,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	if a.notifier != nil {
 		go a.notifier.Run(ctx)
 	}
+	go a.runEvents(ctx)
 	a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentStarted, Severity: model.SeverityInfo, Detail: "agent " + version + " started"})
 	go a.collector.Run(ctx, cfg.Agent.FastInterval, a.observe)
 	go a.runFileAudit(ctx)

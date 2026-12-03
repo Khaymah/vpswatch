@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/Khaymah/vpswatch/internal/config"
 	"github.com/Khaymah/vpswatch/internal/live"
 	"github.com/Khaymah/vpswatch/internal/model"
+	"github.com/Khaymah/vpswatch/internal/watch"
 )
 
 func kinds(a *agent) []string {
@@ -44,5 +48,58 @@ func TestAgent_DiffUnits_EmitsOnTransitionToFailed(t *testing.T) {
 	a.diffUnits(now, []model.Unit{{Name: "web.service", ActiveState: "failed"}, {Name: "db.service", ActiveState: "failed"}})
 	if got := kinds(a); len(got) != 1 || got[0] != "unit_failed:db.service" {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestChangeEvents_SummarisesFloodPerRoot(t *testing.T) {
+	at := time.Unix(1764600000, 0)
+	var cs []watch.Change
+	for i := 0; i < 30; i++ {
+		cs = append(cs, watch.Change{Path: fmt.Sprintf("/var/www/app/node_modules/m%d", i), Ops: []string{watch.OpCreated}, At: at})
+	}
+	cs = append(cs, watch.Change{Path: "/etc/nginx/nginx.conf", Ops: []string{watch.OpModified}, At: at})
+	got := changeEvents(cs, []string{"/etc", "/var/www"})
+	if len(got) != 2 || got[0].Path != "/var/www" || got[0].Detail != "30 paths changed (created)" || got[1].Path != "/etc" {
+		t.Errorf("got %+v", got)
+	}
+	if few := changeEvents(cs[:3], []string{"/var/www"}); len(few) != 3 || few[0].Path != cs[0].Path {
+		t.Errorf("small batch %+v", few)
+	}
+}
+
+func TestAgent_RunEvents_BatchesInOrder(t *testing.T) {
+	a := &agent{view: live.New(10, 10), eventCh: make(chan model.Event, 16)}
+	for i := 0; i < 5; i++ {
+		a.emit(model.Event{At: time.Unix(int64(i), 0), Kind: model.EventFileChanged})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go a.runEvents(ctx)
+	deadline := time.Now().Add(2 * time.Second)
+	for len(a.view.Events(time.Time{}, 10)) < 5 {
+		if time.Now().After(deadline) {
+			t.Fatal("events not recorded")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestPublicConfig_MasksChatID(t *testing.T) {
+	c := config.Default()
+	c.Alerts.Telegram.ChatID = "12345"
+	if got := publicConfig(c); got.Alerts.Telegram.ChatID == "12345" {
+		t.Error("chat id leaked")
+	}
+}
+
+func TestAgent_DiffUnits_IgnoresPartialInventory(t *testing.T) {
+	a := &agent{view: live.New(10, 10)}
+	now := time.Unix(1764600000, 0)
+	a.diffUnits(now, []model.Unit{{Name: "web.service", ActiveState: "failed"}})
+	a.diffUnits(now, nil)
+	a.diffUnits(now, []model.Unit{{Name: "db.service", ActiveState: "active"}})
+	a.diffUnits(now, []model.Unit{{Name: "web.service", ActiveState: "failed"}})
+	if got := kinds(a); len(got) != 0 {
+		t.Errorf("refired %v", got)
 	}
 }
