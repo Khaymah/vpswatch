@@ -1,73 +1,129 @@
-# vpswatch v2: من "عرض أرقام" إلى "تشخيص وقرار"
+# vpswatch v2: من "عرض أرقام" إلى "مساعد يفهم السيرفر ويقول ماذا أفعل"
 
-Status: proposed v2 (owner: "خطتك جيدة ولكن تحتاج تحسين أكثر بكثير")
-Owner's words: "محتاج أفهم السيرفر ببساطة … أعرف مشاكل السيستم فين … تحليل أتخذ قرار بناءً عليه … الخدمات الميتة ميتة ليه، هل لم تُستخدم منذ زمن … المستهلك كثير مستهلك فين بالضبط جواه عشان أصلحه". UI: Arabic first, built RTL, simplified MSA, English optional.
-Real server facts (2026-12-03): aaPanel, ~20 pm2 apps under two users, 11 nginx vhosts proxy to ports nobody listens on, bun/node apps, mysqld + postgres, 6 cores, 11.7 GiB RAM, disk 78%.
+Status: proposed v3 (owner feedback 2026-12-03, three rounds)
+Owner's words:
+- "محتاج أفهم السيرفر ببساطة … أعرف مشاكل السيستم فين … تحليل أتخذ قرار بناءً عليه … الخدمات الميتة ميتة ليه، هل لم تُستخدم منذ زمن … المستهلك كثير مستهلك فين بالضبط جواه عشان أصلحه"
+- UI: Arabic first, built RTL, simplified MSA, English optional.
+- "زود اللي برا الخطة … طورها أكتر بكتير … إشعارات ديسكورد وسلاك كمان حسب الإعدادات … يقدر يغير الإعدادات كاملة من الداشبورد … setup script بسيط … onboarding أسئلة، حتى شخص غير تقني يقدر يثبت على الـ VPS وجهازه"
 
-## The idea
+Real server facts: aaPanel, ~20 pm2 apps under two users (bun/node), 11 nginx vhosts proxy to ports nobody listens on, mysqld + postgres, 6 cores, 11.7 GiB RAM, disk 78%, Windows laptop.
 
-The product answers six questions, each on one screen, in plain Arabic, with evidence and a next step:
+## The product in one line
+
+A person who is not a sysadmin installs it with one command, answers a few questions, and from then on gets, in plain Arabic: is my server fine, what needs me, why, and what to do; on the dashboard and in the chat app they already use.
+
+## Seven questions the product answers
 1. هل السيرفر بخير الآن؟
 2. ما الذي يحتاج انتباهي، مرتباً بالأهمية؟
 3. ما الذي يمكن حذفه أو إيقافه بأمان؟
 4. من يستهلك الموارد، وأين بالضبط داخله؟
-5. لماذا حدثت المشكلة (ما الذي تغيّر قبلها)؟
+5. لماذا حدثت المشكلة، وما الذي تغيّر قبلها؟
 6. متى سأحتاج سيرفراً أكبر؟
+7. هل السيرفر آمن ومواقعي تعمل من الخارج ونسخي الاحتياطية سليمة؟
 
-Two structural changes make that possible:
-- **التطبيق (App) as the unit**, not process/unit/vhost separately: one App = its processes (pm2 app or systemd unit) + the domains nginx sends to it + its folder + its logs + its cron jobs + its share of DB. Everything the owner sees is "per app".
-- **Insight as the output**, not a chart: {what, since when, why (evidence), impact (RAM/disk/CPU/requests), what to do (commands as text), confidence}. Charts become evidence inside an insight.
+## Structural decisions (each needs an ADR before code)
+- **App as the unit** (ADR-0004): one App = processes (pm2 app / systemd unit / php site) + domains nginx sends to it + folder + logs + cron + database share. Everything is shown per app, apps group into projects (clients).
+- **Insight as the output** (ADR-0004): {what, since when, why with evidence, impact, action as text, confidence, stable id}. Charts are evidence inside an insight.
+- **Settings writable from the dashboard** (ADR-0005, replaces "API is read-only"): see Release 2. The host stays untouched; only vpswatch's own settings change.
+- **Checks that leave the box** (ADR-0006): uptime/TLS checks call the server's own domains from the server; nothing else is contacted.
 
-Acceptance: on the real server, the home screen lists the 11 dead sites as one grouped insight with "since when" and "last request", names the stopped pm2 apps with last activity, shows the top 3 consumers with what inside them is heavy, and says in days when the disk fills. The owner can decide on each without opening a terminal first.
+## Release 0.2 "أفهم سيرفري" (first value on the real server)
 
-## Phase A: App model (the base for everything)
-- [ ] model.App: id, name, kind (pm2, systemd, panel-site, cron-only), owner user, state, processes, listens (ports), domains (vhosts by upstream port or by root dir), dir, log files, cron entries, started_at, restarts
-- [ ] link rules, each with evidence kept: vhost→app by upstream port = app listen port; static/php site → app by root dir; pm2 app → dir by pm_cwd; cron → app by path prefix
+### A. App model
+- [ ] model.App: id, name, kind (pm2, systemd, php-site, static-site, cron-only, database), owner user, state, processes, listening ports, domains, dir, log files, cron entries, started_at, restarts, project
+- [ ] link rules with kept evidence: vhost→app by upstream port = listening port; php/static site → app by root dir; pm2 app → dir by pm_cwd; cron → app by path prefix; database → app by connection string host/db name found in the app's env file names only (never values) or left unlinked
 - [ ] orphans stay visible: domains with no app, apps with no domain, listening ports with no domain
-- [ ] store: app registry with first_seen/last_seen so "since when" survives restarts
-- [ ] fixtures from the real server layout (aaPanel + pm2 two users + bun)
+- [ ] app registry in the store with first_seen/last_seen/state history, so "since when" survives restarts
+- [ ] fixtures copied from the real layout (aaPanel + pm2 two users + bun)
 
-## Phase B: Last-use and "why dead"
-- [ ] nginx access logs read as aggregates only (per vhost: last request time, requests per hour, status classes, top 20 paths without query string, p50/p95 request_time when logged); no client IPs, no raw lines stored; rotated .gz files read once for history
-- [ ] per app last_used = max(last request, last CPU activity above idle, last cron run)
-- [ ] dead reasons, each a distinct state with its date: nginx points to a port nobody listens on; pm2 stopped/errored (from ~/.pm2/pm2.log and pids); unit failed (ExecMainStatus, Result from systemctl show); crash loop; never started since boot
-- [ ] "unused" = running but no requests and no CPU for N days (default 14)
+### B. Last use and "why stopped"
+- [ ] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, p50/p95 request_time when logged; no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
+- [ ] last_used per app = max(last request, last CPU activity above idle, last cron run)
+- [ ] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped/errored (pm2.log + pids); unit failed (Result, ExecMainStatus); crash loop; not started since boot; disabled on purpose
+- [ ] "unused" = running, no requests and no CPU for N days (default 14)
 
-## Phase C: "Where exactly inside"
-- [ ] per app process tree with CPU/RAM per process and per child (bun worker vs server), threads, FDs, top open files/sockets counts
-- [ ] time patterns from history: hour-of-day and day-of-week heatmap, "always high" vs "spikes at 03:00"
-- [ ] correlation: an app's CPU spike vs its request rate (traffic), vs cron entries at that minute (job), vs neither (leak/loop)
-- [ ] memory: growth rate MiB/day with R², resets on restart detected, ETA to the unit/pm2 limit or to host pressure
-- [ ] disk per app: folder + logs + uploads growth/day, biggest subfolders, log files with no rotation
-- [ ] databases (file level only, no credentials): size and growth per database from the data dir (mysql/postgres), biggest tables by file; slow-query log aggregates when the log exists
-- [ ] nginx: slowest and most-hit paths per app, 5xx bursts with their time window
+### D1. First insights (pure, table-driven, fixture tests)
+- [ ] rule table: condition + evidence builder + impact + action text (ar/en) + confidence
+- [ ] ranking by impact × confidence; grouping (11 dead sites → one insight with a list)
+- [ ] cleanup candidates with the saving in RAM and disk
+- [ ] capacity: days until each mount is full, RAM headroom at peak hour
 
-## Phase D: Insights engine (pure, table-driven, fixture tests)
-- [ ] rule table: each rule = condition + evidence builder + impact estimate + action text (ar/en) + confidence
-- [ ] ranking by impact (what it costs now: RAM held, disk held, errors served) × confidence
-- [ ] grouping: 11 dead sites become one insight with a list, not 11 rows
-- [ ] cleanup candidates with the saving: "حذف هذه 11 موقعاً يحرر X، وإيقاف 3 تطبيقات غير مستخدمة يحرر Y RAM"
-- [ ] root cause for incidents: culprit app → trigger (traffic burst on domain D, cron job J, deploy at T, unknown) with the timeline
-- [ ] change timeline: file changes, deploys (app dir mtime), restarts, config edits shown before each incident
-- [ ] capacity: days until disk full, RAM headroom at peak hour, CPU headroom, "next bottleneck"
-- [ ] each insight has a stable id; `vpswatch ignore <id>` (CLI, writes only vpswatch's own state) hides accepted ones
+### E. Arabic-first UI
+- [ ] glossary in simplified MSA agreed with the owner first (تطبيق، موقع، مشروع، الذاكرة المستخدمة فعلاً، متوقف، غير مستخدم، يحتاج انتباهك …)
+- [ ] i18n ar (default, RTL) + en (LTR), two string files, logical CSS, numbers/paths LTR-isolated, Arabic UI font
+- [ ] pages: الرئيسية (جملة الحالة، المشاكل مرتبة، ما يمكن حذفه، السعة) · التطبيقات (الاسم، الحالة، آخر استخدام، حصته) · صفحة التطبيق (ما هو، هل يُستخدم، أين استهلاكه، ما المشكلة، ماذا أفعل، السجل الزمني) · الإعدادات
+- [ ] RTL designed from scratch; every number has a plain sentence; jargon under "تفاصيل تقنية"; reviewed at 1440 and 390
 
-## Phase E: Arabic-first UI
-- [ ] i18n ar (default, RTL) + en (LTR); strings in two files; logical CSS; numbers/paths LTR-isolated; Arabic font with good digits
-- [ ] simplified MSA glossary agreed first (تطبيق، موقع، الذاكرة المستخدمة فعلاً، ضغط، متوقف، غير مستخدم…); jargon only under "تفاصيل تقنية"
-- [ ] 4 pages: الرئيسية (جملة الحالة + المشاكل مرتبة + ما يمكن حذفه + السعة) · التطبيقات (قائمة: الاسم، الحالة، آخر استخدام، حصته من السيرفر) · صفحة التطبيق (ما هو، هل يُستخدم، أين استهلاكه، ما المشكلة، ماذا أفعل، السجل الزمني) · الإعدادات
-- [ ] RTL design from scratch (reading order, chart axes, drawers from the left), reviewed at 1440 and 390
-- [ ] every number has a plain sentence next to it
+### S. Setup a non-technical person can finish
+- [ ] one line on the laptop (PowerShell and sh): downloads the CLI for the OS, verifies its signature, puts it on PATH
+- [ ] `vpswatch setup` wizard (ar/en): asks server address and user; tests SSH; if there is no key, creates one and installs it after one password prompt; runs the server installer over SSH; saves the server as a profile
+- [ ] after setup: `vpswatch` alone opens the dashboard of the default server; desktop/start-menu shortcut on Windows and macOS; `vpswatch servers` lists/adds/removes profiles
+- [ ] first-open onboarding in the dashboard (5 questions): language; confirm detected panel and apps; name projects (group apps by client); where to notify + send a test; weekly report day
+- [ ] server-only path for panel users: one line in the panel terminal installs and prints what to run on the laptop
 
-## Phase F: Reports
-- [ ] weekly Arabic digest (Telegram + page): حالة السيرفر، أهم 3 مشاكل، ما كبر هذا الأسبوع، ما يمكن حذفه، توقع السعة
-- [ ] share per app/project of CPU, RAM, disk over the month (export CSV): who uses the server
+## Release 0.3 "أعرف السبب وأُبلَّغ"
 
-## Phase G: Verify on the real server
-- [ ] the six questions answered correctly for this host; each wrong or unclear insight becomes a fixture and a fix
-- [ ] agent budget holds with log reading on (RAM < 30 MiB, CPU < 1% of host outside audits)
+### C. Where exactly inside
+- [ ] per app process tree with CPU/RAM per process and child (server vs worker), threads, FDs, open sockets/files counts
+- [ ] patterns: hour-of-day × day-of-week heatmap; "always high" vs "spikes at 03:00"
+- [ ] correlation of a spike with request rate (traffic), cron entries at that minute (job), deploy/restart just before (change), none (leak/loop)
+- [ ] memory growth MiB/day with R², resets on restart, ETA to the limit or to host pressure
+- [ ] disk per app: folder, logs, uploads, growth/day, biggest subfolders, logs without rotation
+- [ ] databases at file level, no credentials: size and growth per database and biggest tables from the data dir (mysql, postgres); slow-query log aggregates when it exists
+- [ ] nginx per app: most-hit and slowest paths, 5xx bursts with their window
+- [ ] app logs (pm2 out/err, php-fpm, nginx error): error lines per hour and the top repeated messages with numbers and ids masked; nothing stored raw
+
+### D2. Root cause and change timeline
+- [ ] incident → culprit app → trigger (traffic on domain D, cron job J, deploy at T, unknown) with the timeline
+- [ ] change timeline: file changes, deploys (app dir mtime, git HEAD change), restarts, config edits, package upgrades (dpkg/rpm log) shown before each incident
+- [ ] `vpswatch ignore <id>` and "تجاهل" in the dashboard hide accepted insights, with expiry
+
+### N. Notifications by settings
+- [ ] channels: Telegram, Discord webhook, Slack webhook, generic webhook (JSON), each optional and many at once
+- [ ] per channel: minimum severity, which kinds, quiet hours, language (ar/en); shared cooldown and hourly cap; critical bypasses quiet hours
+- [ ] messages are insights (what, why, what to do), not raw events; grouped; recovery sent once
+- [ ] "أرسل رسالة تجريبية" from the dashboard; delivery failures become an insight
+- [ ] weekly digest in Arabic: حالة السيرفر، أهم 3 مشاكل، ما كبر هذا الأسبوع، ما يمكن حذفه، توقع السعة
+
+### W. Settings from the dashboard (ADR-0005)
+- [ ] agent-owned settings file layered over /etc/vpswatch/config.yaml; every change validated by the same config.Validate, applied live when possible, with "يحتاج إعادة تشغيل" when not
+- [ ] all settings editable, in plain Arabic with defaults and help; the few that need root (listen address, TLS, sockets) show the exact command instead of failing silently
+- [ ] secrets (webhook URLs, bot credentials) are write-only: stored 0600 by the agent, never returned by the API, shown as "مضبوط"
+- [ ] write path hardening: POST only on /api/settings and /api/insights/*/ignore, Origin + custom header check, SameSite=Strict session, session younger than 15 min in remote modes, rate limit, body size cap, CSP unchanged
+- [ ] every change is an event (who, what key, when; never the value of a secret) and goes to notifications when severity allows
+- [ ] export/import settings as a file; reset to defaults
+
+## Release 0.4 "آمن ويعمل من الخارج"
+
+### X. Outside view and safety (previously out of scope)
+- [ ] uptime from the server itself to each domain it serves (through public DNS): status, response time, wrong-vhost detection; clear note that this is not an outside probe
+- [ ] TLS certificates: expiry per domain, chain problems, days left; renewal job present or not
+- [ ] exposure: ports listening on public addresses with the app behind each; databases/redis/admin panels reachable from outside; firewall state (ufw/firewalld/nft) read-only
+- [ ] logins: failed SSH logins per day and top sources as counts, new successful login from a new address, password login still enabled, root login enabled
+- [ ] updates: pending security updates count, reboot required, kernel age, EOL distro
+- [ ] backups: where backups are written (panel backups, cron dumps), last successful one per app/database, size trend, "no backup found for X"
+- [ ] secrets hygiene by metadata only: world-readable .env files, .git folders under web roots, backup archives inside web roots
+
+## Release 0.5 "أكثر من سيرفر وتقارير"
+
+### M. Several servers
+- [ ] CLI profiles for many servers (already in S); `vpswatch open <name>`
+- [ ] overview page across servers on the laptop: the CLI pulls each server's summary over SSH and shows one list of problems; no central service, no new listener
+- [ ] compare servers: headroom, cost per project
+
+### R. Reports
+- [ ] share per app and per project of CPU, RAM, disk, traffic over a month; CSV and printable page (for client maintenance pricing)
+- [ ] monthly server report in Arabic: what happened, what was fixed, what is next
+
+### AI (optional, off by default)
+- [ ] "اشرح لي" on an insight: sends only that insight's aggregated evidence to a model the owner configures with their own key; redaction first; never raw logs, cmdlines or paths the owner marks private
+
+## Always
+- [ ] Verify every release on the real server: each wrong or unclear insight becomes a fixture and a fix
+- [ ] Budget: agent RAM < 30 MiB and CPU < 1% of host outside audits, with log reading on
+- [ ] Security review for B (log reading), W (write path), S (setup script, key handling), X (login data)
 
 ## Notes
-- Report only stays: actions are commands shown as text.
-- Privacy: no client IPs, no query strings, no request bodies, no DB credentials; aggregates only.
-- Out of scope unless asked: security scanning (open ports to the internet, failed logins), uptime checks from outside, multi-server.
+- The host is never changed: actions are commands shown as text. The exceptions are vpswatch's own files: settings (W), its updater (ADR-0003), its installer.
+- Privacy: no client IPs stored, no query strings, no request bodies, no DB credentials, no secret values in API responses or events.
+- Solo constraint: releases are sized so each one is usable alone; 0.2 first, nothing from 0.3+ starts before 0.2 is verified on the server.
