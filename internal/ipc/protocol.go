@@ -12,6 +12,8 @@ const (
 	MethodIncidentGet   = "incident.get"
 	MethodMemoryGet     = "memory.get"
 	MethodAgentStatus   = "agent.status"
+	MethodHistoryRange  = "history.range"
+	MethodGroupHistory  = "group.history"
 )
 
 const maxRequestBytes = 1 << 20

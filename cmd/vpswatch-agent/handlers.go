@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/ipc"
+	"github.com/Khaymah/vpswatch/internal/model"
+	"github.com/Khaymah/vpswatch/internal/store"
 )
 
 var lookupGroup = user.LookupGroup
@@ -18,6 +20,23 @@ type idParams struct {
 
 type sinceParams struct {
 	Since time.Time `json:"since"`
+}
+
+type rangeParams struct {
+	From     time.Time `json:"from"`
+	To       time.Time `json:"to"`
+	GroupKey string    `json:"group_key,omitempty"`
+}
+
+type hostSeries struct {
+	ResolutionSec int               `json:"resolution_s"`
+	Points        []model.HostPoint `json:"points"`
+}
+
+type groupSeries struct {
+	GroupKey      string             `json:"group_key"`
+	ResolutionSec int                `json:"resolution_s"`
+	Points        []model.GroupPoint `json:"points"`
 }
 
 type agentStatus struct {
@@ -31,6 +50,7 @@ type agentStatus struct {
 	GroupCount  int           `json:"group_count"`
 	Interval    time.Duration `json:"interval_ns"`
 	Baseline    float64       `json:"baseline_cpu_pct"`
+	HasStore    bool          `json:"has_store"`
 }
 
 func decode(raw json.RawMessage, dst any) error {
@@ -76,7 +96,57 @@ func (a *agent) handlers() map[string]ipc.Handler {
 		ipc.MethodAgentStatus: func(context.Context, json.RawMessage) (any, error) {
 			return a.status(), nil
 		},
+		ipc.MethodHistoryRange: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			p, err := decodeRange(raw)
+			if err != nil {
+				return nil, err
+			}
+			return a.hostRange(ctx, p)
+		},
+		ipc.MethodGroupHistory: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			p, err := decodeRange(raw)
+			if err != nil {
+				return nil, err
+			}
+			if a.store == nil {
+				return groupSeries{GroupKey: p.GroupKey}, nil
+			}
+			pts, res, err := a.store.GroupSeries(ctx, p.GroupKey, p.From, p.To)
+			if err != nil {
+				return nil, err
+			}
+			return groupSeries{GroupKey: p.GroupKey, ResolutionSec: res, Points: pts}, nil
+		},
 	}
+}
+
+func decodeRange(raw json.RawMessage) (rangeParams, error) {
+	var p rangeParams
+	if err := decode(raw, &p); err != nil {
+		return p, err
+	}
+	if p.To.IsZero() {
+		p.To = time.Now()
+	}
+	if p.From.IsZero() || !p.From.Before(p.To) {
+		p.From = p.To.Add(-time.Hour)
+	}
+	return p, nil
+}
+
+func (a *agent) hostRange(ctx context.Context, p rangeParams) (hostSeries, error) {
+	if a.store == nil || store.ResolutionFor(p.To.Sub(p.From)) == store.ResRaw {
+		pts := a.view.History(p.From)
+		for len(pts) > 0 && pts[len(pts)-1].At.After(p.To) {
+			pts = pts[:len(pts)-1]
+		}
+		return hostSeries{ResolutionSec: store.ResRaw, Points: pts}, nil
+	}
+	pts, res, err := a.store.HostSeries(ctx, p.From, p.To)
+	if err != nil {
+		return hostSeries{}, err
+	}
+	return hostSeries{ResolutionSec: res, Points: pts}, nil
 }
 
 func (a *agent) status() agentStatus {
@@ -90,6 +160,7 @@ func (a *agent) status() agentStatus {
 		GroupCount:  len(snap.Groups),
 		Interval:    snap.Interval,
 		Baseline:    a.detector.Baseline(),
+		HasStore:    a.store != nil,
 	}
 	self := int32(os.Getpid())
 	for _, p := range snap.Procs {

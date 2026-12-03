@@ -40,3 +40,17 @@ func TestLoad_RejectsInvalid(t *testing.T) {
 		t.Error("expected error")
 	}
 }
+
+func TestLoad_PartialStoreKeepsRetentionDefaults(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	if err := os.WriteFile(p, []byte("store:\n  path: /tmp/x.db\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Store.Path != "/tmp/x.db" || cfg.Store.RawRetention != 24*time.Hour {
+		t.Errorf("got %+v", cfg.Store)
+	}
+}

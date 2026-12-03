@@ -18,6 +18,7 @@ import (
 	"github.com/Khaymah/vpswatch/internal/live"
 	"github.com/Khaymah/vpswatch/internal/model"
 	"github.com/Khaymah/vpswatch/internal/redact"
+	"github.com/Khaymah/vpswatch/internal/store"
 )
 
 type agent struct {
@@ -27,10 +28,13 @@ type agent struct {
 	grouper   *classify.Grouper
 	detector  *analyze.Detector
 	view      *live.View
+	store     *store.Store
+	writer    *store.Writer
 
-	mu        sync.Mutex
-	nextID    int64
-	currentID int64
+	mu          sync.Mutex
+	nextID      int64
+	currentID   int64
+	lastPersist time.Time
 }
 
 func newAgent(cfg config.Config) (*agent, error) {
@@ -46,14 +50,37 @@ func newAgent(cfg config.Config) (*agent, error) {
 	if !c.HasCgroupV2() {
 		slog.Warn("cgroup v2 not found, per-service cpu and memory fall back to process sums")
 	}
-	return &agent{
+	a := &agent{
 		cfg:       cfg,
 		startedAt: time.Now(),
 		collector: c,
 		grouper:   classify.New(sigs),
 		detector:  analyze.NewDetector(spikeConfig(cfg.Spike)),
 		view:      live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
-	}, nil
+	}
+	a.openStore()
+	return a, nil
+}
+
+func (a *agent) openStore() {
+	if a.cfg.Store.Path == "" {
+		return
+	}
+	st, err := store.Open(a.cfg.Store.Path)
+	if err != nil {
+		slog.Error("store unavailable, running without history", "path", a.cfg.Store.Path, "err", err)
+		return
+	}
+	ctx := context.Background()
+	if err := st.CloseDanglingIncidents(ctx); err != nil {
+		slog.Warn("close dangling incidents", "err", err)
+	}
+	if list, err := st.Incidents(ctx, time.Now().Add(-a.cfg.Store.HourRetention), a.cfg.Agent.MaxIncidents); err == nil {
+		a.view.SetIncidents(list)
+	}
+	opts := store.DefaultWriterOptions()
+	opts.Retention = store.Retention{Raw: a.cfg.Store.RawRetention, Minute: a.cfg.Store.MinuteRetention, Hour: a.cfg.Store.HourRetention}
+	a.store, a.writer = st, store.NewWriter(st, opts)
 }
 
 func spikeConfig(s config.Spike) analyze.SpikeConfig {
@@ -68,19 +95,37 @@ func (a *agent) observe(snap model.Snapshot) {
 	mem := analyze.MemoryReport(snap.At, snap.Host.Mem, snap.Groups)
 	inc, change := a.detector.Observe(snap)
 	if change != analyze.ChangeNone {
-		a.recordIncident(inc, change)
+		a.recordIncident(inc, change, snap.At)
 	}
 	a.view.SetSnapshot(snap, mem)
+	if a.writer != nil {
+		a.writer.Add(snap)
+	}
 }
 
-func (a *agent) recordIncident(inc model.Incident, change analyze.Change) {
+func (a *agent) recordIncident(inc model.Incident, change analyze.Change, now time.Time) {
 	a.mu.Lock()
-	if change == analyze.ChangeOpened {
+	defer a.mu.Unlock()
+	switch {
+	case change == analyze.ChangeOpened && a.store != nil:
+		id, err := a.store.InsertIncident(context.Background(), inc, now)
+		if err != nil {
+			slog.Error("persist incident", "err", err)
+			a.nextID++
+			id = -a.nextID
+		}
+		a.currentID, a.lastPersist = id, now
+	case change == analyze.ChangeOpened:
 		a.nextID++
 		a.currentID = a.nextID
 	}
 	inc.ID = a.currentID
-	a.mu.Unlock()
+	if a.store != nil && inc.ID > 0 && change != analyze.ChangeOpened && (change == analyze.ChangeClosed || now.Sub(a.lastPersist) >= 10*time.Second) {
+		if err := a.store.UpdateIncident(context.Background(), inc, now); err != nil {
+			slog.Error("persist incident", "incident_id", inc.ID, "err", err)
+		}
+		a.lastPersist = now
+	}
 	a.view.UpsertIncident(inc)
 	switch change {
 	case analyze.ChangeOpened:
@@ -107,6 +152,10 @@ func run(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	defer func() { _ = os.Remove(cfg.Agent.SocketPath) }()
+	if a.store != nil {
+		defer func() { _ = a.store.Close() }()
+		go a.writer.Run(ctx)
+	}
 	slog.Info("agent started", "socket_path", cfg.Agent.SocketPath, "proc_root", cfg.Agent.ProcRoot, "fast_interval", cfg.Agent.FastInterval)
 
 	go a.collector.Run(ctx, cfg.Agent.FastInterval, a.observe)

@@ -19,3 +19,9 @@ web:
   socket_group: vpswatch
   session_idle: 15m
   token_ttl: 60s
+
+store:
+  path: /var/lib/vpswatch/vpswatch.db
+  raw_retention: 24h
+  minute_retention: 168h
+  hour_retention: 2160h

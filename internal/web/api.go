@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/ipc"
@@ -32,6 +33,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/incidents/{id}", s.handleIncident)
 	s.mux.HandleFunc("GET /api/memory", s.proxy(ipc.MethodMemoryGet))
 	s.mux.HandleFunc("GET /api/status", s.proxy(ipc.MethodAgentStatus))
+	s.mux.HandleFunc("GET /api/history/range", s.handleRange(ipc.MethodHistoryRange))
+	s.mux.HandleFunc("GET /api/groups/{key}/history", s.handleRange(ipc.MethodGroupHistory))
 	s.mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	})
@@ -143,4 +146,43 @@ func TopProcs(procs []model.Proc, n int) []model.Proc {
 	add(byCPU)
 	add(byRSS)
 	return out
+}
+
+func ParseRange(v string) (time.Duration, bool) {
+	if v == "" {
+		return time.Hour, true
+	}
+	if days, ok := strings.CutSuffix(v, "d"); ok {
+		n, err := strconv.Atoi(days)
+		if err != nil {
+			return 0, false
+		}
+		v = strconv.Itoa(n*24) + "h"
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d < time.Minute || d > 90*24*time.Hour {
+		return 0, false
+	}
+	return d, true
+}
+
+func (s *Server) handleRange(method string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		span, ok := ParseRange(r.URL.Query().Get("range"))
+		if !ok {
+			writeError(w, http.StatusBadRequest, "bad range")
+			return
+		}
+		to := time.Now()
+		params := map[string]any{"from": to.Add(-span), "to": to}
+		if key := r.PathValue("key"); key != "" {
+			params["group_key"] = key
+		}
+		var out json.RawMessage
+		if err := s.agent.Call(r.Context(), method, params, &out); err != nil {
+			s.agentError(w, err)
+			return
+		}
+		writeJSON(w, out)
+	}
 }

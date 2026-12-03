@@ -154,3 +154,17 @@ func TestTopProcs_UnionOfCPUAndRSS(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestParseRange_Table(t *testing.T) {
+	cases := map[string]time.Duration{"": time.Hour, "6h": 6 * time.Hour, "7d": 7 * 24 * time.Hour, "30m": 30 * time.Minute}
+	for in, want := range cases {
+		if got, ok := ParseRange(in); !ok || got != want {
+			t.Errorf("%q: got %v %v", in, got, ok)
+		}
+	}
+	for _, bad := range []string{"x", "10s", "91d", "-1h", "1.5d"} {
+		if _, ok := ParseRange(bad); ok {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

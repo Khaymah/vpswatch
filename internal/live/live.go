@@ -27,12 +27,9 @@ func (v *View) SetSnapshot(s model.Snapshot, mem model.MemReport) {
 	defer v.mu.Unlock()
 	v.snap, v.mem = s, mem
 	if s.Interval > 0 {
-		v.history.Push(model.HostPoint{
-			At:           s.At,
-			CPU:          s.Host.CPU,
-			MemUsedBytes: s.Host.Mem.TotalBytes - s.Host.Mem.AvailableBytes,
-			Load1:        s.Host.Load.Load1,
-		})
+		p := model.PointOf(s.Host)
+		p.At = s.At
+		v.history.Push(p)
 	}
 }
 

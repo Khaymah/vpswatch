@@ -23,6 +23,14 @@ type Config struct {
 	Agent Agent `yaml:"agent" json:"agent"`
 	Spike Spike `yaml:"spike" json:"spike"`
 	Web   Web   `yaml:"web" json:"web"`
+	Store Store `yaml:"store" json:"store"`
+}
+
+type Store struct {
+	Path            string        `yaml:"path" json:"path"`
+	RawRetention    time.Duration `yaml:"raw_retention" json:"raw_retention_ns"`
+	MinuteRetention time.Duration `yaml:"minute_retention" json:"minute_retention_ns"`
+	HourRetention   time.Duration `yaml:"hour_retention" json:"hour_retention_ns"`
 }
 
 type Agent struct {
@@ -80,6 +88,12 @@ func Default() Config {
 			SessionIdle:      15 * time.Minute,
 			TokenTTL:         60 * time.Second,
 		},
+		Store: Store{
+			Path:            "/var/lib/vpswatch/vpswatch.db",
+			RawRetention:    24 * time.Hour,
+			MinuteRetention: 7 * 24 * time.Hour,
+			HourRetention:   90 * 24 * time.Hour,
+		},
 	}
 }
 
@@ -110,6 +124,8 @@ func (c Config) Validate() error {
 		return errors.New("config: agent.history_points and max_incidents must be positive")
 	case c.Web.TokenTTL <= 0 || c.Web.SessionIdle <= 0:
 		return errors.New("config: web.token_ttl and session_idle must be positive")
+	case c.Store.RawRetention < time.Hour || c.Store.MinuteRetention < c.Store.RawRetention || c.Store.HourRetention < c.Store.MinuteRetention:
+		return errors.New("config: store retentions must grow raw <= minute <= hour, raw at least 1h")
 	}
 	return nil
 }

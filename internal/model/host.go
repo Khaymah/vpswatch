@@ -64,8 +64,35 @@ type Pressure struct {
 }
 
 type HostPoint struct {
-	At           time.Time    `json:"at"`
-	CPU          CPUBreakdown `json:"cpu"`
-	MemUsedBytes uint64       `json:"mem_used_bytes"`
-	Load1        float64      `json:"load1"`
+	At                time.Time    `json:"at"`
+	CPU               CPUBreakdown `json:"cpu"`
+	MaxActivePct      float64      `json:"max_active_pct"`
+	MemUsedBytes      uint64       `json:"mem_used_bytes"`
+	SwapUsedBytes     uint64       `json:"swap_used_bytes"`
+	Load1             float64      `json:"load1"`
+	CPUPressurePct    float64      `json:"cpu_pressure_pct"`
+	MemoryPressurePct float64      `json:"memory_pressure_pct"`
+	IOPressurePct     float64      `json:"io_pressure_pct"`
+}
+
+func PointOf(h Host) HostPoint {
+	c := h.CPU
+	return HostPoint{
+		At:                h.At,
+		CPU:               c,
+		MaxActivePct:      c.BusyPct() + c.IOWaitPct + c.StealPct,
+		MemUsedBytes:      sat(h.Mem.TotalBytes, h.Mem.AvailableBytes),
+		SwapUsedBytes:     sat(h.Mem.SwapTotalBytes, h.Mem.SwapFreeBytes),
+		Load1:             h.Load.Load1,
+		CPUPressurePct:    h.Pressure.CPU.SomeAvg10Pct,
+		MemoryPressurePct: h.Pressure.Memory.SomeAvg10Pct,
+		IOPressurePct:     h.Pressure.IO.SomeAvg10Pct,
+	}
+}
+
+func sat(a, b uint64) uint64 {
+	if a < b {
+		return 0
+	}
+	return a - b
 }
