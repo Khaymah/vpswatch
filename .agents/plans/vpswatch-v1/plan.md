@@ -35,8 +35,8 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 Acceptance: History survives restarts, 6h-7d ranges work, every group has a usage verdict and findings with evidence and advice, Services and System Health pages done
 - [x] store: SQLite (modernc), migrations, incidents and samples, batch writer
 - [x] store: rollups 1s→1m→1h and retention
-- [ ] analyze: baselines (EWMA, p95, RSS slope)
-- [ ] analyze: rules memory_leak, cpu_spin, idle_hog, over_provisioned, fd_leak, starved, crash_loop
+- [x] analyze: baselines (EWMA, p95, RSS slope)
+- [x] analyze: rules memory_leak, cpu_spin, idle_hog, over_provisioned, fd_leak, starved, crash_loop
 - [ ] inventory: systemd units/timers state, crontabs, pm2 list, nginx vhost → upstream port mapping and last request
 - [ ] usage verdicts: Active / Idle / Orphan / Dead
 - [ ] ui: range selector backed by rollups
