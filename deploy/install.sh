@@ -61,10 +61,19 @@ else
 	die "no systemd or OpenRC found; run the binaries yourself (see README)"
 fi
 
+valid() {
+	printf '%s' "$1" | grep -Eq "$2"
+}
+
+[ -z "$PUBLIC_URL" ] || valid "$PUBLIC_URL" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$' || die "--public-url must look like https://host[:port]"
+[ -z "$LISTEN" ] || valid "$LISTEN" '^([A-Za-z0-9.-]*|\[[0-9A-Fa-f:]+\]):[0-9]{1,5}$' || die "--listen must look like host:port"
+[ -z "$ACME_EMAIL" ] || valid "$ACME_EMAIL" '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$' || die "--acme-email is not a valid address"
+[ "$VERSION" = "latest" ] || valid "$VERSION" '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || die "--version must look like v1.2.3"
+
 case "$MODE" in
 "" | ssh) ;;
 proxy)
-	[ -n "$PUBLIC_URL" ] || die "--mode proxy needs --public-url https://your.domain"
+	case "$PUBLIC_URL" in https://*) ;; *) die "--mode proxy needs --public-url https://your.domain" ;; esac
 	[ -n "$LISTEN" ] || LISTEN=127.0.0.1:8787
 	;;
 private)
@@ -96,17 +105,23 @@ sha256() {
 	fi
 }
 
-SCRIPT_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
 SRC=""
-for d in "$SCRIPT_DIR/.." "$SCRIPT_DIR/../bin/linux-$ARCH" "$SCRIPT_DIR"; do
-	if [ -x "$d/vpswatch-agent" ] && [ -x "$d/vpswatch" ]; then
-		SRC=$(cd "$d" && pwd)
-		break
+DEPLOY=""
+case "$0" in
+*/install.sh)
+	if [ -f "$0" ]; then
+		DEPLOY=$(cd "$(dirname "$0")" && pwd)
+		for d in "$DEPLOY/.." "$DEPLOY/../bin/linux-$ARCH"; do
+			if [ -x "$d/vpswatch-agent" ] && [ -x "$d/vpswatch" ] && [ -f "$DEPLOY/vpswatch-agent.service" ]; then
+				SRC=$(cd "$d" && pwd)
+				break
+			fi
+		done
 	fi
-done
-DEPLOY="$SCRIPT_DIR"
+	;;
+esac
 
-if [ -z "$SRC" ] || [ ! -f "$DEPLOY/vpswatch-agent.service" ]; then
+if [ -z "$SRC" ]; then
 	TMP=$(mktemp -d)
 	trap 'rm -rf "$TMP"' EXIT
 	if [ "$VERSION" = "latest" ]; then
@@ -119,6 +134,16 @@ if [ -z "$SRC" ] || [ ! -f "$DEPLOY/vpswatch-agent.service" ]; then
 	echo "downloading $NAME.tar.gz"
 	fetch "$BASE/$NAME.tar.gz" "$TMP/$NAME.tar.gz"
 	fetch "$BASE/checksums.txt" "$TMP/checksums.txt"
+	if command -v cosign >/dev/null 2>&1; then
+		fetch "$BASE/checksums.txt.sigstore.json" "$TMP/checksums.txt.sigstore.json"
+		cosign verify-blob --bundle "$TMP/checksums.txt.sigstore.json" \
+			--certificate-identity-regexp "^https://github.com/$REPO/\.github/workflows/release\.yml@refs/tags/v" \
+			--certificate-oidc-issuer https://token.actions.githubusercontent.com \
+			"$TMP/checksums.txt" >/dev/null 2>&1 || die "checksums.txt signature does not verify"
+		echo "signature of checksums.txt verified with cosign"
+	else
+		echo "note: cosign not found; checking sha256 only (see README to verify the signature)" >&2
+	fi
 	WANT=$(grep " $NAME.tar.gz\$" "$TMP/checksums.txt" | cut -d' ' -f1)
 	[ -n "$WANT" ] || die "$NAME.tar.gz is not listed in checksums.txt"
 	[ "$(sha256 "$TMP/$NAME.tar.gz")" = "$WANT" ] || die "checksum mismatch for $NAME.tar.gz"
@@ -226,6 +251,10 @@ if [ "$INIT" = "systemd" ]; then
 		else
 			install -m 0644 "$DEPLOY/systemd/web-remote.conf" "$DROPIN/remote.conf"
 		fi
+		PORT=$(sed -n 's/^  listen: *"\{0,1\}[^"]*:\([0-9][0-9]*\)"\{0,1\}.*/\1/p' "$CONFIG" | head -n1)
+		if [ -n "$PORT" ]; then
+			printf 'SocketBindAllow=tcp:%s\nSocketBindDeny=any\n' "$PORT" >>"$DROPIN/remote.conf"
+		fi
 	fi
 	run systemctl daemon-reload
 	run systemctl enable vpswatch-agent.service vpswatch-web.service
@@ -233,7 +262,11 @@ if [ "$INIT" = "systemd" ]; then
 else
 	install -d "$DESTDIR/etc/init.d"
 	for s in vpswatch-agent vpswatch-web; do
-		sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/openrc/$s" >"$DESTDIR/etc/init.d/$s"
+		if [ "$s" = "vpswatch-web" ] && [ "$DIRECT" -eq 0 ]; then
+			sed "s|/usr/local/bin|$BIN_DIR|g; /^capabilities=/d" "$DEPLOY/openrc/$s" >"$DESTDIR/etc/init.d/$s"
+		else
+			sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/openrc/$s" >"$DESTDIR/etc/init.d/$s"
+		fi
 		chmod 0755 "$DESTDIR/etc/init.d/$s"
 		run rc-update add "$s" default
 	done

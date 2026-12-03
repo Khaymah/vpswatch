@@ -2,6 +2,7 @@ services:
   agent:
     image: ghcr.io/khaymah/vpswatch:latest
     pid: host
+    network_mode: none
     cap_drop: [ALL]
     cap_add: [SYS_PTRACE, DAC_READ_SEARCH]
     read_only: true
@@ -23,8 +24,7 @@ services:
     volumes:
       - run:/run/vpswatch
       - ./config.yaml:/etc/vpswatch/config.yaml:ro
-    ports:
-      - "127.0.0.1:8787:8787"
+    network_mode: host
     restart: unless-stopped
 
 volumes:

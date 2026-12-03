@@ -19,7 +19,7 @@ depend() {
 }
 
 start_pre() {
-	checkpath -d -m 0770 -o vpswatch:vpswatch /run/vpswatch
+	checkpath -d -m 1770 -o vpswatch:vpswatch /run/vpswatch
 	checkpath -d -m 0770 -o vpswatch:vpswatch /var/log/vpswatch
 	checkpath -d -m 0700 -o vpswatch-web:vpswatch /var/lib/vpswatch-web
 }

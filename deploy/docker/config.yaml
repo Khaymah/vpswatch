@@ -8,10 +8,8 @@ web:
   socket_path: /run/vpswatch/web.sock
   launch_socket_path: /run/vpswatch/launch.sock
   socket_group: ""
-  listen: "0.0.0.0:8787"
+  listen: "127.0.0.1:8787"
   public_url: "https://vps.example.com"
-  allow_plain_http: true
-  trusted_proxies: ["172.16.0.0/12"]
 
 store:
   path: /var/lib/vpswatch/vpswatch.db
