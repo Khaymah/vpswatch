@@ -102,27 +102,27 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 ## Release 0.4 "آمن ويعمل من الخارج"
 
 ### X. Outside view and safety (previously out of scope)
-- [ ] uptime from the server itself to each domain it serves (through public DNS): status, response time, wrong-vhost detection; clear note that this is not an outside probe
-- [ ] TLS certificates: expiry per domain, chain problems, days left; renewal job present or not
-- [ ] exposure: ports listening on public addresses with the app behind each; databases/redis/admin panels reachable from outside; firewall state (ufw/firewalld/nft) read-only
-- [ ] logins: failed SSH logins per day and top sources as counts, new successful login from a new address, password login still enabled, root login enabled
-- [ ] updates: pending security updates count, reboot required, kernel age, EOL distro
-- [ ] backups: where backups are written (panel backups, cron dumps), last successful one per app/database, size trend, "no backup found for X"
-- [ ] secrets hygiene by metadata only: world-readable .env files, .git folders under web roots, backup archives inside web roots
+- [x] uptime from the server itself to each domain it serves (through public DNS): status, response time, wrong-vhost detection; clear note that this is not an outside probe (wrong-vhost shows as a certificate issued for another name)
+- [x] TLS certificates: expiry per domain, chain problems, days left; renewal job present or not
+- [x] exposure: ports listening on public addresses with the app behind each; databases/redis/admin panels reachable from outside; firewall state (ufw/firewalld/nft) read-only (firewall: active or not from ufw/firewalld/nftables units; rules are not read)
+- [x] logins: failed SSH logins per day and top sources as counts, new successful login from a new address, password login still enabled, root login enabled (from journalctl for the last 24h; needs systemd)
+- [x] updates: pending security updates count, reboot required, kernel age, EOL distro (apt only; kernel age is "a newer kernel is installed"; EOL from a table in the binary)
+- [x] backups: where backups are written (panel backups, cron dumps), last successful one per app/database, size trend, "no backup found for X" (matched by file name; "successful" is not verified, only present and not shrunk by half)
+- [x] secrets hygiene by metadata only: world-readable .env files, .git folders under web roots, backup archives inside web roots
 
 ## Release 0.5 "أكثر من سيرفر وتقارير"
 
 ### M. Several servers
-- [ ] CLI profiles for many servers (already in S); `vpswatch open <name>`
-- [ ] overview page across servers on the laptop: the CLI pulls each server's summary over SSH and shows one list of problems; no central service, no new listener
-- [ ] compare servers: headroom, cost per project
+- [x] CLI profiles for many servers (already in S); `vpswatch open <name>`
+- [x] overview page across servers on the laptop: the CLI pulls each server's summary over SSH and shows one list of problems; no central service, no new listener (`vpswatch overview` in the terminal, `--html` writes a page to a local file)
+- [x] compare servers: headroom, cost per project (headroom columns per server; cost per project from `vpswatch servers cost`)
 
 ### R. Reports
-- [ ] share per app and per project of CPU, RAM, disk, traffic over a month; CSV and printable page (for client maintenance pricing)
-- [ ] monthly server report in Arabic: what happened, what was fixed, what is next
+- [x] share per app and per project of CPU, RAM, disk, traffic over a month; CSV and printable page (for client maintenance pricing) (printable page is in the UI batch)
+- [x] monthly server report in Arabic: what happened, what was fixed, what is next
 
 ### AI (optional, off by default)
-- [ ] "اشرح لي" on an insight: sends only that insight's aggregated evidence to a model the owner configures with their own key; redaction first; never raw logs, cmdlines or paths the owner marks private
+- [x] "اشرح لي" on an insight: sends only that insight's aggregated evidence to a model the owner configures with their own key; redaction first; never raw logs, cmdlines or paths the owner marks private (Claude through the official Go SDK; paths marked private, addresses and emails are removed; cmdlines and raw logs are never part of an insight)
 
 ## Always
 - [ ] Verify every release on the real server: each wrong or unclear insight becomes a fixture and a fix

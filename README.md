@@ -124,7 +124,7 @@ sudo systemctl daemon-reload && sudo systemctl restart vpswatch-web
 
 استثناء موثّق للمستخدمين اللي عايزينه. الـ deployment الموصى بيه هو الـ binary مع systemd.
 
-الـ agent محتاج يشوف الـ host كله، فالـ compose بيشغّله بـ `pid: host` ويعمل mount لـ `/` على `/host` بـ `ro`، و `proc_root: /host` في الـ config. وبيشتغل بـ `network_mode: none`، يعني من غير أي network. لو عايز Telegram alerts امسح السطر ده. الـ web بيشتغل في container تاني بـ `network_mode: host` و mode `proxy`: بيسمع على `127.0.0.1:8787` في الـ host، وإنت اللي بتحط قدامه reverse proxy بـ TLS.
+الـ agent محتاج يشوف الـ host كله، فالـ compose بيشغّله بـ `pid: host` ويعمل mount لـ `/` على `/host` بـ `ro`، و `proc_root: /host` في الـ config. وبيشتغل بـ `network_mode: none`، يعني من غير أي network. لو عايز إشعارات أو فحص المواقع أو الشرح بالذكاء الاصطناعي امسح السطر ده. الـ web بيشتغل في container تاني بـ `network_mode: host` و mode `proxy`: بيسمع على `127.0.0.1:8787` في الـ host، وإنت اللي بتحط قدامه reverse proxy بـ TLS.
 
 الـ `compose.yaml` و `config.yaml` موجودين في `deploy/docker/` جوه الـ tarball (أو الـ repo). حطهم جنب بعض، وعدّل `web.public_url` في `config.yaml` (لازم يبقى `https`)، وبعدين:
 

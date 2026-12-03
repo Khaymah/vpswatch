@@ -123,7 +123,7 @@ Packages support systemd only. On OpenRC use the script.
 
 A documented exception for people who want it. The recommended deployment is the binary under systemd.
 
-The agent must see the whole host, so the compose file runs it with `pid: host`, mounts `/` read-only at `/host`, and sets `proc_root: /host`. It runs with `network_mode: none`; remove that line if you want Telegram alerts. The web process runs in a second container with `network_mode: host` in `proxy` mode, listening on `127.0.0.1:8787` of the host. You put a TLS reverse proxy in front of it.
+The agent must see the whole host, so the compose file runs it with `pid: host`, mounts `/` read-only at `/host`, and sets `proc_root: /host`. It runs with `network_mode: none`; remove that line if you want notifications, the site checks or AI explanations. The web process runs in a second container with `network_mode: host` in `proxy` mode, listening on `127.0.0.1:8787` of the host. You put a TLS reverse proxy in front of it.
 
 `compose.yaml` and `config.yaml` are in `deploy/docker/` (in the tarball or the repo). Put them side by side, edit `web.public_url` in `config.yaml` (it must be `https`), then:
 

@@ -66,7 +66,15 @@ type GroupAverage struct {
 }
 
 func (s *Store) GroupAverages(ctx context.Context, from, to time.Time) (map[string]GroupAverage, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT group_key, AVG(cpu_pct), AVG(anon_bytes), COUNT(*) FROM group_samples WHERE res_s = ? AND ts >= ? AND ts <= ? GROUP BY group_key`, ResHour, from.Unix(), to.Unix())
+	out, err := s.groupAverages(ctx, ResHour, from, to)
+	if err != nil || len(out) > 0 {
+		return out, err
+	}
+	return s.groupAverages(ctx, ResMinute, from, to)
+}
+
+func (s *Store) groupAverages(ctx context.Context, res int, from, to time.Time) (map[string]GroupAverage, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT group_key, AVG(cpu_pct), AVG(anon_bytes), COUNT(*) FROM group_samples WHERE res_s = ? AND ts >= ? AND ts <= ? GROUP BY group_key`, res, from.Unix(), to.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("store: group averages: %w", err)
 	}
