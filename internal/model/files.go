@@ -20,6 +20,12 @@ type PathUsage struct {
 	LastAccessAt  time.Time `json:"last_access_at,omitempty"`
 	AtimeMode     string    `json:"atime_mode"`
 	Truncated     bool      `json:"truncated"`
+	Top           []SubDir  `json:"top,omitempty"`
+}
+
+type SubDir struct {
+	Name  string `json:"name"`
+	Bytes uint64 `json:"bytes"`
 }
 
 type Waste struct {

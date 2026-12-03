@@ -294,6 +294,7 @@ export interface PathUsage {
   last_access_at?: string;
   atime_mode: string;
   truncated: boolean;
+  top?: { name: string; bytes: number }[] | null;
 }
 
 export interface Waste {

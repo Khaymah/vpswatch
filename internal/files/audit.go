@@ -67,6 +67,7 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 			}
 			limits.MaxEntries = min(limits.MaxEntries, left)
 		}
+		var subs []model.SubDir
 		s := Walk(ctx, a.FS, limits, WalkSpec{Root: o.Path, Skip: skip, OnFile: func(h FileHit) {
 			if w, ok := classifyFile(h, exists); ok {
 				addWaste(w)
@@ -75,12 +76,25 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 				big = append(big, h)
 			}
 		}, OnDir: func(dir string, bytes uint64) {
+			if bytes >= subDirMinBytes && path.Dir(dir) == o.Path {
+				subs = append(subs, model.SubDir{Name: model.PlainText(path.Base(dir), 80), Bytes: bytes})
+			}
 			if path.Base(dir) == "node_modules" && bytes >= nodeModulesBytes && !strings.Contains(path.Dir(dir), "/node_modules") {
 				addWaste(model.Waste{Kind: WasteNodeModules, Path: dir, Bytes: bytes, Detail: "dependency tree; safe to remove from builds that are not running, reinstall with the package manager"})
 			}
 		}})
 		used += s.entries
+		sort.Slice(subs, func(i, j int) bool {
+			if subs[i].Bytes != subs[j].Bytes {
+				return subs[i].Bytes > subs[j].Bytes
+			}
+			return subs[i].Name < subs[j].Name
+		})
+		if len(subs) > topSubDirs {
+			subs = subs[:topSubDirs]
+		}
 		audit.Paths = append(audit.Paths, model.PathUsage{
+			Top:  subs,
 			Path: o.Path, GroupKey: o.GroupKey, Source: o.Source, Bytes: s.Bytes, Files: s.Files,
 			NewestModAt: s.NewestMod, LastAccessAt: s.LastAccess, AtimeMode: AtimeMode(mounts, o.Path), Truncated: s.Truncated,
 		})

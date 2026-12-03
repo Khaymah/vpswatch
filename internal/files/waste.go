@@ -19,6 +19,8 @@ const (
 	bigLogBytes      = 100 * mib
 	bigBackupBytes   = 50 * mib
 	nodeModulesBytes = 100 * mib
+	subDirMinBytes   = 1 * mib
+	topSubDirs       = 5
 	duplicateBytes   = 50 * mib
 	sampleBytes      = 1 * mib
 

@@ -40,12 +40,24 @@ export function DiskBlock({ d }: { d: AppDisk }) {
           <h4 className="section-title">{t("an.diskPaths")}</h4>
           <ul className="plain-list">
             {paths.map((p) => (
-              <li key={p.path}>
-                <Ltr className="mono wrap-text">{p.path}</Ltr>
-                <span className="num">
-                  {bytes(p.bytes)}
-                  {p.has_growth && p.growth_bytes_7d !== 0 ? ` · ${signedBytes(p.growth_bytes_7d)}` : ""}
+              <li key={p.path} className="disk-path">
+                <span className="disk-path-head">
+                  <Ltr className="mono wrap-text">{p.path}</Ltr>
+                  <span className="num">
+                    {bytes(p.bytes)}
+                    {p.has_growth && p.growth_bytes_7d !== 0 ? ` · ${signedBytes(p.growth_bytes_7d)}` : ""}
+                  </span>
                 </span>
+                {(p.top ?? []).length > 0 && (
+                  <ul className="disk-subs" aria-label={t("an.diskSubs")}>
+                    {(p.top ?? []).map((s) => (
+                      <li key={s.name}>
+                        <Ltr className="mono">{s.name}/</Ltr>
+                        <span className="num">{bytes(s.bytes)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

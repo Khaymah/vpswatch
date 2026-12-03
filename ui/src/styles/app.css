@@ -614,6 +614,10 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
   .kv span:last-child, .kv span:last-child.wrap { text-align: start; align-items: flex-start; }
 }
 
+.plain-list li.disk-path { flex-direction: column; align-items: stretch; gap: 4px; }
+.disk-path-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.disk-subs { list-style: none; margin: 0; padding: 0; padding-inline-start: 14px; border-inline-start: 2px solid var(--border-default); display: flex; flex-direction: column; gap: 2px; font-size: var(--text-xs); color: var(--text-secondary); }
+.plain-list .disk-subs li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 0; font-size: inherit; }
 .proc-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .proc { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; padding-block: 8px; border-bottom: 1px solid var(--border-subtle); font-size: var(--text-sm); }
 .proc:last-child { border-bottom: 0; }

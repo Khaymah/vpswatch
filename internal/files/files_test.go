@@ -230,3 +230,28 @@ func TestPacer_SleepsInProportion(t *testing.T) {
 		t.Error("pacer should be off at 0 or 1")
 	}
 }
+
+func TestAuditor_Run_ListsTheBiggestSubfolders(t *testing.T) {
+	root := t.TempDir()
+	sparse(t, filepath.Join(root, "srv/app/uploads/2026/a.bin"), 300*mib)
+	sparse(t, filepath.Join(root, "srv/app/uploads/b.bin"), 50*mib)
+	sparse(t, filepath.Join(root, "srv/app/logs/app.log"), 20*mib)
+	sparse(t, filepath.Join(root, "srv/app/src/main.js"), 1000)
+	sparse(t, filepath.Join(root, "srv/app/index.js"), 5*mib)
+	for _, n := range []string{"c1", "c2", "c3", "c4", "c5"} {
+		sparse(t, filepath.Join(root, "srv/app", n, "x.bin"), 2*mib)
+	}
+	audit := Auditor{FS: DirFS(root), Limits: DefaultLimits()}.Run(context.Background(), []model.PathOwner{{Path: "/srv/app", Source: "cwd"}}, nil, time.Unix(1, 0))
+	if len(audit.Paths) != 1 {
+		t.Fatalf("paths %+v", audit.Paths)
+	}
+	top := audit.Paths[0].Top
+	if len(top) != topSubDirs || top[0].Name != "uploads" || top[0].Bytes != 350*mib || top[1].Name != "logs" || top[1].Bytes != 20*mib {
+		t.Errorf("top %+v", top)
+	}
+	for _, s := range top {
+		if s.Name == "src" || s.Name == "2026" {
+			t.Errorf("a small or nested folder was listed: %+v", s)
+		}
+	}
+}
