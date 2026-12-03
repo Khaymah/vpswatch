@@ -37,6 +37,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/services", s.proxy(ipc.MethodServicesList))
 	s.mux.HandleFunc("GET /api/findings", s.proxy(ipc.MethodFindingsList))
 	s.mux.HandleFunc("GET /api/inventory", s.proxy(ipc.MethodInventoryGet))
+	s.mux.HandleFunc("GET /api/overview", s.proxy(ipc.MethodOverviewGet))
+	s.mux.HandleFunc("GET /api/apps", s.proxy(ipc.MethodAppsList))
+	s.mux.HandleFunc("GET /api/app", s.handleApp)
 	s.mux.HandleFunc("GET /api/files", s.proxy(ipc.MethodFilesAudit))
 	s.mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.mux.HandleFunc("GET /api/config", s.proxy(ipc.MethodConfigGet))
@@ -216,6 +219,20 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	var out json.RawMessage
 	if err := s.agent.Call(r.Context(), ipc.MethodEventsList, map[string]any{"since": time.Now().Add(-span), "limit": limit}, &out); err != nil {
+		s.agentError(w, err)
+		return
+	}
+	writeJSON(w, out)
+}
+
+func (s *Server) handleApp(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if id == "" || len(id) > 512 {
+		writeError(w, http.StatusBadRequest, "bad id")
+		return
+	}
+	var out json.RawMessage
+	if err := s.agent.Call(r.Context(), ipc.MethodAppGet, map[string]string{"id": id}, &out); err != nil {
 		s.agentError(w, err)
 		return
 	}

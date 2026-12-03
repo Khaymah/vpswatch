@@ -22,6 +22,8 @@ type View struct {
 	findings  []model.Finding
 	inventory model.Inventory
 	fileAudit model.FileAudit
+	apps      []model.App
+	overview  model.Overview
 	events    *ring.Ring[model.Event]
 }
 
@@ -158,4 +160,33 @@ func (v *View) Events(since time.Time, limit int) []model.Event {
 		}
 	}
 	return out
+}
+
+func (v *View) SetApps(apps []model.App, overview model.Overview) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.apps, v.overview = apps, overview
+}
+
+func (v *View) Apps() []model.App {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return append([]model.App{}, v.apps...)
+}
+
+func (v *View) App(id string) (model.App, bool) {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	for _, a := range v.apps {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	return model.App{}, false
+}
+
+func (v *View) Overview() model.Overview {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.overview
 }

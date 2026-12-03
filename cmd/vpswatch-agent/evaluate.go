@@ -123,6 +123,15 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 			findings = open
 		}
 	}
+	var trend []model.HostPoint
+	if a.store != nil {
+		if pts, _, err := a.store.HostSeries(ctx, now.Add(-diskTrendFor), now); err == nil {
+			trend = pts
+		}
+	}
+	a.mu.Lock()
+	a.groupStats, a.diskTrend = stats, trend
+	a.mu.Unlock()
 	a.diffFindings(now, findings)
 	a.view.SetServices(analyze.Services(analyze.ServicesInput{Groups: snap.Groups, Stats: stats, Inventory: inv, Findings: findings, Now: now}), findings)
 }

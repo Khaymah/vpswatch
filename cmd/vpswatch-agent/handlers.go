@@ -127,6 +127,29 @@ func (a *agent) handlers() map[string]ipc.Handler {
 			}
 			return a.events(ctx, p)
 		},
+		ipc.MethodAppsList: func(context.Context, json.RawMessage) (any, error) {
+			return a.view.Apps(), nil
+		},
+		ipc.MethodAppGet: func(_ context.Context, raw json.RawMessage) (any, error) {
+			var p struct {
+				ID string `json:"id"`
+			}
+			if err := decode(raw, &p); err != nil {
+				return nil, err
+			}
+			app, ok := a.view.App(p.ID)
+			if !ok {
+				return nil, ipc.ErrNotFound
+			}
+			return app, nil
+		},
+		ipc.MethodOverviewGet: func(context.Context, json.RawMessage) (any, error) {
+			o := a.view.Overview()
+			if o.Insights == nil {
+				o.Insights = []model.Insight{}
+			}
+			return o, nil
+		},
 		ipc.MethodConfigGet: func(context.Context, json.RawMessage) (any, error) {
 			return publicConfig(a.cfg), nil
 		},

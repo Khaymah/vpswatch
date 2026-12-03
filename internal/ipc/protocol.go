@@ -20,6 +20,9 @@ const (
 	MethodFilesAudit    = "files.audit"
 	MethodEventsList    = "events.list"
 	MethodConfigGet     = "config.get"
+	MethodAppsList      = "apps.list"
+	MethodAppGet        = "app.get"
+	MethodOverviewGet   = "overview.get"
 )
 
 const maxRequestBytes = 1 << 20

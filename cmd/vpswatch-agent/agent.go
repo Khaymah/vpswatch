@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Khaymah/vpswatch/internal/accesslog"
 	"github.com/Khaymah/vpswatch/internal/alert"
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/classify"
@@ -40,6 +41,7 @@ type agent struct {
 	restarts  *analyze.RestartTracker
 	notifier  *alert.Notifier
 	layout    inventory.Layout
+	tailer    *accesslog.Tailer
 	eventCh   chan model.Event
 
 	localEventID atomic.Int64
@@ -52,6 +54,9 @@ type agent struct {
 	openFindings   map[string]model.Finding
 	findingsSeeded bool
 	unitStates     map[string]string
+	groupStats     map[string]analyze.GroupStats
+	diskTrend      []model.HostPoint
+	appRecords     map[string]model.AppRecord
 }
 
 func newAgent(cfg config.Config) (*agent, error) {
@@ -79,6 +84,7 @@ func newAgent(cfg config.Config) (*agent, error) {
 		view:      live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
 		restarts:  analyze.NewRestartTracker(24 * time.Hour),
 		eventCh:   make(chan model.Event, eventQueue),
+		tailer:    accesslog.NewTailer(cfg.Agent.ProcRoot),
 	}
 	a.layout = inventory.DetectLayout(inventory.DirFS(cfg.Agent.ProcRoot), inventory.LayoutOverrides{
 		Panel:         cfg.Inventory.Panel,
@@ -214,6 +220,8 @@ func run(ctx context.Context, cfg config.Config) error {
 	go a.runWatch(ctx)
 	go a.runInventory(ctx)
 	go a.runPM2Aliases(ctx)
+	go a.runTraffic(ctx)
+	go a.runApps(ctx)
 	go a.runEvaluate(ctx)
 	if err := ipc.NewServer(a.handlers()).Serve(ctx, ln); err != nil {
 		return fmt.Errorf("agent: %w", err)
