@@ -78,6 +78,9 @@ func (s *Store) Prune(ctx context.Context, now time.Time, r Retention) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE at < ?`, cutoff); err != nil {
 			return fmt.Errorf("store: prune events: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM apps WHERE last_seen < ?`, cutoff); err != nil {
+			return fmt.Errorf("store: prune apps: %w", err)
+		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM path_sizes WHERE day < ?`, cutoff)
 		return err
 	})
