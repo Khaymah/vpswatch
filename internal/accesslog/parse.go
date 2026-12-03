@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
 )
 
 const timeLayout = "02/Jan/2006:15:04:05 -0700"
@@ -30,14 +32,13 @@ func isBot(ua string) bool {
 	return false
 }
 
+const maxPath = 120
+
 func cleanPath(p string) string {
 	if i := strings.IndexAny(p, "?#"); i >= 0 {
 		p = p[:i]
 	}
-	if len(p) > 120 {
-		p = p[:120]
-	}
-	segs := strings.Split(p, "/")
+	segs := strings.Split(model.PlainText(p, maxPath), "/")
 	for i, s := range segs {
 		if looksLikeID(s) {
 			segs[i] = ":id"
@@ -50,43 +51,53 @@ func looksLikeID(s string) bool {
 	if len(s) == 0 {
 		return false
 	}
-	digits := 0
+	digits, upper, hyphen := 0, 0, false
 	for _, c := range s {
-		if c >= '0' && c <= '9' {
+		switch {
+		case c >= '0' && c <= '9':
 			digits++
+		case c >= 'A' && c <= 'Z':
+			upper++
+		case c == '-':
+			hyphen = true
+		case (c >= 'a' && c <= 'z') || c == '_' || c == '=' || c == '.' || c == '~':
+		default:
+			return false
 		}
 	}
-	if digits == len(s) {
+	switch {
+	case digits == len(s):
+		return true
+	case len(s) < 16:
+		return false
+	case digits*3 >= len(s), digits > 0 && upper > 0:
 		return true
 	}
-	return len(s) >= 16 && digits*3 >= len(s)
+	return len(s) >= 32 && !hyphen
 }
 
 func ParseLine(line string) (Hit, bool) {
 	var h Hit
-	lb := strings.IndexByte(line, '[')
-	if lb < 0 {
-		return h, false
-	}
-	rb := strings.IndexByte(line[lb:], ']')
-	if rb < 0 {
-		return h, false
-	}
-	at, err := time.Parse(timeLayout, line[lb+1:lb+rb])
-	if err != nil {
-		return h, false
-	}
-	rest := line[lb+rb+1:]
-	q1 := strings.IndexByte(rest, '"')
+	q1 := strings.IndexByte(line, '"')
 	if q1 < 0 {
 		return h, false
 	}
-	q2 := strings.IndexByte(rest[q1+1:], '"')
+	head := strings.TrimRight(line[:q1], " ")
+	lb := strings.LastIndexByte(head, '[')
+	if lb < 0 || !strings.HasSuffix(head, "]") {
+		return h, false
+	}
+	at, err := time.Parse(timeLayout, head[lb+1:len(head)-1])
+	if err != nil {
+		return h, false
+	}
+	rest := line[q1+1:]
+	q2 := strings.IndexByte(rest, '"')
 	if q2 < 0 {
 		return h, false
 	}
-	req := rest[q1+1 : q1+1+q2]
-	after := strings.TrimLeft(rest[q1+q2+2:], " ")
+	req := rest[:q2]
+	after := strings.TrimLeft(rest[q2+1:], " ")
 	statusStr, tail, _ := strings.Cut(after, " ")
 	status, err := strconv.Atoi(statusStr)
 	if err != nil || status < 100 || status > 599 {

@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	hours    = 48
-	maxPaths = 300
+	hours     = 48
+	maxPaths  = 300
+	clockSkew = 5 * time.Minute
 )
 
 type bucket struct {
@@ -31,7 +32,10 @@ type Stats struct {
 
 func newStats() *Stats { return &Stats{paths: map[string]*pathCount{}} }
 
-func (s *Stats) add(h Hit) {
+func (s *Stats) add(h Hit, now time.Time) {
+	if h.At.After(now.Add(clockSkew)) {
+		return
+	}
 	if h.At.After(s.LastRequestAt) {
 		s.LastRequestAt = h.At
 	}
@@ -39,6 +43,9 @@ func (s *Stats) add(h Hit) {
 		s.LastHumanAt = h.At
 	}
 	hour := h.At.Unix() / 3600
+	if hour <= now.Unix()/3600-hours || hour < 0 {
+		return
+	}
 	b := &s.buckets[hour%hours]
 	if b.hour != hour {
 		*b = bucket{hour: hour}
@@ -62,7 +69,7 @@ func (s *Stats) add(h Hit) {
 	}
 	pc, ok := s.paths[h.Path]
 	if !ok {
-		if len(s.paths) >= maxPaths {
+		if len(s.paths) >= maxPaths && !s.dropRarePaths() {
 			return
 		}
 		pc = &pathCount{}
@@ -72,6 +79,17 @@ func (s *Stats) add(h Hit) {
 	if h.Status >= 500 {
 		pc.err5xx++
 	}
+}
+
+func (s *Stats) dropRarePaths() bool {
+	dropped := false
+	for p, c := range s.paths {
+		if c.requests <= 1 {
+			delete(s.paths, p)
+			dropped = true
+		}
+	}
+	return dropped
 }
 
 type Summary = model.Traffic

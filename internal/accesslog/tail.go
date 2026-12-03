@@ -2,8 +2,8 @@ package accesslog
 
 import (
 	"bufio"
+	"errors"
 	"io"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -16,10 +16,11 @@ const (
 )
 
 type fileState struct {
-	offset int64
-	id     fileID
-	stats  *Stats
-	seen   bool
+	offset  int64
+	id      fileID
+	stats   *Stats
+	seen    bool
+	midLine bool
 }
 
 type Tailer struct {
@@ -63,7 +64,7 @@ func (t *Tailer) state(p string) *fileState {
 
 func (t *Tailer) poll(p string) {
 	st := t.state(p)
-	f, err := os.Open(filepath.Join(t.root, p))
+	f, err := openLog(filepath.Join(t.root, p))
 	if err != nil {
 		return
 	}
@@ -73,51 +74,58 @@ func (t *Tailer) poll(p string) {
 		return
 	}
 	id := idOf(fi)
+	now := time.Now()
 	t.mu.Lock()
 	first := !st.seen
-	midLine := false
 	if first || id != st.id || fi.Size() < st.offset {
 		st.id, st.seen = id, true
 		st.offset = max(0, fi.Size()-bootstrapBytes)
-		midLine = st.offset > 0
+		st.midLine = st.offset > 0
 	}
 	if fi.Size()-st.offset > maxPerPass {
 		st.offset = fi.Size() - maxPerPass
-		midLine = true
+		st.midLine = true
 	}
-	offset := st.offset
+	offset, midLine := st.offset, st.midLine
 	t.mu.Unlock()
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		return
 	}
-	read := scan(io.LimitReader(f, maxPerPass), midLine, func(h Hit) {
+	read, midLine := scan(io.LimitReader(f, maxPerPass), midLine, func(h Hit) {
 		t.mu.Lock()
-		st.stats.add(h)
+		st.stats.add(h, now)
 		t.mu.Unlock()
 	})
 	t.mu.Lock()
-	st.offset = offset + read
+	st.offset, st.midLine = offset+read, midLine
 	if first && st.stats.LastRequestAt.IsZero() && fi.Size() > 0 {
 		st.stats.LastRequestAt = fi.ModTime()
 	}
 	t.mu.Unlock()
 }
 
-func scan(r io.Reader, skipFirst bool, fn func(Hit)) int64 {
+func scan(r io.Reader, skip bool, fn func(Hit)) (int64, bool) {
 	br := bufio.NewReaderSize(r, maxLine)
 	var read int64
 	for {
-		line, err := br.ReadString('\n')
-		if err != nil {
-			return read
-		}
-		read += int64(len(line))
-		if skipFirst {
-			skipFirst = false
-			continue
-		}
-		if h, ok := ParseLine(line); ok {
-			fn(h)
+		line, err := br.ReadSlice('\n')
+		switch {
+		case err == nil:
+			read += int64(len(line))
+			if skip {
+				skip = false
+				continue
+			}
+			if h, ok := ParseLine(string(line)); ok {
+				fn(h)
+			}
+		case errors.Is(err, bufio.ErrBufferFull):
+			read += int64(len(line))
+			skip = true
+		case skip:
+			return read + int64(len(line)), true
+		default:
+			return read, false
 		}
 	}
 }
