@@ -1,3 +1,4 @@
+import { serverError } from "../../lib/serverError";
 import { REAUTH_COMMAND, type WriteFailure } from "../../lib/write";
 import { getLang, isolateLatin, t, type Key } from "../../i18n";
 import { CopyLine } from "../CopyLine";
@@ -30,6 +31,17 @@ export function WriteNotice({ fail }: { fail: WriteFailure | null }) {
     );
   }
   if (fail.kind === "invalid") {
+    const known = serverError(fail.message);
+    if (known) {
+      return (
+        <div className="notice" data-tone="bad" role="alert">
+          <p>
+            <b>{t("write.invalid")}</b>
+          </p>
+          <p>{t(known.key, known.params)}</p>
+        </div>
+      );
+    }
     const detail = fail.message && getLang() === "ar" ? isolateLatin(fail.message) : fail.message;
     return (
       <div className="notice" data-tone="bad" role="alert">
