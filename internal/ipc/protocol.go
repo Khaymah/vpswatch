@@ -23,6 +23,11 @@ const (
 	MethodAppsList      = "apps.list"
 	MethodAppGet        = "app.get"
 	MethodOverviewGet   = "overview.get"
+	MethodSettingsGet   = "settings.get"
+	MethodSettingsSet   = "settings.set"
+	MethodSettingsReset = "settings.reset"
+	MethodChannelTest   = "channel.test"
+	MethodInsightIgnore = "insight.ignore"
 )
 
 const maxRequestBytes = 1 << 20
@@ -30,7 +35,16 @@ const maxRequestBytes = 1 << 20
 var (
 	ErrUnknownMethod = errors.New("ipc: unknown method")
 	ErrNotFound      = errors.New("ipc: not found")
+	ErrInvalid       = errors.New("ipc: invalid request")
 )
+
+type invalidError struct{ err error }
+
+func (e invalidError) Error() string { return e.err.Error() }
+
+func (e invalidError) Is(target error) bool { return target == ErrInvalid }
+
+func Invalid(err error) error { return invalidError{err} }
 
 type Request struct {
 	ID     uint64          `json:"id"`
@@ -53,5 +67,5 @@ type RemoteError struct {
 func (e *RemoteError) Error() string { return e.Message }
 
 func (e *RemoteError) Is(target error) bool {
-	return (target == ErrNotFound && e.Code == "not_found") || (target == ErrUnknownMethod && e.Code == "unknown_method")
+	return (target == ErrNotFound && e.Code == "not_found") || (target == ErrUnknownMethod && e.Code == "unknown_method") || (target == ErrInvalid && e.Code == "invalid")
 }

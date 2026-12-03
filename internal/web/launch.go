@@ -145,6 +145,17 @@ func (s *Sessions) Valid(sid, host string, remote bool) bool {
 	return true
 }
 
+func (s *Sessions) Info(sid string) (SessionInfo, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := hashOf(sid)
+	ss, ok := s.sessions[key]
+	if !ok {
+		return SessionInfo{}, false
+	}
+	return SessionInfo{ID: hex.EncodeToString(key[:4]), Host: ss.host, Remote: ss.remote, CreatedAt: ss.createdAt, LastSeen: ss.lastSeen}, true
+}
+
 func (s *Sessions) Revoke(launchID uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

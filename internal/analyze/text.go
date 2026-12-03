@@ -117,3 +117,42 @@ func diskName(mount string) model.Text {
 	}
 	return model.Text{AR: "القرص (" + mount + ")", EN: "Disk " + mount}
 }
+
+var causeAR = map[string]string{"cpu": "المعالج", "iowait": "انتظار القرص", "steal": "ما يأخذه المزوّد من المعالج", "mixed": "المعالج وانتظار القرص"}
+
+func IncidentText(inc model.Incident, closed bool) model.Text {
+	cause := causeAR[string(inc.Cause)]
+	if cause == "" {
+		cause = string(inc.Cause)
+	}
+	if closed {
+		d := inc.EndedAt.Sub(inc.StartedAt).Round(time.Second)
+		return model.Text{
+			AR: fmt.Sprintf("انتهى ارتفاع %s بعد %s، وبلغت الذروة %.0f%%", cause, arDuration(d), inc.PeakCPUPct),
+			EN: fmt.Sprintf("The %s spike ended after %s; the peak was %.0f%%", inc.Cause, d, inc.PeakCPUPct),
+		}
+	}
+	return model.Text{
+		AR: fmt.Sprintf("بدأ ارتفاع في %s، وبلغ %.0f%%", cause, inc.PeakCPUPct),
+		EN: fmt.Sprintf("A %s spike started and reached %.0f%%", inc.Cause, inc.PeakCPUPct),
+	}
+}
+
+func FindingText(f model.Finding, resolved bool) model.Text {
+	name := subjectOf(f.GroupKey)
+	title := model.Text{AR: "مشكلة في " + name + " (" + f.Rule + ")", EN: "A problem in " + name + " (" + f.Rule + ")"}
+	if t, ok := findingTexts[f.Rule]; ok && t.title.AR != "" {
+		title = model.Text{AR: fmt.Sprintf(t.title.AR, name), EN: fmt.Sprintf(t.title.EN, name)}
+	}
+	if resolved {
+		return model.Text{AR: "انتهت المشكلة: " + title.AR, EN: "Resolved: " + title.EN}
+	}
+	return title
+}
+
+func FileChangeText(path string, count int) model.Text {
+	if count > 1 {
+		return model.Text{AR: fmt.Sprintf("تغيّر %d مسار داخل %s", count, path), EN: fmt.Sprintf("%d paths changed under %s", count, path)}
+	}
+	return model.Text{AR: "تغيّر الملف " + path, EN: "The file " + path + " changed"}
+}

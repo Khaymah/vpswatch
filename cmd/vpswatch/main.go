@@ -23,6 +23,7 @@ server:
   login                            print a one-time login link (remote access modes)
   sessions [revoke]                list or revoke dashboard sessions
   status                           print agent status
+  ignore [--days N] <insight id>   hide a problem you accept (no id: list what is ignored)
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
 
@@ -61,6 +62,8 @@ func dispatch(ctx context.Context, cmd string, args []string) error {
 		return cmdWeb(ctx, args)
 	case "status":
 		return cmdStatus(ctx, args)
+	case "ignore":
+		return cmdIgnore(ctx, args)
 	case "login":
 		return cmdLogin(ctx, args)
 	case "sessions":

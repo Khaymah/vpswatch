@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/Khaymah/vpswatch/internal/alert"
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/files"
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -24,6 +22,8 @@ const (
 	watchRetry       = 10 * time.Minute
 	day              = 24 * time.Hour
 )
+
+var notifiable = map[string]bool{model.EventIncidentOpened: true, model.EventAgentUpdated: true, model.EventSettingsChanged: true}
 
 func (a *agent) emit(e model.Event) {
 	if a.eventCh == nil {
@@ -48,8 +48,8 @@ func (a *agent) record(batch []model.Event) {
 			e.ID = -a.localEventID.Add(1)
 		}
 		a.view.AddEvent(e)
-		if a.notifier != nil {
-			a.notifier.Notify(e)
+		if a.dispatch != nil && notifiable[e.Kind] {
+			a.dispatch.Event(e)
 		}
 	}
 }
@@ -73,20 +73,6 @@ func (a *agent) runEvents(ctx context.Context) {
 			a.record(batch)
 		}
 	}
-}
-
-func (a *agent) setupAlerts() {
-	t := a.cfg.Alerts.Telegram
-	if !t.Enabled {
-		return
-	}
-	tg, err := alert.NewTelegram(t.APIURL, t.CredentialFile, t.ChatID)
-	if err != nil {
-		slog.Error("telegram alerts disabled", "err", err)
-		return
-	}
-	host, _ := os.Hostname()
-	a.notifier = alert.NewNotifier(tg, &alert.Limiter{Cooldown: a.cfg.Alerts.Cooldown, MaxPerHour: a.cfg.Alerts.MaxPerHour}, a.cfg.Alerts.MinSeverity, host)
 }
 
 func findingSeverity(f model.Finding) string {
@@ -116,12 +102,12 @@ func (a *agent) diffFindings(now time.Time, open []model.Finding) {
 	}
 	for k, f := range cur {
 		if _, ok := prev[k]; !ok {
-			a.emit(model.Event{At: now, Kind: model.EventFindingOpened, Severity: findingSeverity(f), GroupKey: f.GroupKey, Detail: fmt.Sprintf("%s (%s): %s", f.Rule, f.Verdict, f.Evidence)})
+			a.emit(model.Event{At: now, Kind: model.EventFindingOpened, Severity: findingSeverity(f), GroupKey: f.GroupKey, Detail: fmt.Sprintf("%s (%s): %s", f.Rule, f.Verdict, f.Evidence), Text: analyze.FindingText(f, false)})
 		}
 	}
 	for k, f := range prev {
 		if _, ok := cur[k]; !ok {
-			a.emit(model.Event{At: now, Kind: model.EventFindingResolved, Severity: model.SeverityInfo, GroupKey: f.GroupKey, Detail: f.Rule + " no longer applies"})
+			a.emit(model.Event{At: now, Kind: model.EventFindingResolved, Severity: model.SeverityInfo, GroupKey: f.GroupKey, Detail: f.Rule + " no longer applies", Text: analyze.FindingText(f, true)})
 		}
 	}
 }
@@ -148,7 +134,8 @@ func (a *agent) diffUnits(now time.Time, units []model.Unit) {
 	}
 	for name, st := range cur {
 		if st == "failed" && prev[name] != "failed" {
-			a.emit(model.Event{At: now, Kind: model.EventUnitFailed, Severity: model.SeverityCritical, GroupKey: name, Detail: "unit entered failed state"})
+			a.emit(model.Event{At: now, Kind: model.EventUnitFailed, Severity: model.SeverityCritical, GroupKey: name, Detail: "unit entered failed state",
+				Text: model.Text{AR: "فشلت الخدمة " + name, EN: "The service " + name + " failed"}})
 		}
 	}
 }
@@ -209,7 +196,7 @@ func changeEvents(cs []watch.Change, roots []string) []model.Event {
 	if len(cs) <= watchDetailLimit {
 		out := make([]model.Event, 0, len(cs))
 		for _, c := range cs {
-			out = append(out, model.Event{At: c.At, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: c.Path, Detail: strings.Join(c.Ops, ", ")})
+			out = append(out, model.Event{At: c.At, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: c.Path, Detail: strings.Join(c.Ops, ", "), Text: analyze.FileChangeText(c.Path, 1)})
 		}
 		return out
 	}
@@ -244,7 +231,7 @@ func changeEvents(cs []watch.Change, roots []string) []model.Event {
 			ops = append(ops, op)
 		}
 		sort.Strings(ops)
-		out = append(out, model.Event{At: g.at, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: r, Detail: fmt.Sprintf("%d paths changed (%s)", g.count, strings.Join(ops, ", "))})
+		out = append(out, model.Event{At: g.at, Kind: model.EventFileChanged, Severity: model.SeverityInfo, Path: r, Detail: fmt.Sprintf("%d paths changed (%s)", g.count, strings.Join(ops, ", ")), Text: analyze.FileChangeText(r, g.count)})
 	}
 	return out
 }

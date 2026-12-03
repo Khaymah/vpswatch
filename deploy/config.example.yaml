@@ -65,3 +65,13 @@ alerts:
     credential_file: /etc/vpswatch/telegram.secret
     chat_id: ""
     api_url: https://api.telegram.org
+  digest:
+    enabled: false
+    weekday: 0
+    hour: 9
+  channels: []
+
+language: ar
+
+insights:
+  unused_after_days: 14

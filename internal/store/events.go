@@ -52,7 +52,7 @@ func (s *Store) InsertEvents(ctx context.Context, events []model.Event) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		for i := range events {
 			e := &events[i]
-			res, err := tx.ExecContext(ctx, `INSERT INTO events (at, kind, severity, group_key, path, detail) VALUES (?, ?, ?, ?, ?, ?)`, e.At.Unix(), e.Kind, e.Severity, e.GroupKey, e.Path, e.Detail)
+			res, err := tx.ExecContext(ctx, `INSERT INTO events (at, kind, severity, group_key, path, detail, text_ar, text_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, e.At.Unix(), e.Kind, e.Severity, e.GroupKey, e.Path, e.Detail, e.Text.AR, e.Text.EN)
 			if err != nil {
 				return fmt.Errorf("store: insert event: %w", err)
 			}
@@ -65,7 +65,7 @@ func (s *Store) InsertEvents(ctx context.Context, events []model.Event) error {
 }
 
 func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model.Event, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail FROM events WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?`, since.Unix(), limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail, text_ar, text_en FROM events WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?`, since.Unix(), limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: query events: %w", err)
 	}
@@ -74,7 +74,7 @@ func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model
 	for rows.Next() {
 		var e model.Event
 		var at int64
-		if err := rows.Scan(&e.ID, &at, &e.Kind, &e.Severity, &e.GroupKey, &e.Path, &e.Detail); err != nil {
+		if err := rows.Scan(&e.ID, &at, &e.Kind, &e.Severity, &e.GroupKey, &e.Path, &e.Detail, &e.Text.AR, &e.Text.EN); err != nil {
 			return nil, fmt.Errorf("store: scan event: %w", err)
 		}
 		e.At = time.Unix(at, 0)
@@ -86,8 +86,8 @@ func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model
 func (s *Store) LastEvent(ctx context.Context, kind string) (model.Event, bool, error) {
 	var e model.Event
 	var at int64
-	err := s.db.QueryRowContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail FROM events WHERE kind = ? ORDER BY id DESC LIMIT 1`, kind).
-		Scan(&e.ID, &at, &e.Kind, &e.Severity, &e.GroupKey, &e.Path, &e.Detail)
+	err := s.db.QueryRowContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail, text_ar, text_en FROM events WHERE kind = ? ORDER BY id DESC LIMIT 1`, kind).
+		Scan(&e.ID, &at, &e.Kind, &e.Severity, &e.GroupKey, &e.Path, &e.Detail, &e.Text.AR, &e.Text.EN)
 	if errors.Is(err, sql.ErrNoRows) {
 		return e, false, nil
 	}

@@ -55,10 +55,12 @@ type Server struct {
 	agent    Agent
 	sessions *Sessions
 	mux      *http.ServeMux
+	writes   *attemptLimiter
+	now      func() time.Time
 }
 
 func New(agent Agent, sessions *Sessions) *Server {
-	s := &Server{agent: agent, sessions: sessions, mux: http.NewServeMux()}
+	s := &Server{agent: agent, sessions: sessions, mux: http.NewServeMux(), writes: newAttemptLimiter(writesPerMinute, time.Minute), now: time.Now}
 	s.routes()
 	return s
 }
@@ -115,7 +117,8 @@ func (s *Server) secure(st site, next http.Handler) http.Handler {
 			http.Error(w, "forbidden host", http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		write := r.Method == http.MethodPost && writePaths[r.URL.Path]
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !write {
 			http.Error(w, "read-only", http.StatusMethodNotAllowed)
 			return
 		}
@@ -127,6 +130,15 @@ func (s *Server) secure(st site, next http.Handler) http.Handler {
 		if err != nil || !s.sessions.Valid(c.Value, r.Host, st.remote) {
 			unauthorized(w, r)
 			return
+		}
+		if write {
+			actor, code, msg := s.allowWrite(st, r, c.Value)
+			if code != 0 {
+				writeError(w, code, msg)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, maxWriteBody)
+			r = r.WithContext(context.WithValue(r.Context(), actorKey{}, actor))
 		}
 		next.ServeHTTP(w, r)
 	})

@@ -15,7 +15,9 @@
 - الـ release builds بـ `CGO_ENABLED=0`، وممنوع أي dependency محتاجة cgo.
 - `internal/model` مش بيعمل import لأي package من الـ repo ومش بيعمل I/O.
 - `internal/web` بيتكلم مع الـ agent عن طريق `internal/ipc` بس.
-- **مفيش TCP port على السيرفر إلا لو `web.listen` اتحدد** (ADR-0002)، وساعتها الـ guardrails بتاعة `config.Web.validate` لازم تفضل شغالة: TLS أو loopback أو `allow_plain_http` صريح، و `public_url` هو الـ Host الوحيد المسموح. الـ API read-only، وأي cmdline لازم يعدّي على `redact` قبل ما يخرج من الـ agent.
+- **مفيش TCP port على السيرفر إلا لو `web.listen` اتحدد** (ADR-0002)، وساعتها الـ guardrails بتاعة `config.Web.validate` لازم تفضل شغالة: TLS أو loopback أو `allow_plain_http` صريح، و `public_url` هو الـ Host الوحيد المسموح. الـ API read-only، ما عدا إعدادات vpswatch نفسه (ADR-0005)، وأي cmdline لازم يعدّي على `redact` قبل ما يخرج من الـ agent.
+- **الكتابة من الـ Dashboard** (ADR-0005) لإعدادات vpswatch بس، عن طريق `POST` على المسارات المحددة في `internal/web/write.go`، وبالـ guards بتاعته (header ‏`X-Vpswatch-Write`، و `Origin`، وsession حديثة في الـ remote modes، و rate limit). إعدادات الـ listener و TLS والـ sockets ما بتتغيّرش من الـ API. أسرار القنوات write-only: ما بترجعش في أي response ولا event ولا log.
+- **الإشعارات** بتخرج لعناوين المستخدم، فأي sender جديد لازم يستخدم `alert.PublicClient` (بيرفض العناوين الداخلية والـ redirects) وقواعد `config.ValidateSecret`.
 - `internal/analyze` لازم يكون pure، ويتختبر بـ fixtures.
 - **محتوى الملفات ما بيتقريش**، إلا استثناءين محددين في ADR-0004: الـ access logs (أرقام مجمّعة بس، من غير عنوان الزائر ولا query string ولا تخزين سطور)، والـ pm2 dump (الاسم والمسار والـ `PORT` ومسارات الـ logs بس).
 - الوحدة اللي بتتعرض للمستخدم هي `App`، والناتج هو `Insight` بنصّين (`Text{AR, EN}`). العربي فصحى مبسطة.

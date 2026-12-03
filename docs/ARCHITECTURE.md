@@ -191,6 +191,16 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 على VPS، "CPU 80%" ممكن يبقى hypervisor steal أو disk wait. كل incident بيتسجل معاه `Cause`.
 
+## الإعدادات والإشعارات (ADR-0005)
+
+- **الطبقات:** الـ defaults، ثم `/etc/vpswatch/config.yaml` (root)، ثم `settings.yaml` في `agent.state_dir` (ملك الـ agent، 0600). الـ agent هو الوحيد اللي بيطبّق الـ overlay؛ الـ web process والـ CLI بيقروا ملف root بس.
+- **اللي بيتغيّر من الـ Dashboard:** ‏`config.Settings` (اللغة، الـ spike، الإشعارات وقنواتها، مسارات الملفات، الـ panel، مدة "غير مستخدم"، التجاهل، المشاريع، قناة التحديث). الباقي بيتعرض read-only.
+- **المسار:** المتصفح ← ‏`POST /api/settings` ← guards في `internal/web/write.go` ← ‏ipc ‏`settings.set` ← الـ agent بيعمل validate بنفس `config.Validate`، ويكتب الملفين atomic، ويطبّق اللي ينفع فوراً، ويطلّع event ‏`settings_changed`.
+- **الأسرار:** ‏`secrets.json` (0600) بمفتاح هو `id` القناة. الـ view بيرجّع `secret_set` بس.
+- **الإشعارات:** ‏`alert.Dispatcher` بياخد قايمة الـ insights كل دقيقة. مشكلة جديدة بتتبعت مرة واحدة لكل قناة، ولما تختفي مرتين متتاليتين بتتبعت "تم الحل". كل قناة ليها حد أدنى للأهمية وأنواع ولغة وساعات هدوء، والعاجل بيتخطى ساعات الهدوء والحد الأقصى في الساعة. الحالة محفوظة في `notify-state.json` علشان الـ restart ما يعيدش الإرسال.
+- **القنوات:** Telegram و Discord و Slack و webhook عام (JSON). كل الإرسال بـ `alert.PublicClient`.
+- **التقرير الأسبوعي:** ‏`analyze.Digest` بيبني النص من الـ overview، وبيتبعت في اليوم والساعة المحددين لكل القنوات المفعّلة.
+
 ## Budget
 
 - ‏`vpswatch-agent`: ‏RAM أقل من 30MB، و CPU أقل من 1% مع حوالي 300 process.

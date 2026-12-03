@@ -166,3 +166,16 @@ type AppRecord struct {
 	LastRequestAt time.Time
 	LastActiveAt  time.Time
 }
+
+type ChannelStatus struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Type        string    `json:"type"`
+	LastOKAt    time.Time `json:"last_ok_at"`
+	LastErrorAt time.Time `json:"last_error_at"`
+	LastError   string    `json:"last_error,omitempty"`
+}
+
+func (c ChannelStatus) Failing() bool {
+	return !c.LastErrorAt.IsZero() && c.LastErrorAt.After(c.LastOKAt)
+}

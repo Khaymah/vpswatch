@@ -1,0 +1,135 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Khaymah/vpswatch/internal/ipc"
+)
+
+const (
+	writesPerMinute = 30
+	maxWriteBody    = 64 << 10
+	freshFor        = 15 * time.Minute
+	writeHeader     = "X-Vpswatch-Write"
+	ReauthRequired  = "reauth_required"
+)
+
+var writePaths = map[string]bool{
+	"/api/settings":        true,
+	"/api/settings/reset":  true,
+	"/api/settings/test":   true,
+	"/api/insights/ignore": true,
+}
+
+type actorKey struct{}
+
+func (s *Server) allowWrite(st site, r *http.Request, sid string) (actor string, code int, msg string) {
+	info, ok := s.sessions.Info(sid)
+	switch {
+	case !ok:
+		return "", http.StatusUnauthorized, "unauthorized"
+	case r.Header.Get(writeHeader) != "1":
+		return "", http.StatusForbidden, "missing write header"
+	case !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json"):
+		return "", http.StatusUnsupportedMediaType, "content type must be application/json"
+	}
+	scheme := "http://"
+	if st.secure {
+		scheme = "https://"
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && !strings.EqualFold(origin, scheme+r.Host) {
+		return "", http.StatusForbidden, "cross-origin write refused"
+	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
+		return "", http.StatusForbidden, "cross-origin write refused"
+	}
+	if st.remote && s.now().Sub(info.CreatedAt) > freshFor {
+		return "", http.StatusForbidden, ReauthRequired
+	}
+	if !s.writes.allow(info.ID, s.now()) {
+		return "", http.StatusTooManyRequests, "too many changes, wait a minute"
+	}
+	return "web-" + info.ID, 0, ""
+}
+
+func actorOf(r *http.Request) string {
+	a, _ := r.Context().Value(actorKey{}).(string)
+	return a
+}
+
+func (s *Server) writeResult(w http.ResponseWriter, err error, out json.RawMessage) {
+	switch {
+	case err == nil:
+		writeJSON(w, out)
+	case errors.Is(err, ipc.ErrInvalid):
+		msg := err.Error()
+		for _, p := range []string{"config: ", "settings: ", "alert: "} {
+			msg = strings.TrimPrefix(msg, p)
+		}
+		writeError(w, http.StatusBadRequest, msg)
+	default:
+		s.agentError(w, err)
+	}
+}
+
+func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		writeError(w, http.StatusBadRequest, "bad request body")
+		return false
+	}
+	return true
+}
+
+func (s *Server) handleSettingsSet(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Settings json.RawMessage `json:"settings"`
+	}
+	if !decodeBody(w, r, &body) || len(body.Settings) == 0 {
+		if len(body.Settings) == 0 {
+			writeError(w, http.StatusBadRequest, "settings are required")
+		}
+		return
+	}
+	var out json.RawMessage
+	err := s.agent.Call(r.Context(), ipc.MethodSettingsSet, map[string]any{"settings": body.Settings, "actor": actorOf(r)}, &out)
+	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleSettingsReset(w http.ResponseWriter, r *http.Request) {
+	var out json.RawMessage
+	err := s.agent.Call(r.Context(), ipc.MethodSettingsReset, map[string]any{"actor": actorOf(r)}, &out)
+	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleChannelTest(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID string `json:"id"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	var out json.RawMessage
+	err := s.agent.Call(r.Context(), ipc.MethodChannelTest, map[string]any{"id": body.ID}, &out)
+	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleIgnore(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID     string `json:"id"`
+		Days   int    `json:"days"`
+		Note   string `json:"note"`
+		Remove bool   `json:"remove"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	var out json.RawMessage
+	err := s.agent.Call(r.Context(), ipc.MethodInsightIgnore, map[string]any{"id": body.ID, "days": body.Days, "note": body.Note, "remove": body.Remove, "actor": actorOf(r)}, &out)
+	s.writeResult(w, err, out)
+}

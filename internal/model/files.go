@@ -47,6 +47,7 @@ type Event struct {
 	GroupKey string    `json:"group_key,omitempty"`
 	Path     string    `json:"path,omitempty"`
 	Detail   string    `json:"detail"`
+	Text     Text      `json:"text"`
 }
 
 const (
@@ -58,6 +59,7 @@ const (
 	EventUnitFailed      = "unit_failed"
 	EventAgentStarted    = "agent_started"
 	EventAgentUpdated    = "agent_updated"
+	EventSettingsChanged = "settings_changed"
 )
 
 const (

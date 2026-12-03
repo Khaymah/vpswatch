@@ -73,6 +73,12 @@ func decode(raw json.RawMessage, dst any) error {
 }
 
 func (a *agent) handlers() map[string]ipc.Handler {
+	h := a.readHandlers()
+	a.settingsHandlers(h)
+	return h
+}
+
+func (a *agent) readHandlers() map[string]ipc.Handler {
 	return map[string]ipc.Handler{
 		ipc.MethodSnapshotGet: func(context.Context, json.RawMessage) (any, error) {
 			return a.view.Snapshot(), nil
@@ -150,8 +156,11 @@ func (a *agent) handlers() map[string]ipc.Handler {
 			}
 			return o, nil
 		},
+		ipc.MethodSettingsGet: func(context.Context, json.RawMessage) (any, error) {
+			return a.settingsView(), nil
+		},
 		ipc.MethodConfigGet: func(context.Context, json.RawMessage) (any, error) {
-			return publicConfig(a.cfg), nil
+			return publicConfig(a.conf()), nil
 		},
 		ipc.MethodHistoryRange: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			p, err := decodeRange(raw)
@@ -199,6 +208,12 @@ func publicConfig(c config.Config) config.Config {
 		c.Alerts.Telegram.ChatID = redact.Mask
 	}
 	c.Files.WatchPaths = append([]string(nil), c.Files.WatchPaths...)
+	c.Alerts.Channels = append([]config.Channel(nil), c.Alerts.Channels...)
+	for n := range c.Alerts.Channels {
+		if c.Alerts.Channels[n].ChatID != "" {
+			c.Alerts.Channels[n].ChatID = redact.Mask
+		}
+	}
 	return c
 }
 

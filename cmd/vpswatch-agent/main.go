@@ -27,20 +27,27 @@ func main() {
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
-	cfg, err := config.Load(*configPath)
+	base, err := config.Load(*configPath)
 	if err != nil {
 		slog.Error("load config", "err", err)
 		os.Exit(1)
 	}
-	if *socketPath != "" {
-		cfg.Agent.SocketPath = *socketPath
+	cfg, err := config.LoadWithSettings(*configPath)
+	if err != nil {
+		slog.Error("load settings", "err", err)
+		os.Exit(1)
 	}
-	if *procRoot != "" {
-		cfg.Agent.ProcRoot = *procRoot
+	for _, c := range []*config.Config{&base, &cfg} {
+		if *socketPath != "" {
+			c.Agent.SocketPath = *socketPath
+		}
+		if *procRoot != "" {
+			c.Agent.ProcRoot = *procRoot
+		}
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err = run(ctx, cfg)
+	err = run(ctx, cfg, base)
 	stop()
 	if err != nil {
 		slog.Error("agent stopped", "err", err)

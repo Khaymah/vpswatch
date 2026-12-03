@@ -71,8 +71,11 @@ func (s *Server) dispatch(ctx context.Context, req Request) Response {
 	out, err := h(ctx, req.Params)
 	if err != nil {
 		resp.Error, resp.Code = err.Error(), "internal"
-		if errors.Is(err, ErrNotFound) {
+		switch {
+		case errors.Is(err, ErrNotFound):
 			resp.Code = "not_found"
+		case errors.Is(err, ErrInvalid):
+			resp.Code = "invalid"
 		}
 		return resp
 	}

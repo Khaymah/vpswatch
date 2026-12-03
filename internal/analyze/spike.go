@@ -70,6 +70,8 @@ type Detector struct {
 
 func NewDetector(cfg SpikeConfig) *Detector { return &Detector{cfg: cfg} }
 
+func (d *Detector) SetConfig(cfg SpikeConfig) { d.cfg = cfg }
+
 func ActivePct(c model.CPUBreakdown) float64 { return c.BusyPct() + c.IOWaitPct + c.StealPct }
 
 func (d *Detector) Baseline() float64 { return d.baseline }

@@ -185,3 +185,34 @@ func TestInsights_FailedUnitSaysWhyAndFindingsLinkToTheirApp(t *testing.T) {
 		t.Errorf("memory leak insight is not linked to its app: %q", leakApp)
 	}
 }
+
+func TestInsights_IgnoredFailingChannelAndDigest(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	in := InsightsInput{Now: now,
+		Apps:     []model.App{{ID: "pm2:old", Name: "old", Kind: model.AppKindPM2, State: model.AppStopped}},
+		Channels: []model.ChannelStatus{{ID: "team", Name: "Team", Type: "discord", LastErrorAt: now, LastError: "the service answered HTTP 404"}, {ID: "ok", LastOKAt: now}},
+	}
+	out := Insights(in)
+	kinds := map[string]model.Insight{}
+	for _, i := range out {
+		kinds[i.ID] = i
+	}
+	if _, ok := kinds[InsightStoppedApps]; !ok {
+		t.Fatal("stopped apps missing")
+	}
+	fail, ok := kinds[InsightNotifyFail+":team"]
+	if !ok || !strings.Contains(fail.Title.AR, "Team") || len(kinds) != 2 {
+		t.Fatalf("failing channel insight: %+v (%d insights)", fail, len(kinds))
+	}
+	in.Ignored = map[string]bool{InsightStoppedApps: true}
+	for _, i := range Insights(in) {
+		if i.ID == InsightStoppedApps {
+			t.Error("an ignored insight is still reported")
+		}
+	}
+	o := BuildOverview(now, in.Apps, out, model.Capacity{Mount: "/", UsedPct: 78, GrowthPctPerDay: 1.2, DaysUntilFull: 18, HasForecast: true, MemUsedPct: 88})
+	d := Digest(o)
+	if d.Title.AR != o.Summary.AR || !strings.Contains(d.Why.AR, "القرص الرئيسي (/) ممتلئ بنسبة 78%") || !strings.Contains(d.Why.AR, "8.4%") || !strings.Contains(d.Why.EN, "18 days") || len(d.Items) != 1 {
+		t.Errorf("digest %+v", d)
+	}
+}

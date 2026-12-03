@@ -17,6 +17,8 @@ const (
 	InsightDiskFilling = "disk_filling"
 	InsightDiskWaste   = "disk_waste"
 	InsightPressure    = "pressure"
+	InsightNotifyFail  = "notify_failed"
+	InsightDigest      = "digest"
 
 	gib               = 1 << 30
 	wasteWorthBytes   = 1 * gib
@@ -33,6 +35,8 @@ type InsightsInput struct {
 	Host      model.Host
 	Status    []model.SignalStatus
 	DiskTrend []model.HostPoint
+	Channels  []model.ChannelStatus
+	Ignored   map[string]bool
 }
 
 var severityWeight = map[string]float64{model.SeverityCritical: 100, model.SeverityWarning: 50, model.SeverityInfo: 10}
@@ -49,6 +53,9 @@ func Insights(in InsightsInput) []model.Insight {
 		if i.ID == "" {
 			i.ID = i.Kind
 		}
+		if in.Ignored[i.ID] {
+			return
+		}
 		i.Impact = severityWeight[i.Severity]*i.Confidence + float64(i.SavesRAMBytes+i.SavesDiskBytes)/float64(gib)
 		out = append(out, i)
 	}
@@ -60,6 +67,9 @@ func Insights(in InsightsInput) []model.Insight {
 	add(diskWaste(in))
 	for _, s := range in.Status {
 		add(pressure(s))
+	}
+	for _, c := range in.Channels {
+		add(notifyFailed(c))
 	}
 	byGroup := appOfGroup(in.Apps)
 	for _, f := range in.Findings {
@@ -468,4 +478,58 @@ func BuildOverview(now time.Time, apps []model.App, insights []model.Insight, ca
 		o.Summary = model.Text{AR: "السيرفر يعمل بشكل جيد، ولا يوجد ما يحتاج انتباهك الآن.", EN: "The server is running well and nothing needs your attention right now."}
 	}
 	return o
+}
+
+func notifyFailed(c model.ChannelStatus) (model.Insight, bool) {
+	if !c.Failing() {
+		return model.Insight{}, false
+	}
+	name := c.Name
+	if name == "" {
+		name = c.ID
+	}
+	return model.Insight{
+		Kind: InsightNotifyFail, ID: InsightNotifyFail + ":" + c.ID, Severity: model.SeverityWarning, Confidence: 0.9, Since: c.LastErrorAt,
+		Title:     model.Text{AR: "تعذّر إرسال الإشعارات إلى القناة " + name, EN: "Notifications to the channel " + name + " are failing"},
+		Why:       model.Text{AR: "آخر محاولة إرسال فشلت، فلن تصلك التنبيهات على هذه القناة.", EN: "The last delivery attempt failed, so alerts will not reach you on this channel."},
+		Action:    model.Text{AR: "افتح الإعدادات، وتأكد من عنوان القناة، ثم أرسل رسالة تجريبية.", EN: "Open Settings, check the channel address, then send a test message."},
+		Technical: []string{c.Type + ": " + c.LastError},
+	}, true
+}
+
+func Digest(o model.Overview) model.Insight {
+	d := model.Insight{Kind: InsightDigest, ID: InsightDigest, Severity: model.SeverityInfo, Title: o.Summary}
+	c := o.Capacity
+	var whyAR, whyEN []string
+	if c.Mount != "" {
+		name := diskName(c.Mount)
+		whyAR = append(whyAR, fmt.Sprintf("%s ممتلئ بنسبة %.0f%%", name.AR, c.UsedPct))
+		whyEN = append(whyEN, fmt.Sprintf("%s is %.0f%% full", name.EN, c.UsedPct))
+		if c.HasForecast && c.GrowthPctPerDay > 0 {
+			whyAR = append(whyAR, fmt.Sprintf("زاد امتلاؤه %.1f%% هذا الأسبوع", c.GrowthPctPerDay*7))
+			whyEN = append(whyEN, fmt.Sprintf("it grew %.1f%% this week", c.GrowthPctPerDay*7))
+			if c.DaysUntilFull > 0 {
+				whyAR = append(whyAR, "وسيمتلئ خلال "+arDuration(time.Duration(c.DaysUntilFull*24)*time.Hour))
+				whyEN = append(whyEN, fmt.Sprintf("and will be full in about %.0f days", c.DaysUntilFull))
+			}
+		}
+	}
+	whyAR = append(whyAR, fmt.Sprintf("الذاكرة مستخدمة بنسبة %.0f%%", c.MemUsedPct))
+	whyEN = append(whyEN, fmt.Sprintf("memory is %.0f%% used", c.MemUsedPct))
+	d.Why = model.Text{AR: strings.Join(whyAR, "، ") + ".", EN: strings.Join(whyEN, ", ") + "."}
+	n := 0
+	for _, i := range o.Insights {
+		if i.Severity == model.SeverityInfo || n == 3 {
+			continue
+		}
+		n++
+		d.Items = append(d.Items, model.InsightItem{Subject: fmt.Sprint(n), Detail: i.Title})
+	}
+	if o.Cleanup.RAMBytes > 0 || o.Cleanup.DiskBytes > 0 {
+		d.Action = model.Text{
+			AR: "يمكن تحرير " + humanBytes(o.Cleanup.RAMBytes) + " من الذاكرة و" + humanBytes(o.Cleanup.DiskBytes) + " من القرص. التفاصيل في لوحة vpswatch.",
+			EN: "You can free " + humanBytes(o.Cleanup.RAMBytes) + " of memory and " + humanBytes(o.Cleanup.DiskBytes) + " of disk. Details are in the vpswatch dashboard.",
+		}
+	}
+	return d
 }

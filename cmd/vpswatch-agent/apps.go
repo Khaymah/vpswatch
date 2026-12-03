@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Khaymah/vpswatch/internal/alert"
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/model"
 )
@@ -48,7 +49,7 @@ func (a *agent) knownApps(ctx context.Context) map[string]model.AppRecord {
 }
 
 func (a *agent) buildApps(ctx context.Context, now time.Time) {
-	snap, inv := a.view.Snapshot(), a.view.Inventory()
+	snap, inv, conf := a.view.Snapshot(), a.view.Inventory(), a.conf()
 	if inv.At.IsZero() {
 		return
 	}
@@ -64,6 +65,7 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 	apps := analyze.Apps(analyze.AppsInput{
 		Now: now, Groups: snap.Groups, Stats: stats, Inventory: inv, Traffic: traffic,
 		Known: a.knownApps(ctx), HostMemTotalBytes: snap.Host.Mem.TotalBytes,
+		UnusedAfter: time.Duration(conf.Insights.UnusedAfterDays) * 24 * time.Hour,
 	})
 	recs := analyze.AppRecords(apps)
 	if a.store != nil {
@@ -82,6 +84,12 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 	insights := analyze.Insights(analyze.InsightsInput{
 		Now: now, Apps: apps, Findings: a.view.Findings(), FileAudit: a.view.FileAudit(),
 		Host: snap.Host, Status: snap.Status, DiskTrend: trend,
+		Channels: a.dispatch.Status(), Ignored: conf.Insights.IgnoredAt(now),
 	})
-	a.view.SetApps(apps, analyze.BuildOverview(now, apps, insights, analyze.DiskForecast(snap.Host, trend)))
+	overview := analyze.BuildOverview(now, apps, insights, analyze.DiskForecast(snap.Host, trend))
+	a.view.SetApps(apps, overview)
+	a.dispatch.Insights(now, insights)
+	if d := conf.Alerts.Digest; d.Enabled && a.dispatch.DigestDue(now, d.Weekday, d.Hour) {
+		a.dispatch.Digest(now, alert.FromInsight(analyze.Digest(overview), "", now))
+	}
 }

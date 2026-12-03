@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,19 +31,25 @@ import (
 const statusWindow = time.Minute
 
 type agent struct {
-	cfg       config.Config
-	startedAt time.Time
-	collector *collect.Collector
-	grouper   *classify.Grouper
-	detector  *analyze.Detector
-	view      *live.View
-	store     *store.Store
-	writer    *store.Writer
-	restarts  *analyze.RestartTracker
-	notifier  *alert.Notifier
-	layout    inventory.Layout
-	tailer    *accesslog.Tailer
-	eventCh   chan model.Event
+	cfg        config.Config
+	startedAt  time.Time
+	collector  *collect.Collector
+	grouper    *classify.Grouper
+	detector   *analyze.Detector
+	view       *live.View
+	store      *store.Store
+	writer     *store.Writer
+	restarts   *analyze.RestartTracker
+	dispatch   *alert.Dispatcher
+	base       config.Config
+	live       atomic.Pointer[config.Config]
+	httpClient *http.Client
+
+	pendingSpike atomic.Pointer[analyze.SpikeConfig]
+	settingsMu   sync.Mutex
+	layout       inventory.Layout
+	tailer       *accesslog.Tailer
+	eventCh      chan model.Event
 
 	localEventID atomic.Int64
 
@@ -59,7 +66,7 @@ type agent struct {
 	appRecords     map[string]model.AppRecord
 }
 
-func newAgent(cfg config.Config) (*agent, error) {
+func newAgent(cfg, base config.Config) (*agent, error) {
 	sigs, err := classify.LoadSignatures(cfg.Agent.SignaturesPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		sigs, err = classify.DefaultSignatures(), nil
@@ -76,15 +83,17 @@ func newAgent(cfg config.Config) (*agent, error) {
 		slog.Warn("cgroup v2 not found, per-service cpu and memory fall back to process sums")
 	}
 	a := &agent{
-		cfg:       cfg,
-		startedAt: time.Now(),
-		collector: c,
-		grouper:   classify.New(sigs),
-		detector:  analyze.NewDetector(spikeConfig(cfg.Spike)),
-		view:      live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
-		restarts:  analyze.NewRestartTracker(24 * time.Hour),
-		eventCh:   make(chan model.Event, eventQueue),
-		tailer:    accesslog.NewTailer(cfg.Agent.ProcRoot),
+		cfg:        cfg,
+		base:       base,
+		httpClient: alert.PublicClient(),
+		startedAt:  time.Now(),
+		collector:  c,
+		grouper:    classify.New(sigs),
+		detector:   analyze.NewDetector(spikeConfig(cfg.Spike)),
+		view:       live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
+		restarts:   analyze.NewRestartTracker(24 * time.Hour),
+		eventCh:    make(chan model.Event, eventQueue),
+		tailer:     accesslog.NewTailer(cfg.Agent.ProcRoot),
 	}
 	a.layout = inventory.DetectLayout(inventory.DirFS(cfg.Agent.ProcRoot), inventory.LayoutOverrides{
 		Panel:         cfg.Inventory.Panel,
@@ -95,8 +104,9 @@ func newAgent(cfg config.Config) (*agent, error) {
 	if a.layout.Panel != inventory.PanelNone {
 		slog.Info("hosting panel detected", "panel", a.layout.Panel, "nginx_conf_dirs", a.layout.NginxConfDirs, "file_roots", a.layout.FileRoots)
 	}
+	a.live.Store(&cfg)
 	a.openStore()
-	a.setupAlerts()
+	a.dispatch = alert.NewDispatcher(a.stateFile(notifyStateFile), a.dispatchOptions(cfg, a.secrets()))
 	return a, nil
 }
 
@@ -132,6 +142,9 @@ func (a *agent) observe(snap model.Snapshot) {
 	snap.Groups = a.grouper.Group(snap.Procs, snap.Cgroups)
 	mem := analyze.MemoryReport(snap.At, snap.Host.Mem, snap.Groups)
 	snap.Status = analyze.HostStatus(snap.Host, a.view.History(snap.At.Add(-statusWindow)))
+	if sc := a.pendingSpike.Swap(nil); sc != nil {
+		a.detector.SetConfig(*sc)
+	}
 	inc, change := a.detector.Observe(snap)
 	if change != analyze.ChangeNone {
 		a.recordIncident(inc, change, snap.At)
@@ -178,9 +191,9 @@ func (a *agent) recordIncident(inc model.Incident, change analyze.Change, now ti
 func (a *agent) incidentEvent(inc model.Incident, change analyze.Change, now time.Time) {
 	switch change {
 	case analyze.ChangeOpened:
-		a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d: %s spike, peak %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct)})
+		a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d: %s spike, peak %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct), Text: analyze.IncidentText(inc, false)})
 	case analyze.ChangeClosed:
-		a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct)})
+		a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct), Text: analyze.IncidentText(inc, true)})
 	}
 }
 
@@ -191,8 +204,8 @@ func topCulprit(inc model.Incident) string {
 	return inc.Culprits[0].GroupKey
 }
 
-func run(ctx context.Context, cfg config.Config) error {
-	a, err := newAgent(cfg)
+func run(ctx context.Context, cfg, base config.Config) error {
+	a, err := newAgent(cfg, base)
 	if err != nil {
 		return err
 	}
@@ -207,14 +220,14 @@ func run(ctx context.Context, cfg config.Config) error {
 	}
 	slog.Info("agent started", "socket_path", cfg.Agent.SocketPath, "proc_root", cfg.Agent.ProcRoot, "fast_interval", cfg.Agent.FastInterval)
 
-	if a.notifier != nil {
-		go a.notifier.Run(ctx)
-	}
+	go a.dispatch.Run(ctx)
 	go a.runEvents(ctx)
 	if prev := a.previousVersion(ctx); prev != "" && prev != version {
-		a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentUpdated, Severity: model.SeverityWarning, Detail: "vpswatch updated from " + prev + " to " + version})
+		a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentUpdated, Severity: model.SeverityWarning, Detail: "vpswatch updated from " + prev + " to " + version,
+			Text: model.Text{AR: "تم تحديث vpswatch من " + prev + " إلى " + version, EN: "vpswatch was updated from " + prev + " to " + version}})
 	}
-	a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentStarted, Severity: model.SeverityInfo, Detail: "agent " + version + " started"})
+	a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentStarted, Severity: model.SeverityInfo, Detail: "agent " + version + " started",
+		Text: model.Text{AR: "بدأ برنامج المراقبة (الإصدار " + version + ")", EN: "The monitoring agent started (version " + version + ")"}})
 	go a.collector.Run(ctx, cfg.Agent.FastInterval, a.observe)
 	go a.runFileAudit(ctx)
 	go a.runWatch(ctx)
