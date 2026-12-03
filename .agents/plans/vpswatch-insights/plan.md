@@ -1,6 +1,6 @@
 # vpswatch v2: من "عرض أرقام" إلى "مساعد يفهم السيرفر ويقول ماذا أفعل"
 
-Status: in progress, Release 0.2 (owner approved 2026-12-03); settings model for 0.3 approved as planned
+Status: in progress. Owner on 2026-12-03 (after 0.2 landed): "اشتغل بلا توقف على جميع البنود حرفيا حتى ينتهي كل شيء": finish the remaining UX notes, then 0.3, 0.4 and 0.5 in order, without stopping to ask. This replaces the note "nothing from 0.3+ starts before 0.2 is verified". Work order: UX leftovers -> W (ADR-0005) -> N -> D2 -> C -> 0.3 UI + onboarding -> X (ADR-0006) -> M -> R -> AI. Commit and push after each item with `make lint test`; check `git status -sb` shows the branch (not a detached HEAD) before every push.
 Owner's words:
 - "محتاج أفهم السيرفر ببساطة … أعرف مشاكل السيستم فين … تحليل أتخذ قرار بناءً عليه … الخدمات الميتة ميتة ليه، هل لم تُستخدم منذ زمن … المستهلك كثير مستهلك فين بالضبط جواه عشان أصلحه"
 - UI: Arabic first, built RTL, simplified MSA, English optional.
