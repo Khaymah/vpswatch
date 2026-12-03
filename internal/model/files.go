@@ -1,0 +1,60 @@
+package model
+
+import "time"
+
+type PathOwner struct {
+	Path     string `json:"path"`
+	GroupKey string `json:"group_key,omitempty"`
+	Source   string `json:"source"`
+}
+
+type PathUsage struct {
+	Path          string    `json:"path"`
+	GroupKey      string    `json:"group_key,omitempty"`
+	Source        string    `json:"source"`
+	Bytes         uint64    `json:"bytes"`
+	Files         int       `json:"files"`
+	GrowthBytes7d int64     `json:"growth_bytes_7d"`
+	HasGrowth     bool      `json:"has_growth"`
+	NewestModAt   time.Time `json:"newest_mod_at,omitempty"`
+	LastAccessAt  time.Time `json:"last_access_at,omitempty"`
+	AtimeMode     string    `json:"atime_mode"`
+	Truncated     bool      `json:"truncated"`
+}
+
+type Waste struct {
+	Kind     string `json:"kind"`
+	Path     string `json:"path"`
+	GroupKey string `json:"group_key,omitempty"`
+	Bytes    uint64 `json:"bytes"`
+	Detail   string `json:"detail"`
+}
+
+type FileAudit struct {
+	At               time.Time     `json:"at"`
+	Duration         time.Duration `json:"duration_ns"`
+	Paths            []PathUsage   `json:"paths"`
+	Waste            []Waste       `json:"waste"`
+	ReclaimableBytes uint64        `json:"reclaimable_bytes"`
+	Errors           []string      `json:"errors,omitempty"`
+}
+
+type Event struct {
+	ID       int64     `json:"id"`
+	At       time.Time `json:"at"`
+	Kind     string    `json:"kind"`
+	Severity string    `json:"severity"`
+	GroupKey string    `json:"group_key,omitempty"`
+	Path     string    `json:"path,omitempty"`
+	Detail   string    `json:"detail"`
+}
+
+const (
+	EventFileChanged     = "file_changed"
+	EventIncidentOpened  = "incident_opened"
+	EventIncidentClosed  = "incident_closed"
+	EventFindingOpened   = "finding_opened"
+	EventFindingResolved = "finding_resolved"
+	EventUnitFailed      = "unit_failed"
+	EventAgentStarted    = "agent_started"
+)
