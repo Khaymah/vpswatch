@@ -1,0 +1,75 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
+)
+
+const day = 24 * time.Hour
+
+func dayOf(t time.Time) int64 { return t.UTC().Truncate(day).Unix() }
+
+func (s *Store) SavePathSizes(ctx context.Context, at time.Time, paths []model.PathUsage) error {
+	d := dayOf(at)
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		for _, p := range paths {
+			if p.Truncated {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO path_sizes (day, path, group_key, bytes, files) VALUES (?, ?, ?, ?, ?)`, d, p.Path, p.GroupKey, int64(p.Bytes), p.Files); err != nil {
+				return fmt.Errorf("store: save path size: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Store) PathSizesSince(ctx context.Context, since time.Time) (map[string]uint64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT p.path, p.bytes FROM path_sizes p
+JOIN (SELECT path, MIN(day) AS day FROM path_sizes WHERE day >= ? GROUP BY path) first ON first.path = p.path AND first.day = p.day`, dayOf(since))
+	if err != nil {
+		return nil, fmt.Errorf("store: query path sizes: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]uint64{}
+	for rows.Next() {
+		var p string
+		var b int64
+		if err := rows.Scan(&p, &b); err != nil {
+			return nil, err
+		}
+		out[p] = uint64(b)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) InsertEvent(ctx context.Context, e model.Event) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO events (at, kind, severity, group_key, path, detail) VALUES (?, ?, ?, ?, ?, ?)`, e.At.Unix(), e.Kind, e.Severity, e.GroupKey, e.Path, e.Detail)
+	if err != nil {
+		return 0, fmt.Errorf("store: insert event: %w", err)
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model.Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail FROM events WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?`, since.Unix(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: query events: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []model.Event
+	for rows.Next() {
+		var e model.Event
+		var at int64
+		if err := rows.Scan(&e.ID, &at, &e.Kind, &e.Severity, &e.GroupKey, &e.Path, &e.Detail); err != nil {
+			return nil, fmt.Errorf("store: scan event: %w", err)
+		}
+		e.At = time.Unix(at, 0)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

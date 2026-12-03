@@ -72,7 +72,13 @@ func (s *Store) Prune(ctx context.Context, now time.Time, r Retention) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE ended_at != 0 AND ended_at < ?`, cutoff); err != nil {
 			return fmt.Errorf("store: prune incidents: %w", err)
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM findings WHERE resolved = 1 AND last_seen < ?`, cutoff)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM findings WHERE resolved = 1 AND last_seen < ?`, cutoff); err != nil {
+			return fmt.Errorf("store: prune findings: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE at < ?`, cutoff); err != nil {
+			return fmt.Errorf("store: prune events: %w", err)
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM path_sizes WHERE day < ?`, cutoff)
 		return err
 	})
 }
