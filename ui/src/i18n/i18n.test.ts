@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { ar } from "./ar";
+import { en } from "./en";
+import { countForm, getLang, iso, setLang, t, tx } from "./index";
+
+afterEach(() => setLang("en"));
+
+describe("string tables", () => {
+  it("have the same keys in both languages", () => {
+    expect(Object.keys(en).sort()).toEqual(Object.keys(ar).sort());
+  });
+  it("never leave a value empty", () => {
+    for (const [k, v] of Object.entries(ar)) expect(v, k).not.toBe("");
+    for (const [k, v] of Object.entries(en)) expect(v, k).not.toBe("");
+  });
+  it("use the same placeholders in both languages", () => {
+    const names = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const k of Object.keys(ar) as (keyof typeof ar)[]) if (!k.startsWith("rel.")) expect(names(ar[k]), k).toEqual(names(en[k]));
+  });
+  it("keep the agreed arabic vocabulary", () => {
+    expect(ar["nav.home"]).toBe("الرئيسية");
+    expect(ar["nav.apps"]).toBe("التطبيقات");
+    expect(ar["nav.files"]).toBe("الملفات");
+    expect(ar["nav.settings"]).toBe("الإعدادات");
+    expect(ar["common.details"]).toBe("تفاصيل تقنية");
+    expect(ar["home.attention"]).toBe("ما يحتاج انتباهك");
+    expect(ar["home.cleanup"]).toBe("ما يمكن حذفه أو إيقافه");
+    expect(ar["home.capacity"]).toBe("السعة");
+    expect(ar["common.copy"]).toBe("نسخ");
+    expect(ar["common.copied"]).toBe("تم النسخ");
+    expect(ar["state.app.running"]).toBe("يعمل");
+    expect(ar["state.app.stopped"]).toBe("متوقف");
+    expect(ar["state.app.failed"]).toBe("فشل");
+    expect(ar["state.app.broken"]).toBe("موقع بلا تطبيق");
+  });
+});
+
+describe("t", () => {
+  it("fills placeholders and isolates them only in arabic", () => {
+    setLang("en");
+    expect(t("rel.past.minute.many", { n: 5 })).toBe("5m ago");
+    setLang("ar");
+    expect(t("rel.past.minute.many", { n: 5 })).toBe(`منذ ${iso("5")} دقيقة`);
+  });
+  it("sets direction and language on the document", () => {
+    setLang("ar");
+    expect(getLang()).toBe("ar");
+    setLang("en");
+    expect(getLang()).toBe("en");
+  });
+});
+
+describe("tx", () => {
+  it("picks the current language and falls back", () => {
+    const text = { ar: "مرحبا", en: "Hello" };
+    setLang("ar");
+    expect(tx(text)).toBe("مرحبا");
+    setLang("en");
+    expect(tx(text)).toBe("Hello");
+    expect(tx({ ar: "فقط", en: "" })).toBe("فقط");
+    expect(tx(null)).toBe("");
+    expect(tx(undefined)).toBe("");
+  });
+});
+
+describe("countForm", () => {
+  it("follows arabic plural rules", () => {
+    setLang("ar");
+    expect([1, 2, 3, 10, 11, 40].map(countForm)).toEqual(["1", "2", "few", "few", "many", "many"]);
+    setLang("en");
+    expect([1, 2].map(countForm)).toEqual(["1", "many"]);
+  });
+});

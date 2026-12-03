@@ -327,3 +327,104 @@ export interface AppConfig {
     telegram: Partial<{ enabled: boolean; credential_file: string; chat_id: string; api_url: string }>;
   }>;
 }
+
+export type AppState = "unknown" | "running" | "stopped" | "failed" | "broken";
+export type AppKind = "pm2" | "systemd" | "site" | "process";
+
+export interface PathHit {
+  path: string;
+  requests: number;
+  errors_5xx: number;
+}
+
+export interface AppDomain {
+  name: string;
+  file: string;
+  upstream_ports?: number[] | null;
+  linked_by: string;
+  last_request_at: string;
+  requests_24h: number;
+  bot_requests_24h: number;
+  errors_5xx_24h: number;
+  top_paths?: PathHit[] | null;
+  has_traffic: boolean;
+  upstream_missing?: number[] | null;
+}
+
+export interface App {
+  id: string;
+  name: string;
+  kind: AppKind;
+  runtime?: string;
+  owner?: string;
+  state: AppState;
+  state_reason: string;
+  state_since: string;
+  since_exact: boolean;
+  first_seen: string;
+  group_keys?: string[] | null;
+  ports?: number[] | null;
+  domains?: AppDomain[] | null;
+  dir?: string;
+  cron?: { source: string; user: string; schedule: string; command: string }[] | null;
+  proc_count: number;
+  cpu_pct: number;
+  avg_cpu_pct: number;
+  mem: MemBreakdown;
+  mem_share_pct: number;
+  restarts: number;
+  last_request_at: string;
+  last_active_at: string;
+  last_output_at: string;
+  last_used_at: string;
+  unused: boolean;
+  system: boolean;
+}
+
+export interface LText {
+  ar: string;
+  en: string;
+}
+
+export interface InsightItem {
+  subject: string;
+  app_id?: string;
+  detail: LText;
+  since: string;
+  bytes?: number;
+}
+
+export interface Insight {
+  id: string;
+  kind: string;
+  severity: "info" | "warning" | "critical";
+  title: LText;
+  why: LText;
+  action: LText;
+  commands?: string[] | null;
+  items?: InsightItem[] | null;
+  technical?: string[] | null;
+  saves_ram_bytes?: number;
+  saves_disk_bytes?: number;
+  since: string;
+  confidence: number;
+  impact: number;
+}
+
+export interface Overview {
+  at: string;
+  level: "unknown" | "normal" | "warning" | "critical";
+  summary: LText;
+  insights: Insight[] | null;
+  capacity: {
+    mount: string;
+    used_pct: number;
+    growth_pct_per_day: number;
+    days_until_full: number;
+    has_forecast: boolean;
+    mem_used_pct: number;
+    mem_peak_pct: number;
+  };
+  app_counts: { running: number; stopped: number; broken: number; unused: number };
+  cleanup: { ram_bytes: number; disk_bytes: number; count: number };
+}

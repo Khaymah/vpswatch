@@ -1,29 +1,43 @@
 import type { IconName } from "../components/Icon";
+import type { Key } from "../i18n";
 
 export interface NavItem {
   to: string;
-  label: string;
+  label: Key;
   icon: IconName;
-  soon?: boolean;
 }
 
-export const NAV: NavItem[] = [
-  { to: "/", label: "Dashboard", icon: "dashboard" },
-  { to: "/cpu", label: "CPU Forensics", icon: "cpu" },
-  { to: "/memory", label: "Memory", icon: "memory" },
-  { to: "/services", label: "Services", icon: "services" },
-  { to: "/health", label: "System Health", icon: "health" },
-  { to: "/files", label: "File Audit", icon: "files" },
-  { to: "/events", label: "Events", icon: "events" },
-  { to: "/settings", label: "Settings", icon: "settings" },
+export const NAV_MAIN: NavItem[] = [
+  { to: "/", label: "nav.home", icon: "dashboard" },
+  { to: "/apps", label: "nav.apps", icon: "services" },
+  { to: "/files", label: "nav.files", icon: "files" },
+  { to: "/settings", label: "nav.settings", icon: "settings" },
 ];
+
+export const NAV_TECH: NavItem[] = [
+  { to: "/cpu", label: "nav.cpu", icon: "cpu" },
+  { to: "/memory", label: "nav.memory", icon: "memory" },
+  { to: "/services", label: "nav.services", icon: "disk" },
+  { to: "/health", label: "nav.health", icon: "health" },
+  { to: "/events", label: "nav.events", icon: "events" },
+];
+
+export const NAV: NavItem[] = [...NAV_MAIN, ...NAV_TECH, { to: "/app", label: "nav.app", icon: "services" }];
 
 export function normalize(path: string): string {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
   return p === "" ? "/" : p;
 }
 
+export function isTech(path: string): boolean {
+  return NAV_TECH.some((n) => n.to === normalize(path));
+}
+
 export function groupLink(key: string): string {
   if (key.startsWith("host:")) return `/health?mount=${encodeURIComponent(key.slice(5))}#disks`;
   return `/services?key=${encodeURIComponent(key)}`;
+}
+
+export function appLink(id: string): string {
+  return `/app?id=${encodeURIComponent(id)}`;
 }

@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n";
 import { useMemo, useState, type PointerEvent } from "react";
 import type { HostPoint, Incident } from "../lib/types";
 import { bucketize, niceMax, timeTicks, type Bucket } from "../lib/series";
@@ -9,14 +10,14 @@ const M = { l: 34, r: 8, t: 8, b: 22 };
 
 interface Layer {
   key: "busy" | "iowait" | "steal";
-  label: string;
+  label: Key;
   color: string;
 }
 
 const LAYERS: Layer[] = [
-  { key: "busy", label: "Busy", color: "var(--cat-cpu)" },
-  { key: "iowait", label: "I/O wait", color: "var(--cat-iowait)" },
-  { key: "steal", label: "Steal", color: "var(--cat-steal)" },
+  { key: "busy", label: "chart.busy", color: "var(--cat-cpu)" },
+  { key: "iowait", label: "chart.iowait", color: "var(--cat-iowait)" },
+  { key: "steal", label: "chart.steal", color: "var(--cat-steal)" },
 ];
 
 interface Props {
@@ -81,7 +82,7 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
     setHover(best);
   };
 
-  const rangeLabel = windowMs >= 86400000 ? `${Math.round(windowMs / 86400000)} days` : `${Math.round(windowMs / 3600000)} hours`;
+  const rangeLabel = windowMs >= 86400000 ? t("chart.days", { n: Math.round(windowMs / 86400000) }) : t("chart.hours", { n: Math.round(windowMs / 3600000) });
 
   return (
     <>
@@ -89,19 +90,19 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
         {shown ? (
           <>
             <b className="num">{fmt(shown.t)}</b>
-            <span className="num">Active <b>{pct(shown.busy + shown.iowait + shown.steal)}</b></span>
-            <span className="num">Busy {pct(shown.busy)}</span>
-            <span className="num">I/O wait {pct(shown.iowait)}</span>
-            <span className="num">Steal {pct(shown.steal)}</span>
-            {showMax && <span className="num">Max {pct(shown.max)}</span>}
+            <span className="num">{t("chart.active")} <b>{pct(shown.busy + shown.iowait + shown.steal)}</b></span>
+            <span className="num">{t("chart.busy")} {pct(shown.busy)}</span>
+            <span className="num">{t("chart.iowait")} {pct(shown.iowait)}</span>
+            <span className="num">{t("chart.steal")} {pct(shown.steal)}</span>
+            {showMax && <span className="num">{t("chart.max")} {pct(shown.max)}</span>}
           </>
         ) : (
-          <span>Hover the chart for values</span>
+          <span>{t("chart.hover")}</span>
         )}
       </div>
-      <div className="chart-wrap" ref={ref}>
+      <div className="chart-wrap" ref={ref} dir="ltr">
         {width > 0 && (
-          <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={`CPU active percent over the last ${rangeLabel}, peak ${pct(peak)}`}>
+          <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={t("chart.cpuAria", { range: rangeLabel, peak: pct(peak) })}>
             <g className="chart-grid">
               {[0, yMax / 2, yMax].map((v) => (
                 <line key={v} x1={M.l} x2={M.l + plotW} y1={y(v)} y2={y(v)} />
@@ -132,18 +133,18 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
         {LAYERS.map((l) => (
           <span key={l.key} style={{ color: l.color }}>
             <i />
-            <em className="legend-text">{l.label}</em>
+            <em className="legend-text">{t(l.label)}</em>
           </span>
         ))}
         {showMax && (
           <span style={{ color: "var(--text-primary)" }}>
             <i style={{ opacity: 0.4, height: 2, borderRadius: 0 }} />
-            <em className="legend-text">Max in bucket</em>
+            <em className="legend-text">{t("chart.maxLegend")}</em>
           </span>
         )}
         <span style={{ color: "var(--accent-coral)" }}>
           <i style={{ opacity: 0.4 }} />
-          <em className="legend-text">Incident</em>
+          <em className="legend-text">{t("chart.incident")}</em>
         </span>
       </div>
     </>

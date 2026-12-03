@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { FEEDS, useFeed, type FeedState } from "./feed";
 import type { GroupSeries, HostPoint, HostSeries } from "./types";
 
@@ -30,5 +31,5 @@ export function useGroupSeries(key: string | null, range: Range): FeedState<Grou
 
 export function resolutionNote(res: number): string | null {
   if (res <= 0) return null;
-  return res >= 3600 ? "1-h avg" : "1-min avg";
+  return res >= 3600 ? t("res.hour") : t("res.min");
 }

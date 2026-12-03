@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bytes, durNs, isZeroTime, rate, relative, until } from "./format";
+import { afterEach, beforeEach } from "vitest";
+import { setLang } from "../i18n";
+import { bytes, durNs, futureSpan, isZeroTime, rate, relative, since, until } from "./format";
 
 describe("bytes", () => {
   it("handles zero, negative and NaN", () => {
@@ -50,8 +52,8 @@ describe("time helpers", () => {
     expect(relative("2026-12-03T11:59:58Z", now)).toBe("just now");
     expect(relative("2026-12-03T11:59:30Z", now)).toBe("30s ago");
     expect(relative("2026-12-03T11:55:00Z", now)).toBe("5m ago");
-    expect(relative("2026-12-03T09:30:00Z", now)).toBe("2h 30m ago");
-    expect(relative("2026-12-01T10:00:00Z", now)).toBe("2d 2h ago");
+    expect(relative("2026-12-03T09:30:00Z", now)).toBe("2h ago");
+    expect(relative("2026-12-01T10:00:00Z", now)).toBe("2d ago");
     expect(relative("garbage", now)).toBe("unknown");
     expect(relative("2026-12-03T12:10:00Z", now)).toBe("just now");
   });
@@ -60,8 +62,47 @@ describe("time helpers", () => {
     expect(until("2026-12-03T11:00:00Z", now)).toBe("due");
     expect(until("2026-12-03T12:00:30Z", now)).toBe("in 30s");
     expect(until("2026-12-03T12:05:00Z", now)).toBe("in 5m");
-    expect(until("2026-12-03T14:30:00Z", now)).toBe("in 2h 30m");
-    expect(until("2026-12-05T14:00:00Z", now)).toBe("in 2d 2h");
+    expect(until("2026-12-03T14:30:00Z", now)).toBe("in 2h");
+    expect(until("2026-12-05T14:00:00Z", now)).toBe("in 2d");
     expect(until("garbage", now)).toBe("unknown");
+  });
+});
+
+describe("arabic output", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  const FSI = "\u2068";
+  const PDI = "\u2069";
+  beforeEach(() => setLang("ar"));
+  afterEach(() => setLang("en"));
+
+  it("isolates values so units never flip", () => {
+    expect(bytes(1536)).toBe(`${FSI}1.50 KiB${PDI}`);
+    expect(rate(2048)).toBe(`${FSI}2.00 KiB/s${PDI}`);
+  });
+  it("uses correct arabic number forms", () => {
+    expect(relative("2026-12-03T11:59:00Z", now)).toContain("دقيقة");
+    expect(relative("2026-12-03T11:58:00Z", now)).toBe("منذ دقيقتين");
+    expect(relative("2026-12-03T11:57:00Z", now)).toContain("دقائق");
+    expect(relative("2026-12-03T11:00:00Z", now)).toBe("منذ ساعة");
+    expect(relative("2026-12-01T12:00:00Z", now)).toBe("منذ يومين");
+    expect(relative("2026-11-23T12:00:00Z", now)).toContain("أيام");
+    expect(relative("2026-11-10T12:00:00Z", now)).toContain("يوماً");
+    expect(relative("0001-01-01T00:00:00Z", now)).toBe("لم يحدث بعد");
+  });
+  it("adds the at-least marker only when the start is inexact", () => {
+    expect(since("2026-12-01T12:00:00Z", true, now)).toBe("منذ يومين");
+    expect(since("2026-12-01T12:00:00Z", false, now)).toContain("على الأقل");
+  });
+  it("formats future spans", () => {
+    expect(futureSpan(18 * 86400)).toContain("خلال");
+  });
+});
+
+describe("since", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  it("reads english", () => {
+    expect(since("2026-12-01T12:00:00Z", true, now)).toBe("2d ago");
+    expect(since("2026-12-01T12:00:00Z", false, now)).toBe("2d ago or longer");
+    expect(since("0001-01-01T00:00:00Z", true, now)).toBe("unknown");
   });
 });

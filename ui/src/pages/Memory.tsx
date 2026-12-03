@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { Ltr } from "../components/Ltr";
 import { Async } from "../components/Async";
 import { Card } from "../components/Card";
 import { KindTag, StackBar, Track } from "../components/Parts";
@@ -9,11 +11,11 @@ const empty = (m: MemReport) => m.total_bytes === 0;
 
 function HostBreakdown({ m }: { m: MemReport }) {
   const parts = [
-    { label: "Apps", value: m.apps_bytes, color: "var(--cat-mem)", hint: "Anonymous memory held by services" },
-    { label: "Page cache", value: m.page_cache_bytes, color: "var(--cat-cpu)", hint: "Reclaimable file cache" },
-    { label: "Shared (shmem)", value: m.shmem_bytes, color: "var(--cat-iowait)", hint: "tmpfs and shared memory" },
-    { label: "Slab", value: m.slab_bytes, color: "var(--cat-steal)", hint: "Kernel allocations" },
-    { label: "Free", value: m.free_bytes, color: "var(--text-muted)", hint: "Untouched memory" },
+    { label: t("mem.apps"), value: m.apps_bytes, color: "var(--cat-mem)", hint: t("mem.appsHint") },
+    { label: t("mem.cache"), value: m.page_cache_bytes, color: "var(--cat-cpu)", hint: t("mem.cacheHint") },
+    { label: t("mem.shared"), value: m.shmem_bytes, color: "var(--cat-iowait)", hint: t("mem.sharedHint") },
+    { label: t("mem.slab"), value: m.slab_bytes, color: "var(--cat-steal)", hint: t("mem.slabHint") },
+    { label: t("mem.free"), value: m.free_bytes, color: "var(--text-muted)", hint: t("mem.freeHint") },
   ];
   const swapPct = m.swap_total_bytes > 0 ? (m.swap_used_bytes / m.swap_total_bytes) * 100 : 0;
   return (
@@ -28,23 +30,23 @@ function HostBreakdown({ m }: { m: MemReport }) {
           </div>
         ))}
         <div className="mem-part" style={{ color: "var(--text-tertiary)" }}>
-          <span>Total</span>
+          <span>{t("mem.total")}</span>
           <b>{bytes(m.total_bytes)}</b>
-          <span>{bytes(m.available_bytes)} available</span>
+          <span>{t("mem.available", { size: bytes(m.available_bytes) })}</span>
         </div>
       </div>
       <div className="grid grid-2">
         <div className="stat">
-          <span>Swap used</span>
+          <span>{t("mem.swapUsed")}</span>
           <b className="num">
-            {bytes(m.swap_used_bytes)} <small>of {bytes(m.swap_total_bytes)}</small>
+            {bytes(m.swap_used_bytes)} <small>{t("mem.swapOf", { size: bytes(m.swap_total_bytes) })}</small>
           </b>
-          {m.swap_total_bytes > 0 ? <Track value={swapPct} color="var(--cat-iowait)" label={`Swap used ${pct(swapPct)}`} /> : <small>No swap configured</small>}
+          {m.swap_total_bytes > 0 ? <Track value={swapPct} color="var(--cat-iowait)" label={`${t("mem.swapUsed")} ${pct(swapPct)}`} /> : <small>{t("mem.noSwap")}</small>}
         </div>
         <div className="stat">
-          <span>Unattributed</span>
+          <span>{t("mem.unattr")}</span>
           <b className="num">{bytes(m.unattributed_bytes)}</b>
-          <small>Memory in use that no service accounts for</small>
+          <small>{t("mem.unattrHint")}</small>
         </div>
       </div>
     </>
@@ -59,21 +61,21 @@ function ServiceTable({ groups }: { groups: GroupMem[] }) {
       <table className="table" style={{ minWidth: 820 }}>
         <thead>
           <tr>
-            <th>Service</th>
-            <th>Type</th>
-            <th className="r">Anon</th>
-            <th className="r">File</th>
-            <th className="r">Shmem</th>
-            <th className="r">Kernel</th>
-            <th className="r">Swap</th>
+            <th>{t("tech.service")}</th>
+            <th>{t("tech.type")}</th>
+            <th className="r">{t("tech.anon")}</th>
+            <th className="r">{t("tech.file")}</th>
+            <th className="r">{t("tech.shmem")}</th>
+            <th className="r">{t("tech.kernel")}</th>
+            <th className="r">{t("tech.swap")}</th>
             <th className="r">PSS</th>
-            <th>Share</th>
+            <th>{t("tech.share")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((g) => (
             <tr key={g.group_key}>
-              <td className="cell-key" title={g.group_key}>{g.group_key}</td>
+              <td className="cell-key" title={g.group_key}><Ltr>{g.group_key}</Ltr></td>
               <td><KindTag kind={g.kind} /></td>
               <td className="r num">{bytes(g.mem.anon_bytes)}</td>
               <td className="r num">{bytes(g.mem.file_bytes)}</td>
@@ -83,7 +85,7 @@ function ServiceTable({ groups }: { groups: GroupMem[] }) {
               <td className="r num">{g.mem.pss_bytes > 0 ? bytes(g.mem.pss_bytes) : "–"}</td>
               <td>
                 <div className="share">
-                  <Track value={(g.share_pct / max) * 100} color="var(--cat-mem)" label={`${g.group_key} share ${pct(g.share_pct)}`} />
+                  <Track value={(g.share_pct / max) * 100} color="var(--cat-mem)" label={`${g.group_key} ${pct(g.share_pct)}`} />
                   <output className="num">{pct(g.share_pct)}</output>
                 </div>
               </td>
@@ -99,16 +101,14 @@ export function Memory() {
   const mem = useMemory();
   return (
     <>
-      <Card title="Host memory" icon="memory" sub="where the RAM goes">
-        <Async state={mem} isEmpty={empty} emptyTitle="No memory data yet" emptyHint="Waiting for the first memory report from the agent." skeletonHeight={260}>
+      <Card title={t("mem.hostTitle")} icon="memory" sub={t("mem.hostSub")}>
+        <Async state={mem} isEmpty={empty} emptyTitle={t("mem.noData")} emptyHint={t("mem.noDataHint")} skeletonHeight={260}>
           {(m) => <HostBreakdown m={m} />}
         </Async>
       </Card>
-      <Card title="Memory by service" icon="services" sub="sorted by anon">
-        <p className="note">
-          <b>Anon</b> is what a service really holds and cannot give back without swapping. <b>File</b> is page cache the kernel can reclaim, so a large file number is not a problem.
-        </p>
-        <Async state={mem} isEmpty={(m) => empty(m) || !m.groups || m.groups.length === 0} emptyTitle="No services reported" emptyHint="Per-service memory appears once the agent has grouped processes." skeletonHeight={300}>
+      <Card title={t("mem.svcTitle")} icon="services" sub={t("mem.svcSub")}>
+        <p className="note">{t("mem.note")}</p>
+        <Async state={mem} isEmpty={(m) => empty(m) || !m.groups || m.groups.length === 0} emptyTitle={t("mem.noSvc")} emptyHint={t("mem.noSvcHint")} skeletonHeight={300}>
           {(m) => <ServiceTable groups={m.groups ?? []} />}
         </Async>
       </Card>

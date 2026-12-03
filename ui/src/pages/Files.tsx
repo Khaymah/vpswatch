@@ -1,175 +1,177 @@
 import { Async } from "../components/Async";
-import { Card } from "../components/Card";
+import { Ltr } from "../components/Ltr";
 import { Link } from "../lib/router";
 import { useFileAudit } from "../lib/hooks";
+import { groupLink } from "../lib/nav";
 import { bytes, durNs, isZeroTime, relative, signedBytes } from "../lib/format";
+import { t, type Key } from "../i18n";
 import type { FileAudit, PathUsage, Waste } from "../lib/types";
 
-const KIND_LABEL: Record<string, string> = {
-  unrotated_log: "Unrotated logs",
-  backup: "Backups",
-  node_modules: "node_modules",
-  deleted_open: "Deleted but open",
-  duplicate: "Duplicates",
-};
+const BIGGEST = 10;
 
 function Owner({ g }: { g?: string }) {
   if (!g) return <span className="muted">–</span>;
   return (
-    <Link to={`/services?key=${encodeURIComponent(g)}`} className="inline-link" title={g}>
-      {g}
+    <Link to={groupLink(g)} className="inline-link" title={g}>
+      <Ltr>{g}</Ltr>
     </Link>
   );
 }
 
-function Summary({ audit }: { audit: FileAudit }) {
-  const waste = audit.waste ?? [];
-  const kinds = new Map<string, { bytes: number; n: number }>();
-  for (const w of waste) {
-    const k = kinds.get(w.kind) ?? { bytes: 0, n: 0 };
-    kinds.set(w.kind, { bytes: k.bytes + w.bytes, n: k.n + 1 });
-  }
-  return (
-    <div className="kinds-grid">
-      <div className="stat">
-        <span>Reclaimable</span>
-        <b className="num">{bytes(audit.reclaimable_bytes)}</b>
-        <small>audited {relative(audit.at)} in {durNs(audit.duration_ns)}</small>
-      </div>
-      {[...kinds.entries()]
-        .sort((a, b) => b[1].bytes - a[1].bytes)
-        .map(([k, v]) => (
-          <div className="stat" key={k}>
-            <span>{KIND_LABEL[k] ?? k}</span>
-            <b className="num">{bytes(v.bytes)}</b>
-            <small>{v.n} item{v.n === 1 ? "" : "s"}</small>
-          </div>
-        ))}
-    </div>
-  );
+function wasteLabel(kind: string): string {
+  const key = `waste.${kind}` as Key;
+  const label = t(key);
+  return label === key ? kind : label;
 }
 
-function WasteTable({ waste }: { waste: Waste[] }) {
+function WasteList({ waste }: { waste: Waste[] }) {
   if (waste.length === 0) {
     return (
-      <div className="state">
-        <strong>No waste found</strong>
-        <span>No unrotated logs, old backups, node_modules, deleted-but-open files or duplicates were detected.</span>
+      <div className="state ok-state">
+        <strong>{t("files.wasteEmpty")}</strong>
+        <span>{t("files.wasteEmptyHint")}</span>
       </div>
     );
   }
   const rows = [...waste].sort((a, b) => b.bytes - a.bytes);
   return (
-    <div className="table-wrap">
-      <table className="table" style={{ minWidth: 760 }}>
-        <thead>
-          <tr>
-            <th>Kind</th>
-            <th>Path</th>
-            <th>Service</th>
-            <th className="r">Size</th>
-            <th>Detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((w, i) => (
-            <tr key={`${w.kind}:${w.path}:${i}`}>
-              <td><span className="badge" data-tone="idle">{KIND_LABEL[w.kind] ?? w.kind}</span></td>
-              <td className="wrap-cell mono">{w.path}</td>
-              <td><Owner g={w.group_key} /></td>
-              <td className="r num">{bytes(w.bytes)}</td>
-              <td className="wrap-cell">{w.detail}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="waste-list">
+      {rows.map((w, i) => (
+        <li key={`${w.kind}:${w.path}:${i}`} className="waste-item">
+          <div className="waste-main">
+            <span className="badge" data-tone="idle">{wasteLabel(w.kind)}</span>
+            <Ltr className="mono waste-path">{w.path}</Ltr>
+          </div>
+          <p className="row-meta" dir="auto">{w.detail}</p>
+          <div className="waste-foot">
+            <span className="num waste-size">{bytes(w.bytes)}</span>
+            {w.group_key && <Owner g={w.group_key} />}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function Access({ p }: { p: PathUsage }) {
-  if (p.atime_mode === "noatime") return <span className="muted" title="Mounted noatime, access time is not recorded">unreliable</span>;
+  if (p.atime_mode === "noatime") return <span className="muted" title={t("files.accessNoatimeTip")}>{t("files.accessNoatime")}</span>;
   if (isZeroTime(p.last_access_at)) return <span className="muted">–</span>;
-  const t = relative(p.last_access_at as string);
-  if (p.atime_mode === "relatime") return <span title="relatime: accurate to about one day">≈ {t}</span>;
-  return <>{t}</>;
+  const rel = relative(p.last_access_at as string);
+  if (p.atime_mode === "relatime") return <span title={t("files.accessRelatime")}>≈ {rel}</span>;
+  return <>{rel}</>;
 }
 
-function PathsTable({ paths }: { paths: PathUsage[] }) {
+function Biggest({ paths }: { paths: PathUsage[] }) {
   if (paths.length === 0) {
     return (
       <div className="state">
-        <strong>No paths audited</strong>
-        <span>The audit found no service-owned paths to measure.</span>
+        <strong>{t("files.noPaths")}</strong>
+        <span>{t("files.noPathsHint")}</span>
       </div>
     );
   }
-  const rows = [...paths].sort((a, b) => b.bytes - a.bytes);
+  const rows = [...paths].sort((a, b) => b.bytes - a.bytes).slice(0, BIGGEST);
+  const max = rows[0]?.bytes || 1;
   return (
-    <div className="table-wrap">
-      <table className="table" style={{ minWidth: 900 }}>
-        <thead>
-          <tr>
-            <th>Path</th>
-            <th>Service</th>
-            <th className="r">Size</th>
-            <th className="r">Files</th>
-            <th className="r">Growth 7d</th>
-            <th>Modified</th>
-            <th>Accessed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.path}>
-              <td className="wrap-cell mono">
-                {p.path}
-                {p.truncated && <span className="badge" data-tone="warn" style={{ marginInlineStart: 8 }} title="The scan hit the entry limit, so size and file count are lower bounds">truncated</span>}
-                <span className="cell-sub">{p.source}</span>
-              </td>
-              <td><Owner g={p.group_key} /></td>
-              <td className="r num">{bytes(p.bytes)}{p.truncated ? "+" : ""}</td>
-              <td className="r num">{p.files.toLocaleString()}{p.truncated ? "+" : ""}</td>
-              <td className="r num">{p.has_growth ? signedBytes(p.growth_bytes_7d) : "—"}</td>
-              <td className="num">{isZeroTime(p.newest_mod_at) ? "–" : relative(p.newest_mod_at as string)}</td>
-              <td className="num"><Access p={p} /></td>
+    <ul className="path-list">
+      {rows.map((p) => (
+        <li key={p.path}>
+          <div className="path-main">
+            <Ltr className="mono">{p.path}</Ltr>
+            <span className="num">{bytes(p.bytes)}{p.truncated ? "+" : ""}</span>
+          </div>
+          <div className="track" role="img" aria-label={`${p.path} ${bytes(p.bytes)}`} style={{ color: "var(--accent-amber)" }}>
+            <i style={{ width: `${Math.max(2, (p.bytes / max) * 100)}%` }} />
+          </div>
+          <div className="row-meta">
+            {p.group_key ? <Owner g={p.group_key} /> : <span>{p.source}</span>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AllPaths({ paths }: { paths: PathUsage[] }) {
+  const rows = [...paths].sort((a, b) => b.bytes - a.bytes);
+  const noatime = rows.some((p) => p.atime_mode === "noatime");
+  const relatime = rows.some((p) => p.atime_mode === "relatime");
+  return (
+    <>
+      {(noatime || relatime) && <p className="note">{t("files.noteAccess")}</p>}
+      <div className="table-wrap">
+        <table className="table" style={{ minWidth: 900 }}>
+          <thead>
+            <tr>
+              <th>{t("files.colPath")}</th>
+              <th>{t("files.colOwner")}</th>
+              <th className="r">{t("files.colSize")}</th>
+              <th className="r">{t("files.colFiles")}</th>
+              <th className="r">{t("files.colGrowth")}</th>
+              <th>{t("files.colMod")}</th>
+              <th>{t("files.colAccess")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.path}>
+                <td className="wrap-cell">
+                  <Ltr className="mono">{p.path}</Ltr>
+                  {p.truncated && <span className="badge" data-tone="warn" style={{ marginInlineStart: 8 }} title={t("files.truncatedTip")}>{t("files.truncated")}</span>}
+                  <span className="cell-sub"><Ltr>{p.source}</Ltr></span>
+                </td>
+                <td><Owner g={p.group_key} /></td>
+                <td className="r num">{bytes(p.bytes)}{p.truncated ? "+" : ""}</td>
+                <td className="r num">{p.files.toLocaleString()}{p.truncated ? "+" : ""}</td>
+                <td className="r num">{p.has_growth ? signedBytes(p.growth_bytes_7d) : "—"}</td>
+                <td className="num">{isZeroTime(p.newest_mod_at) ? "–" : relative(p.newest_mod_at as string)}</td>
+                <td className="num"><Access p={p} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
 function Body({ audit }: { audit: FileAudit }) {
   const paths = audit.paths ?? [];
-  const noatime = paths.some((p) => p.atime_mode === "noatime");
-  const relatime = paths.some((p) => p.atime_mode === "relatime");
   return (
-    <>
-      <Summary audit={audit} />
-      {(audit.errors ?? []).length > 0 && <p className="note"><b>Audit warnings:</b> {audit.errors?.join("; ")}</p>}
-      <Card title="Waste" icon="alert" sub="sorted by size">
-        <WasteTable waste={audit.waste ?? []} />
-      </Card>
-      <Card title="Paths by size" icon="files" sub={`${paths.length} paths`}>
-        {(noatime || relatime) && (
-          <p className="note">
-            <b>Access time:</b> {noatime ? "paths on noatime mounts show no access time because it is not recorded. " : ""}
-            {relatime ? "relatime paths (marked ≈) are accurate to about one day." : ""}
-          </p>
-        )}
-        <PathsTable paths={paths} />
-      </Card>
-    </>
+    <div className="home">
+      <section className="status-card surface-card" data-level={audit.reclaimable_bytes > 0 ? "warning" : "normal"}>
+        <p className="status-sentence">{t("files.reclaimable", { size: bytes(audit.reclaimable_bytes) })}</p>
+        <p className="status-counts">{t("files.audited", { t: relative(audit.at), d: durNs(audit.duration_ns) })}</p>
+      </section>
+      {(audit.errors ?? []).length > 0 && (
+        <p className="note">
+          <b>{t("files.warnings")}</b> {audit.errors?.join("; ")}
+        </p>
+      )}
+      <section className="home-section">
+        <h2>{t("files.waste")}</h2>
+        <WasteList waste={audit.waste ?? []} />
+      </section>
+      <section className="home-section">
+        <h2>{t("files.biggest")}</h2>
+        <div className="plain-card surface-card">
+          <Biggest paths={paths} />
+        </div>
+      </section>
+      <details className="tech-details app-tech surface-card">
+        <summary>{t("files.details")}</summary>
+        <AllPaths paths={paths} />
+      </details>
+    </div>
   );
 }
 
 export function Files() {
   const audit = useFileAudit();
   return (
-    <Async state={audit} isEmpty={(a) => isZeroTime(a.at)} emptyTitle="No audit yet" emptyHint="First audit runs about 2 minutes after the agent starts, then every 6h." skeletonHeight={300}>
+    <Async state={audit} isEmpty={(a) => isZeroTime(a.at)} emptyTitle={t("files.noAudit")} emptyHint={t("files.noAuditHint")} skeletonHeight={300}>
       {(a) => <Body audit={a} />}
     </Async>
   );
 }
+

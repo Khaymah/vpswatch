@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useMemo, useState, type PointerEvent } from "react";
 import { bucketXY, niceCeil, timeTicks, type XY } from "../lib/series";
 import { useWidth } from "../lib/useWidth";
@@ -96,10 +97,10 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
             })}
           </>
         ) : (
-          <span>{lines.length === 0 ? "No series selected" : "No data in this range"}</span>
+          <span>{lines.length === 0 ? t("chart.noSeries") : t("chart.noData")}</span>
         )}
       </div>
-      <div className="chart-wrap" ref={ref} style={{ minHeight: height }}>
+      <div className="chart-wrap" ref={ref} style={{ minHeight: height }} dir="ltr">
         {width > 0 && (
           <svg viewBox={`0 0 ${width} ${height}`} style={{ height }} role="img" aria-label={`${label}, peak ${peakText}`}>
             <g className="chart-grid">

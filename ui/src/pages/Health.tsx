@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { Ltr } from "../components/Ltr";
 import { useEffect, useState } from "react";
 import { Async } from "../components/Async";
 import { Card } from "../components/Card";
@@ -18,7 +20,7 @@ const CPU_BUDGET_PCT = 1;
 function Pass({ ok, label }: { ok: boolean; label?: string }) {
   return (
     <span className="badge" data-tone={ok ? "ok" : "bad"}>
-      {label ?? (ok ? "pass" : "fail")}
+      {label ?? (ok ? t("health.pass") : t("health.fail"))}
     </span>
   );
 }
@@ -26,20 +28,20 @@ function Pass({ ok, label }: { ok: boolean; label?: string }) {
 function PressureNow({ live }: { live: Live }) {
   const p = live.host.pressure;
   const rows = [
-    { label: "CPU", v: p.cpu.some_avg10_pct, color: "var(--cat-cpu)" },
-    { label: "Mem", v: p.memory.some_avg10_pct, color: "var(--cat-mem)" },
-    { label: "I/O", v: p.io.some_avg10_pct, color: "var(--cat-iowait)" },
+    { label: t("signal.cpu"), v: p.cpu.some_avg10_pct, color: "var(--cat-cpu)" },
+    { label: t("signal.memory"), v: p.memory.some_avg10_pct, color: "var(--cat-mem)" },
+    { label: t("signal.disk"), v: p.io.some_avg10_pct, color: "var(--cat-iowait)" },
   ];
   return (
     <div>
       {rows.map((r) => (
         <div className="meter" key={r.label}>
           <span>{r.label}</span>
-          <Track value={r.v} color={r.color} label={`${r.label} pressure ${pct(r.v)}`} />
+          <Track value={r.v} color={r.color} label={`${r.label} ${pct(r.v)}`} />
           <output className="num">{pct(r.v)}</output>
         </div>
       ))}
-      <p className="card-sub" style={{ marginTop: 10 }}>PSI some avg10: share of the last 10 seconds tasks were stalled.</p>
+      <p className="card-sub" style={{ marginTop: 10 }}>{t("health.psiNote")}</p>
     </div>
   );
 }
@@ -60,23 +62,23 @@ function FailedUnits({ inv }: { inv: Inventory }) {
               </div>
               <div className="row-end">
                 <span className="badge" data-tone="bad">{u.sub_state || "failed"}</span>
-                <span className="row-meta num">{u.n_restarts} restarts</span>
+                <span className="row-meta num">{t("health.restarts", { n: u.n_restarts })}</span>
               </div>
             </div>
           ))}
         </div>
       ) : incomplete ? (
         <div className="state is-error" role="status">
-          <strong>Unknown, inventory incomplete</strong>
-          <span>The unit scan did not finish, so failed units cannot be ruled out.</span>
+          <strong>{t("health.unknown")}</strong>
+          <span>{t("health.unknownUnits")}</span>
         </div>
       ) : (
         <div className="state">
-          <strong>No failed units</strong>
-          <span>{(inv.units ?? []).length} systemd units checked.</span>
+          <strong>{t("health.noFailed")}</strong>
+          <span>{t("health.checked", { n: (inv.units ?? []).length })}</span>
         </div>
       )}
-      {incomplete && <p className="card-sub">Inventory warnings: {errors.join("; ")}</p>}
+      {incomplete && <p className="card-sub" dir="auto">{t("health.warnings", { list: errors.join("; ") })}</p>}
     </>
   );
 }
@@ -86,13 +88,13 @@ function AgentCard({ st }: { st: AgentStatus }) {
   const cpuOk = st.cpu_pct < CPU_BUDGET_PCT;
   return (
     <div>
-      <div className="kv"><span>RSS (budget under 30 MiB)</span><span className="num">{bytes(st.rss_bytes)} <Pass ok={rssOk} /></span></div>
-      <div className="kv"><span>CPU (budget under 1%)</span><span className="num">{pct(st.cpu_pct)} <Pass ok={cpuOk} /></span></div>
-      <div className="kv"><span>Cgroup v2</span><span><Pass ok={st.has_cgroup_v2} label={st.has_cgroup_v2 ? "available" : "missing"} /></span></div>
-      <div className="kv"><span>History store</span><span><Pass ok={st.has_store} label={st.has_store ? "on" : "off"} /></span></div>
-      <div className="kv"><span>Version</span><span className="mono">{st.version}</span></div>
-      <div className="kv"><span>Uptime</span><span className="num">{uptime(st.started_at)}</span></div>
-      <div className="kv"><span>Tracking</span><span className="num">{st.proc_count} processes, {st.group_count} services</span></div>
+      <div className="kv"><span>{t("health.rssBudget", { limit: bytes(RSS_BUDGET_BYTES) })}</span><span className="num">{bytes(st.rss_bytes)} <Pass ok={rssOk} /></span></div>
+      <div className="kv"><span>{t("health.cpuBudget", { limit: pct(CPU_BUDGET_PCT) })}</span><span className="num">{pct(st.cpu_pct)} <Pass ok={cpuOk} /></span></div>
+      <div className="kv"><span>{t("health.cgroup")}</span><span><Pass ok={st.has_cgroup_v2} label={st.has_cgroup_v2 ? t("health.available") : t("health.missing")} /></span></div>
+      <div className="kv"><span>{t("health.store")}</span><span><Pass ok={st.has_store} label={st.has_store ? t("common.on") : t("common.off")} /></span></div>
+      <div className="kv"><span>{t("health.version")}</span><span className="mono">{st.version}</span></div>
+      <div className="kv"><span>{t("health.uptime")}</span><span className="num">{uptime(st.started_at)}</span></div>
+      <div className="kv"><span>{t("health.tracking")}</span><span className="num">{t("health.trackingValue", { p: st.proc_count, g: st.group_count })}</span></div>
     </div>
   );
 }
@@ -104,12 +106,12 @@ function DisksTable({ disks, mount }: { disks: DiskUsage[]; mount: string | null
       <table className="table" style={{ minWidth: 720 }}>
         <thead>
           <tr>
-            <th>Mount</th>
-            <th>Device</th>
-            <th>Filesystem</th>
-            <th className="r">Used / total</th>
-            <th>Used</th>
-            <th className="r">Inodes used</th>
+            <th>{t("tech.mount")}</th>
+            <th>{t("tech.device")}</th>
+            <th>{t("tech.fs")}</th>
+            <th className="r">{t("tech.usedTotal")}</th>
+            <th>{t("tech.used")}</th>
+            <th className="r">{t("tech.inodes")}</th>
           </tr>
         </thead>
         <tbody>
@@ -119,13 +121,13 @@ function DisksTable({ disks, mount }: { disks: DiskUsage[]; mount: string | null
             const hot = p >= 90;
             return (
               <tr key={`${d.mount}:${d.device}`} className={d.mount === mount ? "is-selected" : ""} aria-current={d.mount === mount ? "true" : undefined}>
-                <td className="cell-key mono" title={d.mount}>{d.mount}</td>
-                <td className="cell-cmd">{d.device}</td>
+                <td className="cell-key mono" title={d.mount}><Ltr>{d.mount}</Ltr></td>
+                <td className="cell-cmd"><Ltr>{d.device}</Ltr></td>
                 <td>{d.fs_type}</td>
                 <td className="r num">{bytes(d.used_bytes)} / {bytes(d.used_bytes + d.avail_bytes)}</td>
                 <td style={{ minWidth: 150 }}>
                   <div className="share">
-                    <Track value={p} color={hot ? "var(--accent-coral)" : "var(--accent-amber)"} label={`${d.mount} used ${pct(p)}`} />
+                    <Track value={p} color={hot ? "var(--accent-coral)" : "var(--accent-amber)"} label={`${d.mount} ${pct(p)}`} />
                     <output className="num">{pct(p)}</output>
                   </div>
                 </td>
@@ -142,84 +144,84 @@ function DisksTable({ disks, mount }: { disks: DiskUsage[]; mount: string | null
 function Charts({ series, range }: { series: HostSeries; range: Range }) {
   const pts = series.points ?? [];
   const to = pts.length > 0 ? new Date(pts[pts.length - 1]!.at).getTime() : Date.now();
-  const t = (p: { at: string }) => new Date(p.at).getTime();
+  const ts = (p: { at: string }) => new Date(p.at).getTime();
   const w = RANGE_MS[range];
   const avgSteal = pts.length > 0 ? pts.reduce((s, p) => s + p.cpu.steal_pct, 0) / pts.length : 0;
   const stealHigh = avgSteal > STEAL_FLAG_PCT;
   return (
     <div className="grid grid-2">
-      <Card title="Pressure (PSI some avg10)" icon="pressure">
+      <Card title={t("health.psiTitle")} icon="pressure">
         <SeriesChart
           lines={[
-            { key: "cpu", label: "CPU", color: "var(--cat-cpu)", data: pts.map((p) => ({ t: t(p), v: p.cpu_pressure_pct ?? 0 })) },
-            { key: "mem", label: "Memory", color: "var(--cat-mem)", data: pts.map((p) => ({ t: t(p), v: p.memory_pressure_pct ?? 0 })) },
-            { key: "io", label: "I/O", color: "var(--cat-iowait)", data: pts.map((p) => ({ t: t(p), v: p.io_pressure_pct ?? 0 })) },
+            { key: "cpu", label: t("signal.cpu"), color: "var(--cat-cpu)", data: pts.map((p) => ({ t: ts(p), v: p.cpu_pressure_pct ?? 0 })) },
+            { key: "mem", label: t("signal.memory"), color: "var(--cat-mem)", data: pts.map((p) => ({ t: ts(p), v: p.memory_pressure_pct ?? 0 })) },
+            { key: "io", label: t("signal.disk"), color: "var(--cat-iowait)", data: pts.map((p) => ({ t: ts(p), v: p.io_pressure_pct ?? 0 })) },
           ]}
           windowMs={w}
           to={to}
           format={(v) => pct(v)}
           minMax={10}
-          label="Pressure history"
+          label={t("health.ariaPsi")}
         />
       </Card>
-      <Card title="CPU steal" icon="cpu">
+      <Card title={t("health.stealTitle")} icon="cpu">
         <div className="badges">
-          <span className="num card-sub">Average {pct(avgSteal)}</span>
-          {stealHigh ? <span className="badge" data-tone="warn">High steal, the hypervisor is taking CPU</span> : <span className="badge" data-tone="ok">Within normal range</span>}
+          <span className="num card-sub">{t("health.stealAvg", { pct: pct(avgSteal) })}</span>
+          {stealHigh ? <span className="badge" data-tone="warn">{t("health.stealHigh")}</span> : <span className="badge" data-tone="ok">{t("health.stealOk")}</span>}
         </div>
         <SeriesChart
-          lines={[{ key: "steal", label: "Steal", color: "var(--cat-steal)", data: pts.map((p) => ({ t: t(p), v: p.cpu.steal_pct })), area: true }]}
+          lines={[{ key: "steal", label: t("chart.steal"), color: "var(--cat-steal)", data: pts.map((p) => ({ t: ts(p), v: p.cpu.steal_pct })), area: true }]}
           windowMs={w}
           to={to}
           format={(v) => pct(v)}
-          guide={{ value: STEAL_FLAG_PCT, label: `${STEAL_FLAG_PCT}% flag` }}
-          label="CPU steal history"
+          guide={{ value: STEAL_FLAG_PCT, label: t("health.flag", { pct: STEAL_FLAG_PCT }) }}
+          label={t("health.ariaSteal")}
         />
       </Card>
-      <Card title="I/O wait" icon="load">
+      <Card title={t("health.iowait")} icon="load">
         <SeriesChart
-          lines={[{ key: "iowait", label: "I/O wait", color: "var(--cat-iowait)", data: pts.map((p) => ({ t: t(p), v: p.cpu.iowait_pct })), area: true }]}
+          lines={[{ key: "iowait", label: t("chart.iowait"), color: "var(--cat-iowait)", data: pts.map((p) => ({ t: ts(p), v: p.cpu.iowait_pct })), area: true }]}
           windowMs={w}
           to={to}
           format={(v) => pct(v)}
           minMax={1}
-          label="I/O wait history"
+          label={t("health.ariaIowait")}
         />
       </Card>
-      <Card title="Disk I/O" icon="disk">
+      <Card title={t("health.diskIo")} icon="disk">
         <SeriesChart
           lines={[
-            { key: "read", label: "Read", color: "var(--accent-amber)", data: pts.map((p) => ({ t: t(p), v: p.disk_read_bytes_per_sec ?? 0 })) },
-            { key: "write", label: "Write", color: "var(--accent-coral)", data: pts.map((p) => ({ t: t(p), v: p.disk_write_bytes_per_sec ?? 0 })) },
+            { key: "read", label: t("health.read"), color: "var(--accent-amber)", data: pts.map((p) => ({ t: ts(p), v: p.disk_read_bytes_per_sec ?? 0 })) },
+            { key: "write", label: t("health.write"), color: "var(--accent-coral)", data: pts.map((p) => ({ t: ts(p), v: p.disk_write_bytes_per_sec ?? 0 })) },
           ]}
           windowMs={w}
           to={to}
           format={rate}
           minMax={1024}
-          label="Disk I/O history in bytes per second"
+          label={t("health.ariaDisk")}
         />
       </Card>
-      <Card title="Network" icon="network">
+      <Card title={t("health.network")} icon="network">
         <SeriesChart
           lines={[
-            { key: "rx", label: "Rx", color: "var(--accent-green)", data: pts.map((p) => ({ t: t(p), v: p.net_rx_bytes_per_sec ?? 0 })) },
-            { key: "tx", label: "Tx", color: "var(--accent-blue)", data: pts.map((p) => ({ t: t(p), v: p.net_tx_bytes_per_sec ?? 0 })) },
+            { key: "rx", label: t("health.rx"), color: "var(--accent-green)", data: pts.map((p) => ({ t: ts(p), v: p.net_rx_bytes_per_sec ?? 0 })) },
+            { key: "tx", label: t("health.tx"), color: "var(--accent-blue)", data: pts.map((p) => ({ t: ts(p), v: p.net_tx_bytes_per_sec ?? 0 })) },
           ]}
           windowMs={w}
           to={to}
           format={rate}
           minMax={1024}
-          label="Network history in bytes per second"
+          label={t("health.ariaNet")}
         />
       </Card>
-      <Card title="Swap used" icon="memory">
+      <Card title={t("health.swap")} icon="memory">
         <SeriesChart
-          lines={[{ key: "swap", label: "Swap", color: "var(--accent-amber-soft)", data: pts.map((p) => ({ t: t(p), v: p.swap_used_bytes ?? 0 })), area: true }]}
+          lines={[{ key: "swap", label: t("tech.swap"), color: "var(--accent-amber-soft)", data: pts.map((p) => ({ t: ts(p), v: p.swap_used_bytes ?? 0 })), area: true }]}
           windowMs={w}
           to={to}
           format={bytes}
           minMax={1048576}
-          label="Swap used history"
+          label={t("health.ariaSwap")}
         />
       </Card>
     </div>
@@ -231,10 +233,10 @@ function Schedules({ inv }: { inv: Inventory }) {
   const incomplete = (inv.errors ?? []).length > 0;
   const show = (n: number) => (incomplete && n === 0 ? "?" : String(n));
   const counts = [
-    { label: "Timers", v: show(timers.length) },
-    { label: "Cron entries", v: show((inv.cron ?? []).length) },
-    { label: "PM2 apps", v: show((inv.pm2 ?? []).length) },
-    { label: "Nginx vhosts", v: show((inv.vhosts ?? []).length) },
+    { label: t("health.timers"), v: show(timers.length) },
+    { label: t("health.cronEntries"), v: show((inv.cron ?? []).length) },
+    { label: t("health.pm2"), v: show((inv.pm2 ?? []).length) },
+    { label: t("health.vhosts"), v: show((inv.vhosts ?? []).length) },
   ];
   return (
     <>
@@ -246,22 +248,22 @@ function Schedules({ inv }: { inv: Inventory }) {
           </div>
         ))}
       </div>
-      {incomplete && <p className="note"><b>Inventory incomplete.</b> A "?" means the scan failed, so the real count is unknown.</p>}
+      {incomplete && <p className="note"><b>{t("health.incomplete")}</b> {t("health.incompleteHint")}</p>}
       {timers.length === 0 ? (
         <div className="state">
-          <strong>{incomplete ? "Timers unknown" : "No systemd timers"}</strong>
-          <span>{incomplete ? "The timer scan did not finish." : "Nothing is scheduled through systemd on this host."}</span>
+          <strong>{incomplete ? t("health.timersUnknown") : t("health.timersNone")}</strong>
+          <span>{incomplete ? t("health.timersFail") : t("health.timersNoneHint")}</span>
         </div>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Timer</th>
-                <th>Runs</th>
-                <th>State</th>
-                <th>Next run</th>
-                <th>Last run</th>
+                <th>{t("tech.timer")}</th>
+                <th>{t("tech.runs")}</th>
+                <th>{t("tech.state")}</th>
+                <th>{t("tech.next")}</th>
+                <th>{t("tech.last")}</th>
               </tr>
             </thead>
             <tbody>
@@ -299,37 +301,37 @@ export function Health() {
   return (
     <>
       <div className="grid grid-3">
-        <Card title="Pressure now" icon="pressure">
-          <Async state={live} isEmpty={(l) => isZeroTime(l.at)} emptyTitle="Waiting for the first sample" skeletonHeight={120}>
+        <Card title={t("health.pressureNow")} icon="pressure">
+          <Async state={live} isEmpty={(l) => isZeroTime(l.at)} emptyTitle={t("state.waitingSample")} skeletonHeight={120}>
             {(l) => <PressureNow live={l} />}
           </Async>
         </Card>
-        <Card title="Failed units" icon="alert" sub={failedCount > 0 ? `${failedCount} failed` : undefined}>
-          <Async state={inv} isEmpty={(i) => isZeroTime(i.at)} emptyTitle="No inventory yet" emptyHint="The first inventory scan runs shortly after the agent starts." skeletonHeight={120}>
+        <Card title={t("health.failedUnits")} icon="alert" sub={failedCount > 0 ? t("health.failedSub", { n: failedCount }) : undefined}>
+          <Async state={inv} isEmpty={(i) => isZeroTime(i.at)} emptyTitle={t("health.noInventory")} emptyHint={t("health.noInventoryHint")} skeletonHeight={120}>
             {(i) => <FailedUnits inv={i} />}
           </Async>
         </Card>
-        <Card title="Agent self-usage" icon="eye" sub="budget check">
+        <Card title={t("health.agent")} icon="eye" sub={t("health.agentSub")}>
           <Async state={status} skeletonHeight={180}>
             {(s) => <AgentCard st={s} />}
           </Async>
         </Card>
       </div>
-      <Card title="Disks" icon="disk" sub="per mount" id="disks">
-        <Async state={live} isEmpty={(l) => isZeroTime(l.at) || (l.host.disks ?? []).length === 0} emptyTitle="No disk data yet" emptyHint="Mounts are reported once the agent has run its slow collection tick." skeletonHeight={140}>
+      <Card title={t("health.disks")} icon="disk" sub={t("health.disksSub")} id="disks">
+        <Async state={live} isEmpty={(l) => isZeroTime(l.at) || (l.host.disks ?? []).length === 0} emptyTitle={t("health.noDisk")} emptyHint={t("health.noDiskHint")} skeletonHeight={140}>
           {(l) => <DisksTable disks={l.host.disks ?? []} mount={mount} />}
         </Async>
       </Card>
       <div className="toolbar">
-        <h2 className="section-title" style={{ margin: 0 }}>History</h2>
-        <RangeSelect value={range} onChange={setRange} label="Health history range" />
+        <h2 className="section-title" style={{ margin: 0 }}>{t("health.history")}</h2>
+        <RangeSelect value={range} onChange={setRange} label={t("health.rangeLabel")} />
         {note && <span className="res-note">{note}</span>}
       </div>
-      <Async state={series} isEmpty={(s) => !s.points || s.points.length === 0} emptyTitle="Collecting samples" emptyHint="Charts fill in as the agent records history." skeletonHeight={300}>
+      <Async state={series} isEmpty={(s) => !s.points || s.points.length === 0} emptyTitle={t("cpu.collecting")} emptyHint={t("cpu.collectingHint")} skeletonHeight={300}>
         {(s) => <Charts series={s} range={range} />}
       </Async>
-      <Card title="Cron and timers" icon="events">
-        <Async state={inv} isEmpty={(i) => isZeroTime(i.at)} emptyTitle="No inventory yet" skeletonHeight={160}>
+      <Card title={t("health.cron")} icon="events">
+        <Async state={inv} isEmpty={(i) => isZeroTime(i.at)} emptyTitle={t("health.noInventory")} skeletonHeight={160}>
           {(i) => <Schedules inv={i} />}
         </Async>
       </Card>

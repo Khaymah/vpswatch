@@ -1,5 +1,6 @@
 import type { Cause, Finding, SignalLevel, Usage, Verdict } from "../lib/types";
 import { clamp, pct } from "../lib/format";
+import { t, type Key } from "../i18n";
 
 export function Track({ value, color, label }: { value: number; color: string; label?: string }) {
   return (
@@ -29,7 +30,7 @@ export function StackBar({ segments, total }: { segments: Segment[]; total: numb
 export function CauseBadge({ cause }: { cause: Cause }) {
   return (
     <span className="badge" data-tone={cause === "unknown" ? "plain" : cause}>
-      {cause}
+      {t(`cause.${cause}` as Key)}
     </span>
   );
 }
@@ -48,7 +49,7 @@ const VERDICT_TONE: Record<Verdict, string> = { ok: "ok", wasteful: "idle", leak
 export function UsageBadge({ usage }: { usage: Usage }) {
   return (
     <span className="badge" data-tone={USAGE_TONE[usage]}>
-      {usage}
+      {t(`usage.${usage}` as Key)}
     </span>
   );
 }
@@ -56,7 +57,7 @@ export function UsageBadge({ usage }: { usage: Usage }) {
 export function VerdictBadge({ verdict }: { verdict: Verdict }) {
   return (
     <span className="badge" data-tone={VERDICT_TONE[verdict]}>
-      {verdict}
+      {t(`verdict.${verdict}` as Key)}
     </span>
   );
 }
@@ -68,16 +69,22 @@ const LEVEL_TONE: Record<SignalLevel, string> = { normal: "ok", warning: "idle",
 export function LevelBadge({ level }: { level: SignalLevel }) {
   return (
     <span className="badge" data-tone={LEVEL_TONE[level] ?? "plain"}>
-      {level}
+      {t(`level.${level}` as Key)}
     </span>
   );
+}
+
+export function ruleLabel(rule: string): string {
+  const key = `finding.rule.${rule}` as Key;
+  const label = t(key);
+  return label === key ? rule.replace(/_/g, " ") : label;
 }
 
 export function FindingBadge({ f }: { f: Finding }) {
   if (f.group_key.startsWith("host:")) {
     return (
       <span className="badge" data-tone="bad">
-        {f.rule.replace(/_/g, " ")}
+        {ruleLabel(f.rule)}
       </span>
     );
   }

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { t } from "../i18n";
 
 interface State {
   failed: boolean;
@@ -20,10 +21,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <div className="soon-page">
         <div className="state is-error" role="alert">
-          <strong>This page failed to render</strong>
-          <span>The data may have an unexpected shape. Reloading usually fixes it.</span>
+          <strong>{t("state.crashTitle")}</strong>
+          <span>{t("state.crashHint")}</span>
           <button type="button" className="btn btn-ghost edge-light" onClick={() => window.location.reload()}>
-            Reload
+            {t("common.reload")}
           </button>
         </div>
       </div>

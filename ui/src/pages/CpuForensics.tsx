@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { Ltr } from "../components/Ltr";
 import { Async } from "../components/Async";
 import { Card } from "../components/Card";
 import { CpuHistoryCard } from "../components/CpuHistoryCard";
@@ -31,17 +33,17 @@ function IncidentList({ list, selected }: { list: Incident[]; selected: number |
             onClick={() => navigate(`/cpu?incident=${i.id}`, { replace: true })}
           >
             <div className="row-main">
-              <span className="row-title">{top ? top.group_key : "No culprit identified"}</span>
+              <span className="row-title">{top ? <Ltr>{top.group_key}</Ltr> : t("cpu.noCulprit")}</span>
               <span className="row-meta num">
                 #{i.id} · {dateTime(i.started_at)} · {incidentDuration(i)}
               </span>
               <span className="row-meta">
-                {open ? <span className="badge" data-tone="open">open</span> : null} <CauseBadge cause={i.cause} />
+                {open ? <span className="badge" data-tone="open">{t("tech.open")}</span> : null} <CauseBadge cause={i.cause} />
               </span>
             </div>
             <div className="row-end">
               <span className="row-val num">{pct(i.peak_cpu_pct)}</span>
-              <span className="row-meta">peak</span>
+              <span className="row-meta">{t("tech.peak")}</span>
             </div>
           </button>
         );
@@ -56,11 +58,11 @@ function PeakBreakdown({ incident }: { incident: Incident }) {
   const system = c.system_pct;
   const other = c.nice_pct + c.irq_pct + c.softirq_pct;
   const segments = [
-    { label: "User", value: user, color: "var(--accent-blue)" },
-    { label: "System", value: system, color: "var(--accent-blue-soft)" },
-    { label: "Other busy", value: other, color: "var(--accent-blue-strong)" },
-    { label: "I/O wait", value: c.iowait_pct, color: "var(--cat-iowait)" },
-    { label: "Steal", value: c.steal_pct, color: "var(--cat-steal)" },
+    { label: t("cpu.user"), value: user, color: "var(--accent-blue)" },
+    { label: t("cpu.system"), value: system, color: "var(--accent-blue-soft)" },
+    { label: t("cpu.other"), value: other, color: "var(--accent-blue-strong)" },
+    { label: t("cpu.iowait"), value: c.iowait_pct, color: "var(--cat-iowait)" },
+    { label: t("cpu.steal"), value: c.steal_pct, color: "var(--cat-steal)" },
   ];
   return (
     <>
@@ -89,17 +91,17 @@ function Detail({ incident }: { incident: Incident }) {
   const procs = incident.new_procs ?? [];
   const color = CAUSE_COLOR[incident.cause];
   const compare = [
-    { label: "Baseline", value: incident.base_cpu_pct, color: "var(--text-tertiary)" },
-    { label: "Average", value: incident.avg_cpu_pct, color: "var(--accent-blue)" },
-    { label: "Peak", value: incident.peak_cpu_pct, color },
+    { label: t("cpu.baseline"), value: incident.base_cpu_pct, color: "var(--text-tertiary)" },
+    { label: t("cpu.average"), value: incident.avg_cpu_pct, color: "var(--accent-blue)" },
+    { label: t("cpu.peakLabel"), value: incident.peak_cpu_pct, color },
   ];
   return (
     <>
       <div className="page-head">
         <div className="row-main">
-          <span className="row-val">Incident #{incident.id}</span>
+          <span className="row-val">{t("cpu.incident", { id: incident.id })}</span>
           <span className="row-meta num">
-            {dateTime(incident.started_at)} → {open ? "now" : dateTime(incident.ended_at)} · {incidentDuration(incident)}
+            {dateTime(incident.started_at)} → {open ? t("cpu.now") : dateTime(incident.ended_at)} · {incidentDuration(incident)}
           </span>
         </div>
         <span style={{ flex: 1 }} />
@@ -115,44 +117,44 @@ function Detail({ incident }: { incident: Incident }) {
           </div>
         ))}
       </div>
-      <h3 className="section-title">CPU breakdown at peak</h3>
+      <h3 className="section-title">{t("cpu.breakdown")}</h3>
       <PeakBreakdown incident={incident} />
-      <h3 className="section-title">Culprits</h3>
+      <h3 className="section-title">{t("cpu.culprits")}</h3>
       {culprits.length === 0 ? (
         <div className="state">
-          <strong>No culprit identified</strong>
-          <span>{incident.cause === "iowait" || incident.cause === "steal" ? "This incident was driven by the host, not by a process." : "No service stood out during this window."}</span>
+          <strong>{t("cpu.noCulprit")}</strong>
+          <span>{incident.cause === "iowait" || incident.cause === "steal" ? t("cpu.noCulpritHost") : t("cpu.noCulpritNone")}</span>
         </div>
       ) : (
         <div className="culprit-list">
           {culprits.map((c) => (
             <div className="culprit" key={c.group_key}>
               <span className="name" title={c.group_key}>
-                {c.group_key} <KindTag kind={c.kind} />
+                <Ltr>{c.group_key}</Ltr> <KindTag kind={c.kind} />
               </span>
               <output className="num">{pct(c.cpu_pct)}</output>
               <output className="num">{pct(c.share_pct)}</output>
-              <Track value={c.share_pct} color={color} label={`${c.group_key} share ${pct(c.share_pct)}`} />
+              <Track value={c.share_pct} color={color} label={`${c.group_key} ${pct(c.share_pct)}`} />
             </div>
           ))}
         </div>
       )}
-      <h3 className="section-title">New processes in this window</h3>
+      <h3 className="section-title">{t("cpu.newProcs")}</h3>
       {procs.length === 0 ? (
         <div className="state">
-          <strong>No new processes recorded</strong>
-          <span>Nothing was started during the incident, or it has already been cleaned up.</span>
+          <strong>{t("cpu.noNew")}</strong>
+          <span>{t("cpu.noNewHint")}</span>
         </div>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>PID</th>
-                <th>Command</th>
-                <th>Started</th>
-                <th className="r">CPU</th>
-                <th className="r">RSS</th>
+                <th>{t("tech.pid")}</th>
+                <th>{t("tech.command")}</th>
+                <th>{t("tech.started")}</th>
+                <th className="r">{t("tech.cpu")}</th>
+                <th className="r">{t("tech.rss")}</th>
               </tr>
             </thead>
             <tbody>
@@ -160,7 +162,7 @@ function Detail({ incident }: { incident: Incident }) {
                 <tr key={`${p.key.pid}@${p.key.start_time}`}>
                   <td className="num">{p.key.pid}</td>
                   <td>
-                    <span className="cell-key">{p.comm}</span>
+                    <span className="cell-key"><Ltr>{p.comm}</Ltr></span>
                     <span className="cell-cmd" style={{ display: "block" }} title={cmdline(p)}>{cmdline(p)}</span>
                   </td>
                   <td className="num">{dateTime(p.started_at)}</td>
@@ -181,8 +183,8 @@ function DetailPanel({ id }: { id: number | null }) {
   if (id === null) {
     return (
       <div className="state">
-        <strong>Select an incident</strong>
-        <span>Pick one from the list to see its culprits and new processes.</span>
+        <strong>{t("cpu.select")}</strong>
+        <span>{t("cpu.selectHint")}</span>
       </div>
     );
   }
@@ -198,8 +200,8 @@ function LiveProcs({ live }: { live: Live }) {
   if (procs.length === 0) {
     return (
       <div className="state">
-        <strong>No processes reported</strong>
-        <span>Waiting for the next sample.</span>
+        <strong>{t("cpu.noProcs")}</strong>
+        <span>{t("cpu.noProcsHint")}</span>
       </div>
     );
   }
@@ -208,11 +210,11 @@ function LiveProcs({ live }: { live: Live }) {
       <table className="table">
         <thead>
           <tr>
-            <th>PID</th>
-            <th>Command</th>
-            <th>Started</th>
-            <th className="r">CPU</th>
-            <th className="r">RSS</th>
+            <th>{t("tech.pid")}</th>
+            <th>{t("tech.command")}</th>
+            <th>{t("tech.started")}</th>
+            <th className="r">{t("tech.cpu")}</th>
+            <th className="r">{t("tech.rss")}</th>
           </tr>
         </thead>
         <tbody>
@@ -220,7 +222,7 @@ function LiveProcs({ live }: { live: Live }) {
             <tr key={`${p.key.pid}@${p.key.start_time}`}>
               <td className="num">{p.key.pid}</td>
               <td>
-                <span className="cell-key">{p.comm}</span>
+                <span className="cell-key"><Ltr>{p.comm}</Ltr></span>
                 <span className="cell-cmd" style={{ display: "block" }} title={cmdline(p)}>{cmdline(p)}</span>
               </td>
               <td className="num">{relative(p.started_at)}</td>
@@ -245,21 +247,21 @@ export function CpuForensics() {
   return (
     <>
       <div className="page-head">
-        <p>Each incident is a CPU spike the agent recorded. Busy time, I/O wait and steal are separated, so you can tell a process burning CPU from a slow disk or a noisy neighbour.</p>
+        <p>{t("cpu.intro")}</p>
       </div>
       <CpuHistoryCard />
       <div className="grid grid-1-2">
-        <Card title="Incidents" icon="incident" sub={list.length > 0 ? `${list.length} recorded` : undefined}>
-          <Async state={incidents} isEmpty={(l) => l.length === 0} emptyTitle="No incidents recorded" emptyHint="Nothing has pushed CPU above the detection threshold." skeletonHeight={240}>
+        <Card title={t("cpu.incidents")} icon="incident" sub={list.length > 0 ? t("tech.recorded", { n: list.length }) : undefined}>
+          <Async state={incidents} isEmpty={(l) => l.length === 0} emptyTitle={t("cpu.noIncidents")} emptyHint={t("cpu.noIncidentsHint")} skeletonHeight={240}>
             {(l) => <IncidentList list={l} selected={selected} />}
           </Async>
         </Card>
-        <Card title="Incident detail" icon="cpu">
+        <Card title={t("cpu.detail")} icon="cpu">
           <DetailPanel id={selected} />
         </Card>
       </div>
-      <Card title="Top processes now" icon="load" sub="by CPU, live">
-        <Async state={live} isEmpty={(l) => l.procs === null || l.procs.length === 0} emptyTitle="No processes reported" skeletonHeight={240}>
+      <Card title={t("cpu.top")} icon="load" sub={t("cpu.topSub")}>
+        <Async state={live} isEmpty={(l) => l.procs === null || l.procs.length === 0} emptyTitle={t("cpu.noProcs")} skeletonHeight={240}>
           {(l) => <LiveProcs live={l} />}
         </Async>
       </Card>

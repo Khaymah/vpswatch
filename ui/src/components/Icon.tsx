@@ -10,6 +10,8 @@ const PATHS = {
   menu: "M4 6h16M4 12h16M4 18h16",
   alert: "M12 9v4M12 17h.01M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   chevron: "M9 6l6 6-6 6",
+  copy: "M9 9h11v11H9zM5 15V5h10",
+  check: "M5 12l5 5 9-10",
   load: "M3 17l5-6 4 3 5-8 4 5",
   pressure: "M12 3v4M12 17v4M3 12h4M17 12h4M12 12l4-4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
   incident: "M12 8v5M12 16h.01M5 12a7 7 0 1 0 14 0 7 7 0 0 0-14 0z",

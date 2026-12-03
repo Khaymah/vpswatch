@@ -6,6 +6,8 @@ import { dataOf } from "../lib/feed";
 import { useFindings, useLive } from "../lib/hooks";
 import { groupLink } from "../lib/nav";
 import { pct, relative } from "../lib/format";
+import { Ltr } from "./Ltr";
+import { t } from "../i18n";
 
 export function Bell() {
   const live = useLive();
@@ -46,7 +48,7 @@ export function Bell() {
     if (open && !wrap.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
   };
 
-  const label = unknown ? "Notifications, status unknown" : `Notifications, ${count} open${stale ? ", may be out of date" : ""}`;
+  const label = unknown ? t("bell.unknownLabel") : t(stale ? "bell.stale" : "bell.label", { n: count });
 
   return (
     <div className="bell-wrap" ref={wrap} onBlur={onBlur}>
@@ -55,40 +57,40 @@ export function Bell() {
         {(unknown || count > 0) && <span className={`bell-count num ${stale ? "is-stale" : ""}`}>{unknown ? "?" : count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
-        <div className="bell-pop" ref={pop} tabIndex={-1} role="dialog" aria-label="Open findings and incidents">
-          <div className="bell-title">Needs attention</div>
+        <div className="bell-pop" ref={pop} tabIndex={-1} role="dialog" aria-label={t("bell.region")}>
+          <div className="bell-title">{t("bell.title")}</div>
           {stale && (
             <div className="stale" role="status">
               <i className="dot bad" />
-              {unknown ? "The agent is unreachable, so the status is unknown." : "The agent is unreachable. Showing the last data received."}
+              {unknown ? t("bell.staleUnknown") : t("bell.staleKnown")}
             </div>
           )}
           {unknown ? null : count === 0 ? (
             <div className="state">
-              <strong>Nothing open</strong>
-              <span>No open incident or finding.</span>
+              <strong>{t("bell.nothing")}</strong>
+              <span>{t("bell.nothingHint")}</span>
             </div>
           ) : (
             <div className="list">
               {incident && (
                 <Link to={`/cpu?incident=${incident.id}`} className="row row-incident is-open" onClick={() => setOpen(false)}>
                   <div className="row-main">
-                    <span className="row-title">Incident #{incident.id} in progress</span>
-                    <span className="row-meta num">peak {pct(incident.peak_cpu_pct)} · started {relative(incident.started_at)}</span>
+                    <span className="row-title">{t("bell.incident", { id: incident.id })}</span>
+                    <span className="row-meta num">{t("bell.incidentMeta", { peak: pct(incident.peak_cpu_pct), t: relative(incident.started_at) })}</span>
                   </div>
-                  <div className="row-end"><span className="badge" data-tone="open">open</span></div>
+                  <div className="row-end"><span className="badge" data-tone="open">{t("bell.open")}</span></div>
                 </Link>
               )}
               {list.slice(0, 8).map((f) => (
                 <Link key={f.id} to={groupLink(f.group_key)} className="row row-incident" onClick={() => setOpen(false)}>
                   <div className="row-main">
-                    <span className="row-title" title={f.group_key}>{f.group_key}</span>
-                    <span className="row-meta">{f.rule} · {f.evidence}</span>
+                    <span className="row-title" title={f.group_key}><Ltr>{f.group_key}</Ltr></span>
+                    <span className="row-meta" dir="auto">{f.rule} · {f.evidence}</span>
                   </div>
                   <div className="row-end"><FindingBadge f={f} /></div>
                 </Link>
               ))}
-              {list.length > 8 && <p className="card-sub">and {list.length - 8} more in Services</p>}
+              {list.length > 8 && <p className="card-sub">{t("bell.more", { n: list.length - 8 })}</p>}
             </div>
           )}
         </div>

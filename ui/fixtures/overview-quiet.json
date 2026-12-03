@@ -1,0 +1,29 @@
+{
+ "at": "2026-12-03T12:00:00Z",
+ "level": "normal",
+ "summary": {
+  "ar": "السيرفر يعمل بشكل جيد، ولا يوجد ما يحتاج انتباهك الآن.",
+  "en": "The server is running well and nothing needs your attention right now."
+ },
+ "insights": [],
+ "capacity": {
+  "mount": "/",
+  "used_pct": 31.0,
+  "growth_pct_per_day": 0,
+  "days_until_full": 0,
+  "has_forecast": false,
+  "mem_used_pct": 42.0,
+  "mem_peak_pct": 55.0
+ },
+ "app_counts": {
+  "running": 4,
+  "stopped": 0,
+  "broken": 0,
+  "unused": 0
+ },
+ "cleanup": {
+  "ram_bytes": 0,
+  "disk_bytes": 0,
+  "count": 0
+ }
+}

@@ -1,5 +1,5 @@
 import { FEEDS, useFeed, type FeedState } from "./feed";
-import type { AgentStatus, AppConfig, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport } from "./types";
+import type { AgentStatus, App, AppConfig, Overview, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport } from "./types";
 
 export const useLive = (): FeedState<Live> => useFeed<Live>(FEEDS.live.url, FEEDS.live.everyMs);
 export const useHistory = (): FeedState<HostPoint[]> => useFeed<HostPoint[]>(FEEDS.history.url, FEEDS.history.everyMs, []);
@@ -14,3 +14,7 @@ export const useStatus = (): FeedState<AgentStatus> => useFeed<AgentStatus>("/ap
 export const useFileAudit = (): FeedState<FileAudit> => useFeed<FileAudit>("/api/files", 30_000);
 export const useConfig = (): FeedState<AppConfig> => useFeed<AppConfig>("/api/config", 60_000);
 export const useEvents = (range: string, limit: number): FeedState<VpsEvent[]> => useFeed<VpsEvent[]>(`/api/events?range=${range}&limit=${limit}`, 15_000, []);
+
+export const useOverview = (): FeedState<Overview> => useFeed<Overview>("/api/overview", 10_000);
+export const useApps = (): FeedState<App[]> => useFeed<App[]>("/api/apps", 10_000, []);
+export const useApp = (id: string | null): FeedState<App> => useFeed<App>(id === null ? null : `/api/app?id=${encodeURIComponent(id)}`, 5_000);

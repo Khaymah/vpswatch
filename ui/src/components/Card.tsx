@@ -27,7 +27,7 @@ export function Card({ title, icon, linkTo, linkLabel, sub, children, className,
         {sub && <span className="card-sub">{sub}</span>}
         {linkTo && (
           <Link to={linkTo} className="card-link">
-            {linkLabel ?? "View all"}
+            {linkLabel ?? ""}
             <Icon name="chevron" size={12} />
           </Link>
         )}

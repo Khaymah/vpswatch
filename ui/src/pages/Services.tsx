@@ -1,3 +1,5 @@
+import { t, type Key } from "../i18n";
+import { Ltr } from "../components/Ltr";
 import { useMemo, useState } from "react";
 import { Async } from "../components/Async";
 import { Card } from "../components/Card";
@@ -11,13 +13,13 @@ import type { ServiceReport, Usage, Verdict } from "../lib/types";
 const USAGES: Usage[] = ["active", "idle", "orphan", "dead"];
 const VERDICTS: Verdict[] = ["ok", "wasteful", "leaking", "starved", "unstable"];
 
-function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: T[]; value: T | null; onChange: (v: T | null) => void }) {
+function Chips<T extends string>({ label, options, value, onChange, labelOf }: { label: string; options: T[]; value: T | null; onChange: (v: T | null) => void; labelOf: (o: T) => string }) {
   return (
     <div className="chips" role="group" aria-label={label}>
       <span className="chips-label">{label}</span>
       {options.map((o) => (
         <button key={o} type="button" className="chip" aria-pressed={o === value} onClick={() => onChange(o === value ? null : o)}>
-          {o}
+          {labelOf(o)}
         </button>
       ))}
     </div>
@@ -30,16 +32,16 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
       <table className="table" style={{ minWidth: 1080 }}>
         <thead>
           <tr>
-            <th>Service</th>
-            <th>Usage</th>
-            <th>Verdict</th>
-            <th className="r">CPU now</th>
-            <th className="r">Avg</th>
-            <th className="r">p95</th>
-            <th className="r">Anon</th>
-            <th>Ports</th>
-            <th>Vhosts</th>
-            <th className="r">Restarts</th>
+            <th>{t("tech.service")}</th>
+            <th>{t("svc.usage")}</th>
+            <th>{t("svc.verdict")}</th>
+            <th className="r">{t("tech.cpuNow")}</th>
+            <th className="r">{t("tech.avg")}</th>
+            <th className="r">{t("tech.p95")}</th>
+            <th className="r">{t("tech.anon")}</th>
+            <th>{t("tech.ports")}</th>
+            <th>{t("tech.vhosts")}</th>
+            <th className="r">{t("tech.restarts")}</th>
           </tr>
         </thead>
         <tbody>
@@ -47,7 +49,7 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
             <tr key={s.group_key} className={`is-clickable ${s.group_key === selected ? "is-selected" : ""}`} onClick={() => onSelect(s.group_key)}>
               <td>
                 <button type="button" className="link-btn" title={s.group_key} onClick={(e) => { e.stopPropagation(); onSelect(s.group_key); }}>
-                  {s.group_key}
+                  <Ltr>{s.group_key}</Ltr>
                 </button>
                 <span className="cell-sub">
                   <KindTag kind={s.kind} />
@@ -56,7 +58,7 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
               </td>
               <td>
                 <UsageBadge usage={s.usage} />
-                <span className="cell-sub" title={s.usage_reason} style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.usage_reason}</span>
+                <span className="cell-sub" dir="auto" title={s.usage_reason} style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.usage_reason}</span>
               </td>
               <td><VerdictBadge verdict={s.verdict} /></td>
               <td className="r num">{pct(s.cpu_pct)}</td>
@@ -64,7 +66,7 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
               <td className="r num">{pct(s.p95_cpu_pct)}</td>
               <td className="r num">{bytes(s.mem.anon_bytes)}</td>
               <td className="num">{s.ports && s.ports.length > 0 ? s.ports.slice(0, 3).join(", ") + (s.ports.length > 3 ? ` +${s.ports.length - 3}` : "") : "–"}</td>
-              <td title={s.vhosts?.join(", ")} style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.vhosts && s.vhosts.length > 0 ? s.vhosts.join(", ") : "–"}</td>
+              <td title={s.vhosts?.join(", ")} style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.vhosts && s.vhosts.length > 0 ? <Ltr>{s.vhosts.join(", ")}</Ltr> : "–"}</td>
               <td className="r num">{s.n_restarts}</td>
             </tr>
           ))}
@@ -103,25 +105,25 @@ export function Services() {
     <>
       {hasStore === false && (
         <div className="state is-error" role="status">
-          <strong>History is off</strong>
-          <span>The agent runs without a store, so averages, p95, findings and charts are not recorded. Enable the store in the agent config to turn them on.</span>
+          <strong>{t("svc.historyOff")}</strong>
+          <span>{t("svc.historyOffHint")}</span>
         </div>
       )}
       <div className="page-head">
-        <p>Every service the agent knows about, running or not, with a verdict on whether it is used. Reports refresh every few minutes.</p>
+        <p>{t("svc.intro")}</p>
       </div>
       <div className="toolbar">
-        <input className="search" type="search" placeholder="Search service, type or vhost" aria-label="Search services" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <Chips label="Usage" options={USAGES} value={usage} onChange={setUsage} />
-        <Chips label="Verdict" options={VERDICTS} value={verdict} onChange={setVerdict} />
+        <input className="search" type="search" placeholder={t("svc.search")} aria-label={t("svc.searchLabel")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Chips label={t("svc.usage")} options={USAGES} value={usage} onChange={setUsage} labelOf={(o) => t(`usage.${o}` as Key)} />
+        <Chips label={t("svc.verdict")} options={VERDICTS} value={verdict} onChange={setVerdict} labelOf={(o) => t(`verdict.${o}` as Key)} />
       </div>
-      <Card title="Services" icon="services" sub={all.length > 0 ? `${rows.length} of ${all.length}` : undefined}>
-        <Async state={services} isEmpty={(l) => l.length === 0} emptyTitle="No services reported yet" emptyHint={hasStore === false ? "History is off, so service reports are not built." : "The first report arrives about 30 seconds after the agent starts."} skeletonHeight={320}>
+      <Card title={t("svc.title")} icon="services" sub={all.length > 0 ? t("tech.ofN", { a: rows.length, b: all.length }) : undefined}>
+        <Async state={services} isEmpty={(l) => l.length === 0} emptyTitle={t("svc.empty")} emptyHint={hasStore === false ? t("svc.emptyOff") : t("svc.emptyHint")} skeletonHeight={320}>
           {() =>
             rows.length === 0 ? (
               <div className="state">
-                <strong>No service matches</strong>
-                <span>Clear the search or filters to see all services.</span>
+                <strong>{t("svc.noMatch")}</strong>
+                <span>{t("svc.noMatchHint")}</span>
               </div>
             ) : (
               <ServiceTable rows={rows} selected={selected?.group_key ?? null} onSelect={select} />
