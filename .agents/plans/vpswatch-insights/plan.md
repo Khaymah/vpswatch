@@ -1,6 +1,7 @@
 # vpswatch v2: من "عرض أرقام" إلى "مساعد يفهم السيرفر ويقول ماذا أفعل"
 
-Status: in progress. Owner on 2026-12-03 (after 0.2 landed): "اشتغل بلا توقف على جميع البنود حرفيا حتى ينتهي كل شيء": finish the remaining UX notes, then 0.3, 0.4 and 0.5 in order, without stopping to ask. This replaces the note "nothing from 0.3+ starts before 0.2 is verified". Work order: UX leftovers -> W (ADR-0005) -> N -> D2 -> C -> 0.3 UI + onboarding -> X (ADR-0006) -> M -> R -> AI. Commit and push after each item with `make lint test`; check `git status -sb` shows the branch (not a detached HEAD) before every push.
+Status: in progress. Owner on 2026-12-03: "اشتغل بلا توقف على جميع البنود حرفيا" and later "كمل ... وكله بلا توقف والشغل ارفعه على جيت هب أول بأول": finish every item of this plan in order without stopping to ask, and push after each piece (nothing stays only in the cloud session). This replaces the note "nothing from 0.3+ starts before 0.2 is verified". The plan ends at 0.5; the owner also said "0.6, 0.7" but no such releases are defined here.
+Progress log (update on every push): backend for W, N, D2, C and X is merged; UI for settings/onboarding is merged; UI for app analysis, incident trigger, databases and the security page is being built by a subagent (uncommitted work under ui/ belongs to it until it reports). Next after that: M, R, AI (0.5), docs (README, ARCHITECTURE), security review of W and X, PR body. Before every push: `git status -sb` must show the branch, and the secret scanner needs `// allow-secret` on false positives (Go) or a named constant (TS).
 Owner's words:
 - "محتاج أفهم السيرفر ببساطة … أعرف مشاكل السيستم فين … تحليل أتخذ قرار بناءً عليه … الخدمات الميتة ميتة ليه، هل لم تُستخدم منذ زمن … المستهلك كثير مستهلك فين بالضبط جواه عشان أصلحه"
 - UI: Arabic first, built RTL, simplified MSA, English optional.
@@ -65,35 +66,38 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 ## Release 0.3 "أعرف السبب وأُبلَّغ"
 
 ### C. Where exactly inside
-- [ ] per app process tree with CPU/RAM per process and child (server vs worker), threads, FDs, open sockets/files counts
-- [ ] patterns: hour-of-day × day-of-week heatmap; "always high" vs "spikes at 03:00"
-- [ ] correlation of a spike with request rate (traffic), cron entries at that minute (job), deploy/restart just before (change), none (leak/loop)
-- [ ] memory growth MiB/day with R², resets on restart, ETA to the limit or to host pressure
-- [ ] disk per app: folder, logs, uploads, growth/day, biggest subfolders, logs without rotation
-- [ ] databases at file level, no credentials: size and growth per database and biggest tables from the data dir (mysql, postgres); slow-query log aggregates when it exists
-- [ ] nginx per app: most-hit and slowest paths, 5xx bursts with their window
-- [ ] app logs (pm2 out/err, php-fpm, nginx error): error lines per hour and the top repeated messages with numbers and ids masked; nothing stored raw
+- [x] per app process tree with CPU/RAM per process and child (server vs worker), threads, FDs, open sockets/files counts (sockets and files are one open-descriptor count; they are not split)
+- [x] patterns: hour-of-day × day-of-week heatmap; "always high" vs "spikes at 03:00"
+- [x] correlation of a spike with request rate (traffic), cron entries at that minute (job), deploy/restart just before (change), none (leak/loop) (hourly resolution for traffic)
+- [x] memory growth MiB/day with R², resets on restart, ETA to the limit or to host pressure (ETA is to the host's free memory; resets on restart are not marked)
+- [x] disk per app: folder, logs, uploads, growth/day, biggest subfolders, logs without rotation (from the file audit paths owned by the app; no deeper subfolder breakdown)
+- [x] databases at file level, no credentials: size and growth per database and biggest tables from the data dir (mysql; postgres by oid, without names)
+- [ ] slow-query log aggregates (not done: needs reading another log)
+- [x] nginx per app: most-hit paths, 5xx bursts by hour
+- [ ] nginx slowest paths (not done: needs `$request_time` in the log format)
+- [x] app logs (pm2 out/err): the top repeated messages with personal and variable parts masked; nothing stored
+- [ ] app logs for php-fpm and nginx error, and error lines per hour (not done)
 
 ### D2. Root cause and change timeline
-- [ ] incident → culprit app → trigger (traffic on domain D, cron job J, deploy at T, unknown) with the timeline
-- [ ] change timeline: file changes, deploys (app dir mtime, git HEAD change), restarts, config edits, package upgrades (dpkg/rpm log) shown before each incident
-- [ ] `vpswatch ignore <id>` and "تجاهل" in the dashboard hide accepted insights, with expiry
+- [x] incident → culprit app → trigger (traffic on domain D, cron job J, deploy at T, unknown) with the timeline
+- [x] change timeline: file changes, deploys (app dir mtime, git HEAD change), restarts, config edits, package upgrades (dpkg/rpm log) shown before each incident (deploys by mtime of .git/ORIG_HEAD, .git/HEAD, package.json, composer.lock; packages by mtime of the package database; no package names)
+- [x] `vpswatch ignore <id>` and "تجاهل" in the dashboard hide accepted insights, with expiry
 
 ### N. Notifications by settings
-- [ ] channels: Telegram, Discord webhook, Slack webhook, generic webhook (JSON), each optional and many at once
-- [ ] per channel: minimum severity, which kinds, quiet hours, language (ar/en); shared cooldown and hourly cap; critical bypasses quiet hours
-- [ ] messages are insights (what, why, what to do), not raw events; grouped; recovery sent once
-- [ ] "أرسل رسالة تجريبية" from the dashboard; delivery failures become an insight
-- [ ] weekly digest in Arabic: حالة السيرفر، أهم 3 مشاكل، ما كبر هذا الأسبوع، ما يمكن حذفه، توقع السعة
+- [x] channels: Telegram, Discord webhook, Slack webhook, generic webhook (JSON), each optional and many at once
+- [x] per channel: minimum severity, which kinds, quiet hours, language (ar/en); shared cooldown and hourly cap; critical bypasses quiet hours
+- [x] messages are insights (what, why, what to do), not raw events; grouped; recovery sent once
+- [x] "أرسل رسالة تجريبية" from the dashboard; delivery failures become an insight
+- [x] weekly digest in Arabic: حالة السيرفر، أهم 3 مشاكل، ما كبر هذا الأسبوع، ما يمكن حذفه، توقع السعة (status sentence, top 3 problems, disk growth this week, cleanup totals, capacity; sent in each channel's language)
 
 ### W. Settings from the dashboard (ADR-0005)
-- [ ] first-open onboarding in the dashboard (5 questions): language; confirm detected panel and apps; name projects (group apps by client); where to notify + send a test; weekly report day (moved from 0.2: every answer but the language needs the write path)
-- [ ] agent-owned settings file layered over /etc/vpswatch/config.yaml; every change validated by the same config.Validate, applied live when possible, with "يحتاج إعادة تشغيل" when not
-- [ ] all settings editable, in plain Arabic with defaults and help; the few that need root (listen address, TLS, sockets) show the exact command instead of failing silently
-- [ ] secrets (webhook URLs, bot credentials) are write-only: stored 0600 by the agent, never returned by the API, shown as "مضبوط"
-- [ ] write path hardening: POST only on /api/settings and /api/insights/*/ignore, Origin + custom header check, SameSite=Strict session, session younger than 15 min in remote modes, rate limit, body size cap, CSP unchanged
-- [ ] every change is an event (who, what key, when; never the value of a secret) and goes to notifications when severity allows
-- [ ] export/import settings as a file; reset to defaults
+- [x] first-open onboarding in the dashboard (5 questions): language; confirm detected panel and apps; name projects (group apps by client); where to notify + send a test; weekly report day (moved from 0.2: every answer but the language needs the write path)
+- [x] agent-owned settings file layered over /etc/vpswatch/config.yaml; every change validated by the same config.Validate, applied live when possible, with "يحتاج إعادة تشغيل" when not
+- [x] all settings editable, in plain Arabic with defaults and help; the few that need root (listen address, TLS, sockets) show the exact command instead of failing silently
+- [x] secrets (webhook URLs, bot credentials) are write-only: stored 0600 by the agent, never returned by the API, shown as "مضبوط"
+- [x] write path hardening: POST only on /api/settings and /api/insights/*/ignore, Origin + custom header check, SameSite=Strict session, session younger than 15 min in remote modes, rate limit, body size cap, CSP unchanged (the ignore path is /api/insights/ignore with the id in the body)
+- [x] every change is an event (who, what key, when; never the value of a secret) and goes to notifications when severity allows
+- [x] export/import settings as a file; reset to defaults
 
 ## Release 0.4 "آمن ويعمل من الخارج"
 
