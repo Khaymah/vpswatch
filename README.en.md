@@ -10,12 +10,18 @@ Screenshots will live in `docs/screenshots/` (none yet).
 
 ## Features
 
-- **Spike forensics:** when CPU jumps, it records an `Incident` with the culprit service, the processes that started, and whether the cause was real work, disk wait (iowait) or hypervisor steal.
-- **Memory attribution:** per-service RAM split into anonymous memory (what the service really holds), reclaimable page cache, tmpfs/shm, kernel and swap.
-- **Services:** systemd units, timers, cron, pm2, ports and nginx vhosts, a verdict per service (Active / Idle / Orphan / Dead), and findings such as memory leak and crash loop.
-- **File audit:** which service owns each directory, what grows, what nobody touches, and waste (logs without rotation, backups, `node_modules`, deleted-but-open files, duplicates). File contents are never read.
-- **Events and Telegram:** changes in `/etc`, `/var/www` and cron, incidents, findings, failed units, and Telegram alerts with a cooldown and an hourly cap.
-- **Dashboard:** Dashboard, CPU Forensics, Memory, Services, System Health, File Audit, Events and Settings (read-only) pages.
+vpswatch tells you in plain words whether the server is fine, what needs you, why, and what to do. Numbers and charts are there as evidence under each problem.
+
+- **Problems ranked by importance:** nginx sites with no running app behind them, stopped pm2 apps, failed services with the reason, memory leaks, when the disk fills up, apps that run but nobody uses. Each comes with the cause, the next step and a command to copy.
+- **The app is the unit:** every app (pm2, systemd or site) with its domains, folder and cron: is it running, is it used, how much it consumes, **and where exactly inside it** (process tree, weekly pattern, memory growth, disk, the most repeated errors in its logs).
+- **Why it happened:** every CPU spike carries its likely cause (a scheduled job, a deploy, a traffic rise, or the app itself) and what changed before it.
+- **Security:** do your sites answer, when certificates expire, what listens on the network, password login, security updates, backups, and files that may expose secrets.
+- **Notifications:** Discord, Slack, Telegram and a generic webhook. One message when a problem appears, one when it is resolved, and a weekly report. Severity, language and quiet hours per channel.
+- **Settings from the dashboard:** no file editing, and no restart for most of them.
+- **Reports:** each app's and project's share of the server over a month (CSV and a printable page), and all your servers in one place from your computer.
+- **Arabic first:** the UI is built right-to-left; English is an option.
+
+vpswatch is **read-only**: it never stops a service, deletes a file or changes anything on the server. Commands are shown as text for you to run.
 
 ## Requirements
 
@@ -243,34 +249,83 @@ files:
 
 `inventory.panel` accepts `auto`, `none` or `aapanel`. Setting `nginx_conf_dirs` replaces the defaults.
 
-## Telegram alerts
+## Notifications (Discord, Slack, Telegram, webhook)
 
-1. Create a bot with `@BotFather` and get your chat id.
-2. Store the bot credential in a file with mode `0640`, owner `root:vpswatch` (paste it, then press Ctrl+D):
+The easy way is the dashboard: **Settings → Notification channels → Add a channel**, then "Send a test message".
+
+- **Discord:** channel settings → Integrations → Webhooks → copy the URL (it starts with `https://discord.com/api/webhooks/`).
+- **Slack:** add an Incoming Webhook and copy the URL (it starts with `https://hooks.slack.com/services/`).
+- **Telegram:** create a bot with `@BotFather` and get your chat id.
+- **Generic webhook:** any `https` URL; it receives JSON with the problem in Arabic and English.
+
+What you get:
+
+- One message per new problem (what, why, what to do) and a "resolved" message when it goes away.
+- Per channel: minimum severity, which kinds, language and quiet hours. Urgent problems bypass quiet hours.
+- A weekly report on the day and hour you choose.
+- A channel whose delivery fails shows up as a problem on the home page.
+
+Webhook URLs and bot credentials are stored in a `0600` file owned by the agent and never come back in the UI or the API after saving.
+
+Telegram can still be configured from the root config as before (`alerts.telegram` in `/etc/vpswatch/config.yaml` with a `credential_file`).
+
+## Settings from the dashboard
+
+- Editable in the UI: language, notifications, thresholds, file and watch paths, checks, ignored problems, projects, update channel.
+- **Not** editable in the UI: listen address, TLS and sockets. Those live in `/etc/vpswatch/config.yaml` and need root.
+- Changes are saved to `/var/lib/vpswatch/settings.yaml`, and every change is recorded as an event.
+- In the network access modes, a change needs a `vpswatch login` that is less than 15 minutes old.
+- To ignore a problem you accept, use "Ignore" on its card, or on the server:
 
 ```bash
-sudo install -m 0640 -o root -g vpswatch /dev/stdin /etc/vpswatch/telegram.secret
+vpswatch ignore --days 30 unused_apps
 ```
 
-3. In `/etc/vpswatch/config.yaml`:
+## Security and checks
 
-```yaml
-alerts:
-  min_severity: warning
-  telegram:
-    enabled: true
-    credential_file: /etc/vpswatch/telegram.secret
-    chat_id: "123456789"
-    api_url: https://api.telegram.org
-```
+The **Security** page answers: do my sites answer, when do certificates expire, what listens on the network, is password login on, are security updates waiting, are there recent backups, are there files that may expose secrets.
 
-4. Restart:
+- The site check requests the home page of each nginx domain every 5 minutes **from the server itself**, so it is not an outside probe. Turn it off in Settings (`checks.sites`).
+- The other checks read names, permissions, dates and a few specific settings values. The contents of `.env` files are never read.
+- Firewall: we know whether it is active; we do not read its rules.
+
+## Reports and several servers
+
+On the server:
 
 ```bash
-sudo systemctl restart vpswatch-agent
+vpswatch report --days 30
 ```
 
-The agent refuses a credential file that others can read, and `api_url` must be `https`. `critical` events bypass the hourly cap (`alerts.max_per_hour`) but not the cooldown (`alerts.cooldown`).
+```bash
+vpswatch report --days 30 --csv > report.csv
+```
+
+From your computer, across all saved servers:
+
+```bash
+vpswatch overview
+```
+
+```bash
+vpswatch overview --html
+```
+
+The second one writes an Arabic page on your computer and opens it. There is no central service: the CLI asks each server over SSH.
+
+To price each project's share of a server:
+
+```bash
+vpswatch servers cost mail 20 USD
+```
+
+## AI explanations (optional)
+
+Off by default. When you turn it on in **Settings** and add your own Anthropic API key, an "Explain" button appears on every problem.
+
+- Only the problem you click is sent, after removing IP addresses, emails and any path you mark as private.
+- Nothing is sent before you click, and the cost is on your Anthropic account.
+- The limit is 10 explanations an hour.
 
 ## Upgrading (automatic)
 
