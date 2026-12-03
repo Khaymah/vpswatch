@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +20,8 @@ type fakeServer struct {
 	installed    string
 	calls        []string
 	gotKey       string
+	uploaded     string
+	tempPath     string
 }
 
 func (f *fakeServer) ssh(_ context.Context, _ bool, stdin io.Reader, args ...string) (string, error) {
@@ -36,7 +39,14 @@ func (f *fakeServer) ssh(_ context.Context, _ bool, stdin io.Reader, args ...str
 		return "", nil
 	case strings.HasPrefix(cmd, "vpswatch version"):
 		return f.installed, nil
-	case strings.Contains(cmd, "install.sh"):
+	case cmd == uploadScript:
+		b, _ := io.ReadAll(stdin)
+		f.uploaded = string(b)
+		if f.tempPath == "" {
+			f.tempPath = "/tmp/tmp.Ab12Cd"
+		}
+		return f.tempPath + "\n", nil
+	case strings.Contains(cmd, "sudo sh /tmp/tmp.Ab12Cd"):
 		f.installed = "v0.2.0\n"
 		return "", nil
 	}
@@ -51,6 +61,9 @@ func newWizard(t *testing.T, answers string, srv *fakeServer) (*wizard, *bytes.B
 	}
 	out := &bytes.Buffer{}
 	w := &wizard{in: bufio.NewReader(strings.NewReader(answers)), out: out, ssh: srv.ssh, home: home, exe: "/opt/vpswatch", goos: "linux", version: "v0.2.0",
+		installer: func(_ context.Context, tag string) ([]byte, error) {
+			return []byte("#!/bin/sh\necho signed " + tag + "\n"), nil
+		},
 		keygen: func(_ context.Context, path string) error {
 			return os.WriteFile(path+".pub", []byte("ssh-ed25519 AAAATESTKEY vpswatch\n"), 0o644)
 		}}
@@ -78,9 +91,39 @@ func TestWizard_FirstServerEndToEnd(t *testing.T) {
 	if err != nil || !strings.Contains(string(shortcut), `Exec="/opt/vpswatch" open mail`) {
 		t.Errorf("shortcut %q %v", shortcut, err)
 	}
+	if srv.uploaded != "#!/bin/sh\necho signed v0.2.0\n" {
+		t.Errorf("installer sent to the server: %q", srv.uploaded)
+	}
 	for _, c := range srv.calls {
-		if !strings.Contains(c, "-p 2222") || !strings.Contains(c, "StrictHostKeyChecking=accept-new") {
-			t.Errorf("ssh call without port or host key policy: %s", c)
+		if !strings.Contains(c, "-p 2222") || !strings.Contains(c, " -- sab@mail.example.com ") || strings.Contains(c, "StrictHostKeyChecking") {
+			t.Errorf("ssh call without port, without -- before the target, or with a relaxed host key policy: %s", c)
+		}
+		if strings.Contains(c, "curl") || strings.Contains(c, "wget") {
+			t.Errorf("the server was told to download the installer itself: %s", c)
+		}
+	}
+}
+
+func TestWizard_RunsNothingWithoutASignedInstaller(t *testing.T) {
+	srv := &fakeServer{keyInstalled: true}
+	w, _, bookPath := newWizard(t, "root@203.0.113.7\n\n", srv)
+	w.installer = func(context.Context, string) ([]byte, error) { return nil, errors.New("signature does not verify") }
+	if _, err := w.run(context.Background(), bookPath); err == nil || !strings.Contains(err.Error(), "nothing was run") {
+		t.Fatalf("got %v", err)
+	}
+	for _, c := range srv.calls {
+		if strings.Contains(c, "sudo") || strings.Contains(c, "mktemp") {
+			t.Errorf("ran on the server without a verified installer: %s", c)
+		}
+	}
+	srv = &fakeServer{keyInstalled: true, tempPath: "/tmp/x; reboot"}
+	w, _, bookPath = newWizard(t, "root@203.0.113.7\n\n", srv)
+	if _, err := w.run(context.Background(), bookPath); err == nil {
+		t.Fatal("a hostile temp path from the server was accepted")
+	}
+	for _, c := range srv.calls {
+		if strings.Contains(c, "reboot") {
+			t.Errorf("server output reached a command: %s", c)
 		}
 	}
 }
@@ -112,14 +155,35 @@ func TestWizard_RejectsHostileAddress(t *testing.T) {
 	}
 }
 
-func TestInstallScript_PinsTheTagForReleases(t *testing.T) {
-	rel := installScript("v0.2.0-rc.1")
-	if !strings.Contains(rel, "/releases/download/v0.2.0-rc.1/install.sh") || !strings.Contains(rel, "--version v0.2.0-rc.1") {
-		t.Errorf("release script: %s", rel)
+func TestRunInstaller_PinsTheTagForReleases(t *testing.T) {
+	rel := runInstaller("/tmp/tmp.X", "v0.2.0-rc.1")
+	if !strings.Contains(rel, "sudo sh /tmp/tmp.X --version v0.2.0-rc.1;") || !strings.HasSuffix(rel, "rm -f /tmp/tmp.X; exit $rc") {
+		t.Errorf("release command: %s", rel)
 	}
-	dev := installScript("3abec3a-dirty")
-	if !strings.Contains(dev, "/releases/latest/download/install.sh") || strings.Contains(dev, "--version") || strings.Contains(dev, "3abec3a") {
-		t.Errorf("dev script: %s", dev)
+	if dev := runInstaller("/tmp/tmp.X", "3abec3a-dirty"); strings.Contains(dev, "--version") || strings.Contains(dev, "3abec3a") {
+		t.Errorf("dev command: %s", dev)
+	}
+	for _, script := range []string{rel, addKeyScript, uploadScript} {
+		f := filepath.Join(t.TempDir(), "s.sh")
+		if err := os.WriteFile(f, []byte(script), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("sh", "-n", f).CombinedOutput(); err != nil {
+			t.Errorf("not valid sh: %s\n%s", script, out)
+		}
+	}
+}
+
+func TestShortcutSafe(t *testing.T) {
+	for exe, want := range map[string]bool{`C:\Users\me\AppData\Local\vpswatch\vpswatch.exe`: true, `C:\100%\vpswatch.exe`: false, `C:\a"b\vpswatch.exe`: false} {
+		if shortcutSafe("windows", exe) != want {
+			t.Errorf("windows %q", exe)
+		}
+	}
+	for exe, want := range map[string]bool{"/home/me/.local/bin/vpswatch": true, "/home/$(id)/vpswatch": false, "/opt/a`b`/vpswatch": false, `/opt/a\b/vpswatch`: false} {
+		if shortcutSafe("linux", exe) != want {
+			t.Errorf("linux %q", exe)
+		}
 	}
 }
 

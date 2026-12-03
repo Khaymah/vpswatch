@@ -76,6 +76,11 @@ func Load(path string) (Book, error) {
 	if err := json.Unmarshal(raw, &b); err != nil {
 		return b, fmt.Errorf("profile: parse %s: %w", path, err)
 	}
+	for _, s := range b.Servers {
+		if err := s.Validate(); err != nil {
+			return Book{}, fmt.Errorf("profile: %s has a bad entry, fix or delete the file: %w", path, err)
+		}
+	}
 	return b, nil
 }
 

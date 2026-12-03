@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -10,9 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Khaymah/vpswatch/internal/profile"
 	"github.com/Khaymah/vpswatch/internal/update"
@@ -23,14 +26,15 @@ const releaseBase = "https://github.com/Khaymah/vpswatch/releases"
 type sshFunc func(ctx context.Context, interactive bool, stdin io.Reader, args ...string) (string, error)
 
 type wizard struct {
-	in      *bufio.Reader
-	out     io.Writer
-	ssh     sshFunc
-	keygen  func(ctx context.Context, path string) error
-	home    string
-	exe     string
-	goos    string
-	version string
+	in        *bufio.Reader
+	out       io.Writer
+	ssh       sshFunc
+	keygen    func(ctx context.Context, path string) error
+	installer func(ctx context.Context, tag string) ([]byte, error)
+	home      string
+	exe       string
+	goos      string
+	version   string
 }
 
 func (w *wizard) say(format string, args ...any) { _, _ = fmt.Fprintf(w.out, format+"\n", args...) }
@@ -64,11 +68,11 @@ func (w *wizard) yes(question string, def bool) bool {
 }
 
 func baseSSHArgs(s profile.Server) []string {
-	return append(s.SSHArgs(), "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=15")
+	return append(s.SSHArgs(), "-o", "ConnectTimeout=15")
 }
 
 func (w *wizard) keyWorks(ctx context.Context, s profile.Server) bool {
-	args := append(baseSSHArgs(s), "-o", "BatchMode=yes", s.Target(), "true")
+	args := append(baseSSHArgs(s), "-o", "BatchMode=yes", "--", s.Target(), "true")
 	_, err := w.ssh(ctx, false, nil, args...)
 	return err == nil
 }
@@ -80,7 +84,7 @@ func (w *wizard) publicKey(ctx context.Context) (string, error) {
 			return strings.TrimSpace(string(b)), nil
 		}
 	}
-	w.say("No SSH key on this computer yet. Creating one (it stays on this computer).")
+	w.say("No SSH key on this computer yet. Creating one. It stays on this computer and has no passphrase, so anyone who can use this computer account can reach the server.")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -94,17 +98,19 @@ func (w *wizard) publicKey(ctx context.Context) (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 
-const addKeyScript = `umask 077; mkdir -p ~/.ssh; k=$(cat); grep -qxF "$k" ~/.ssh/authorized_keys 2>/dev/null || echo "$k" >> ~/.ssh/authorized_keys`
+const addKeyScript = `umask 077; mkdir -p ~/.ssh; f=~/.ssh/authorized_keys; k=$(cat); grep -qxF "$k" "$f" 2>/dev/null || { [ ! -s "$f" ] || [ -z "$(tail -c1 "$f")" ] || echo >>"$f"; echo "$k" >>"$f"; }`
 
 func (w *wizard) installKey(ctx context.Context, s profile.Server) error {
 	pub, err := w.publicKey(ctx)
 	if err != nil {
 		return err
 	}
-	w.say("Type the server password once so this computer can connect without it next time.")
-	args := append(baseSSHArgs(s), "-o", "PreferredAuthentications=password,keyboard-interactive", "-o", "PubkeyAuthentication=no", s.Target(), addKeyScript)
+	w.say("If this is the first connection, SSH shows the server's fingerprint and asks you to confirm it.")
+	w.say("Compare it with the one your hosting provider shows for this server, then type yes.")
+	w.say("After that, type the server password once so this computer can connect without it next time.")
+	args := append(baseSSHArgs(s), "-o", "PreferredAuthentications=publickey,password,keyboard-interactive", "--", s.Target(), addKeyScript)
 	if _, err := w.ssh(ctx, true, strings.NewReader(pub+"\n"), args...); err != nil {
-		return fmt.Errorf("could not log in with the password: %w", err)
+		return fmt.Errorf("could not log in to the server: %w", err)
 	}
 	if !w.keyWorks(ctx, s) {
 		return errors.New("the key was added but the server still refuses it; check that key login is allowed on the server")
@@ -112,18 +118,39 @@ func (w *wizard) installKey(ctx context.Context, s profile.Server) error {
 	return nil
 }
 
-func installScript(tag string) string {
-	url := releaseBase + "/latest/download/install.sh"
+const (
+	installerAsset = "install.sh"
+	uploadScript   = `umask 077; t=$(mktemp) && cat >"$t" && echo "$t"`
+)
+
+var remoteTemp = regexp.MustCompile(`^/[A-Za-z0-9._/-]{1,200}$`)
+
+func signedInstaller(ctx context.Context, tag string) ([]byte, error) {
+	base := releaseBase + "/latest/download/"
+	if _, ok := update.ParseVersion(tag); ok {
+		base = releaseBase + "/download/" + tag + "/"
+	}
+	rel := update.Release{Tag: tag}
+	for _, name := range []string{installerAsset, update.ChecksumsAsset, update.SigAsset} {
+		rel.Assets = append(rel.Assets, update.Asset{Name: name, URL: base + name})
+	}
+	trusted, err := update.ParseTrustedKeys(update.TrustedKeys)
+	if err != nil {
+		return nil, err
+	}
+	return update.Updater{Client: update.SafeClient(time.Minute), Trusted: trusted}.SignedAsset(ctx, rel, installerAsset)
+}
+
+func runInstaller(path, tag string) string {
 	args := ""
 	if _, ok := update.ParseVersion(tag); ok {
-		url = releaseBase + "/download/" + tag + "/install.sh"
 		args = " --version " + tag
 	}
-	return `set -e; t=$(mktemp); trap 'rm -f "$t"' EXIT; if command -v curl >/dev/null 2>&1; then curl -fsSL --proto '=https' --tlsv1.2 -o "$t" ` + url + `; else wget -qO "$t" ` + url + `; fi; if [ "$(id -u)" = 0 ]; then sh "$t"` + args + `; else sudo sh "$t"` + args + `; fi`
+	return `if [ "$(id -u)" = 0 ]; then sh ` + path + args + `; else sudo sh ` + path + args + `; fi; rc=$?; rm -f ` + path + `; exit $rc`
 }
 
 func (w *wizard) ensureServer(ctx context.Context, s profile.Server) error {
-	out, err := w.ssh(ctx, false, nil, append(baseSSHArgs(s), "-o", "BatchMode=yes", s.Target(), "vpswatch version 2>/dev/null || true")...)
+	out, err := w.ssh(ctx, false, nil, append(baseSSHArgs(s), "-o", "BatchMode=yes", "--", s.Target(), "vpswatch version 2>/dev/null || true")...)
 	if err != nil {
 		return fmt.Errorf("could not reach the server: %w", err)
 	}
@@ -137,10 +164,30 @@ func (w *wizard) ensureServer(ctx context.Context, s profile.Server) error {
 	} else {
 		w.say("Server has %s, this computer has %s. Updating the server.", have, w.version)
 	}
-	if _, err := w.ssh(ctx, true, nil, append(baseSSHArgs(s), "-t", s.Target(), installScript(w.version))...); err != nil {
+	script, err := w.installer(ctx, w.version)
+	if err != nil {
+		return fmt.Errorf("could not get a signed installer, nothing was run on the server: %w", err)
+	}
+	out, err = w.ssh(ctx, false, bytes.NewReader(script), append(baseSSHArgs(s), "-o", "BatchMode=yes", "--", s.Target(), uploadScript)...)
+	if err != nil {
+		return fmt.Errorf("could not copy the installer to the server: %w", err)
+	}
+	path := strings.TrimSpace(out)
+	if !remoteTemp.MatchString(path) {
+		return errors.New("could not copy the installer to the server: unexpected reply")
+	}
+	if _, err := w.ssh(ctx, true, nil, append(baseSSHArgs(s), "-t", "--", s.Target(), runInstaller(path, w.version))...); err != nil {
 		return fmt.Errorf("the installer on the server failed: %w", err)
 	}
 	return nil
+}
+
+func shortcutSafe(goos, exe string) bool {
+	bad := "\"%$`\r\n"
+	if goos != "windows" {
+		bad += `\`
+	}
+	return !strings.ContainsAny(exe, bad)
 }
 
 func shortcutFile(goos, home, exe, name string) (path string, content string, mode os.FileMode) {
@@ -158,6 +205,10 @@ func shortcutFile(goos, home, exe, name string) (path string, content string, mo
 }
 
 func (w *wizard) shortcut(name string) {
+	if !shortcutSafe(w.goos, w.exe) {
+		w.say("No shortcut: the path of vpswatch on this computer has characters a shortcut cannot hold.")
+		return
+	}
 	path, content, mode := shortcutFile(w.goos, w.home, w.exe, name)
 	if fi, err := os.Stat(filepath.Dir(path)); err != nil || !fi.IsDir() {
 		return
@@ -273,7 +324,7 @@ func cmdSetup(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	w := &wizard{in: bufio.NewReader(os.Stdin), out: os.Stdout, ssh: realSSH, keygen: realKeygen, home: home, exe: exe, goos: runtime.GOOS, version: version}
+	w := &wizard{in: bufio.NewReader(os.Stdin), out: os.Stdout, ssh: realSSH, keygen: realKeygen, installer: signedInstaller, home: home, exe: exe, goos: runtime.GOOS, version: version}
 	s, err := w.run(ctx, bookPath)
 	if err != nil {
 		return err

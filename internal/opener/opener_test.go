@@ -16,7 +16,7 @@ func TestTunnelArgs_ForwardsUnixSocket(t *testing.T) {
 	o := Options{Target: "root@vps", SSHArgs: []string{"-p", "2222"}}
 	o.defaults()
 	got := TunnelArgs(o, 41000)
-	want := []string{"-p", "2222", "-T", "-o", "ExitOnForwardFailure=yes", "-L", "127.0.0.1:41000:/run/vpswatch/web.sock", "root@vps", "vpswatch", "launch", "--port", "41000"}
+	want := []string{"-p", "2222", "-T", "-o", "ExitOnForwardFailure=yes", "-L", "127.0.0.1:41000:/run/vpswatch/web.sock", "--", "root@vps", "vpswatch", "launch", "--port", "41000"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}

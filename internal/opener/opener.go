@@ -48,6 +48,9 @@ func (o *Options) defaults() {
 
 func Open(ctx context.Context, o Options) error {
 	o.defaults()
+	if o.Target == "" || strings.HasPrefix(o.Target, "-") {
+		return fmt.Errorf("opener: %q is not a server (expected user@host)", o.Target)
+	}
 	port, err := freePort()
 	if err != nil {
 		return err
@@ -64,7 +67,7 @@ func Open(ctx context.Context, o Options) error {
 
 func TunnelArgs(o Options, port int) []string {
 	args := append([]string{}, o.SSHArgs...)
-	args = append(args, "-T", "-o", "ExitOnForwardFailure=yes", "-L", fmt.Sprintf("127.0.0.1:%d:%s", port, o.RemoteSocket), o.Target)
+	args = append(args, "-T", "-o", "ExitOnForwardFailure=yes", "-L", fmt.Sprintf("127.0.0.1:%d:%s", port, o.RemoteSocket), "--", o.Target)
 	return append(args, launchCmd(o, port)...)
 }
 
@@ -83,7 +86,7 @@ func openStdio(ctx context.Context, o Options, port int) error {
 		return fmt.Errorf("opener: listen: %w", err)
 	}
 	defer func() { _ = ln.Close() }()
-	args := append(append([]string{}, o.SSHArgs...), "-T", o.Target)
+	args := append(append([]string{}, o.SSHArgs...), "-T", "--", o.Target)
 	cmd := exec.CommandContext(ctx, o.SSH, append(args, launchCmd(o, port)...)...)
 	return runLaunch(ctx, o, port, cmd, func() { go acceptBridges(ctx, o, ln) }, false)
 }
@@ -176,7 +179,7 @@ func acceptBridges(ctx context.Context, o Options, ln net.Listener) {
 
 func bridge(ctx context.Context, o Options, conn net.Conn) {
 	defer func() { _ = conn.Close() }()
-	args := append(append([]string{}, o.SSHArgs...), "-T", o.Target, o.RemoteCmd, "bridge")
+	args := append(append([]string{}, o.SSHArgs...), "-T", "--", o.Target, o.RemoteCmd, "bridge")
 	cmd := exec.CommandContext(ctx, o.SSH, args...)
 	cmd.Stdin = conn
 	cmd.Stdout = conn

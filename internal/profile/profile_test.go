@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -74,5 +75,16 @@ func TestNameFor(t *testing.T) {
 		if got := NameFor(in); got != want {
 			t.Errorf("%s: %q", in, got)
 		}
+	}
+}
+
+func TestLoad_RefusesTamperedEntries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "servers.json")
+	raw := `{"default":"x","servers":[{"name":"x","host":"example.com","user":"-oProxyCommand=id"}]}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := Load(path); err == nil || len(b.Servers) != 0 {
+		t.Errorf("tampered profile loaded: %+v %v", b, err)
 	}
 }

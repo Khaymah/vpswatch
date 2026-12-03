@@ -194,29 +194,41 @@ func (u Updater) rollback() error {
 	return errors.Join(errs...)
 }
 
-func (u Updater) Apply(ctx context.Context, rel Release, v Version) error {
-	name := ArchiveName(v, u.Arch)
+func (u Updater) verified(ctx context.Context, rel Release, name string, limit int64) ([]byte, error) {
 	sig, err := u.download(ctx, rel, SigAsset, maxSmall)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	sums, err := u.download(ctx, rel, ChecksumsAsset, maxSmall)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := VerifySSHSig(sig, sums, u.Trusted); err != nil {
-		return err
+		return nil, err
 	}
 	want, ok := checksumFor(sums, name)
 	if !ok {
-		return fmt.Errorf("update: %s is not in checksums.txt", name)
+		return nil, fmt.Errorf("update: %s is not in checksums.txt", name)
 	}
-	archive, err := u.download(ctx, rel, name, maxArchive)
+	b, err := u.download(ctx, rel, name, limit)
+	if err != nil {
+		return nil, err
+	}
+	if got := sha256.Sum256(b); hex.EncodeToString(got[:]) != want {
+		return nil, fmt.Errorf("update: checksum mismatch for %s", name)
+	}
+	return b, nil
+}
+
+func (u Updater) SignedAsset(ctx context.Context, rel Release, name string) ([]byte, error) {
+	return u.verified(ctx, rel, name, maxSmall)
+}
+
+func (u Updater) Apply(ctx context.Context, rel Release, v Version) error {
+	name := ArchiveName(v, u.Arch)
+	archive, err := u.verified(ctx, rel, name, maxArchive)
 	if err != nil {
 		return err
-	}
-	if got := sha256.Sum256(archive); hex.EncodeToString(got[:]) != want {
-		return fmt.Errorf("update: checksum mismatch for %s", name)
 	}
 	dir, err := os.MkdirTemp(u.BinDir, ".vpswatch-update-")
 	if err != nil {
