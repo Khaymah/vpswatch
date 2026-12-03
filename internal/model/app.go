@@ -362,3 +362,33 @@ type Posture struct {
 	Hygiene    []HygieneFinding `json:"hygiene"`
 	CertRenews bool             `json:"cert_renewal_found"`
 }
+
+type ShareRow struct {
+	ID              string  `json:"id"`
+	Name            string  `json:"name"`
+	Project         string  `json:"project"`
+	Apps            int     `json:"apps"`
+	AvgCPUPct       float64 `json:"avg_cpu_pct"`
+	CPUSharePct     float64 `json:"cpu_share_pct"`
+	AvgMemBytes     uint64  `json:"avg_mem_bytes"`
+	MemSharePct     float64 `json:"mem_share_pct"`
+	DiskBytes       uint64  `json:"disk_bytes"`
+	DiskSharePct    float64 `json:"disk_share_pct"`
+	Requests        int     `json:"requests"`
+	TrafficSharePct float64 `json:"traffic_share_pct"`
+	SharePct        float64 `json:"share_pct"`
+}
+
+type Report struct {
+	From       time.Time  `json:"from"`
+	To         time.Time  `json:"to"`
+	Days       int        `json:"days"`
+	Host       string     `json:"host"`
+	HasHistory bool       `json:"has_history"`
+	Apps       []ShareRow `json:"apps"`
+	Projects   []ShareRow `json:"projects"`
+	Summary    Text       `json:"summary"`
+	Happened   []Text     `json:"happened"`
+	Fixed      []Text     `json:"fixed"`
+	Next       []Text     `json:"next"`
+}

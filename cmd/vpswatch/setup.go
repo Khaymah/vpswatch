@@ -366,8 +366,24 @@ func cmdServers(_ context.Context, args []string) error {
 		if err := book.SetDefault(args[1]); err != nil {
 			return err
 		}
+	case (len(args) == 3 || len(args) == 4) && args[0] == "cost":
+		s, ok := book.Get(args[1])
+		if !ok {
+			return profile.ErrNoSuc
+		}
+		amount, err := strconv.ParseFloat(args[2], 64)
+		if err != nil {
+			return errors.New("servers cost: the amount must be a number, for example: vpswatch servers cost mail 12.5 USD")
+		}
+		s.MonthlyCost, s.Currency = amount, "USD"
+		if len(args) == 4 {
+			s.Currency = strings.ToUpper(args[3])
+		}
+		if err := book.Put(s); err != nil {
+			return err
+		}
 	default:
-		return errors.New("usage: vpswatch servers [list | remove NAME | default NAME]")
+		return errors.New("usage: vpswatch servers [list | remove NAME | default NAME | cost NAME AMOUNT [CURRENCY]]")
 	}
 	return book.Save(bookPath)
 }

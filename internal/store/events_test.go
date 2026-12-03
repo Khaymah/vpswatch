@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -50,5 +51,38 @@ func TestStore_LastEvent(t *testing.T) {
 	_ = s.InsertEvents(ctx, []model.Event{{At: now, Kind: model.EventAgentStarted, Detail: "agent v1 started"}, {At: now, Kind: model.EventAgentStarted, Detail: "agent v2 started"}})
 	if e, ok, _ := s.LastEvent(ctx, model.EventAgentStarted); !ok || e.Detail != "agent v2 started" {
 		t.Errorf("got %+v", e)
+	}
+}
+
+func TestStore_ReportQueries(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	day := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	rows := []TrafficDay{{Day: day, LogPath: "/logs/a.log", Requests: 100, Bots: 10, Errors5xx: 1}, {Day: day.Add(24 * time.Hour), LogPath: "/logs/a.log", Requests: 50}, {Day: day, LogPath: "/logs/b.log", Requests: 7}}
+	if err := s.SaveTrafficDays(ctx, rows); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveTrafficDays(ctx, []TrafficDay{{Day: day, LogPath: "/logs/a.log", Requests: 120, Bots: 5}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.TrafficTotals(ctx, day, day.Add(48*time.Hour))
+	if err != nil || got["/logs/a.log"].Requests != 170 || got["/logs/a.log"].Bots != 10 || got["/logs/b.log"].Requests != 7 {
+		t.Fatalf("totals %+v %v", got, err)
+	}
+	if err := s.PruneTrafficDays(ctx, day.Add(24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.TrafficTotals(ctx, day, day.Add(48*time.Hour)); got["/logs/a.log"].Requests != 50 || len(got) != 1 {
+		t.Errorf("after prune %+v", got)
+	}
+	if err := s.InsertEvents(ctx, []model.Event{{At: day, Kind: "a"}, {At: day, Kind: "a"}, {At: day, Kind: "b"}, {At: day.Add(-72 * time.Hour), Kind: "a"}}); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := s.EventCounts(ctx, day.Add(-time.Hour), day.Add(time.Hour))
+	if err != nil || counts["a"] != 2 || counts["b"] != 1 {
+		t.Errorf("counts %+v %v", counts, err)
+	}
+	if avg, err := s.GroupAverages(ctx, day, day.Add(time.Hour)); err != nil || len(avg) != 0 {
+		t.Errorf("averages on an empty store: %+v %v", avg, err)
 	}
 }

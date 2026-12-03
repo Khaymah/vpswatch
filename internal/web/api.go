@@ -46,6 +46,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/config", s.proxy(ipc.MethodConfigGet))
 	s.mux.HandleFunc("GET /api/settings", s.proxy(ipc.MethodSettingsGet))
 	s.mux.HandleFunc("GET /api/posture", s.proxy(ipc.MethodPostureGet))
+	s.mux.HandleFunc("GET /api/report", s.handleReport(false))
+	s.mux.HandleFunc("GET /api/report.csv", s.handleReport(true))
 	s.mux.HandleFunc("POST /api/settings", s.handleSettingsSet)
 	s.mux.HandleFunc("POST /api/settings/reset", s.handleSettingsReset)
 	s.mux.HandleFunc("POST /api/settings/test", s.handleChannelTest)
@@ -230,6 +232,38 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, out)
+}
+
+func (s *Server) handleReport(csv bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		days := 30
+		if v := r.URL.Query().Get("days"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 90 {
+				writeError(w, http.StatusBadRequest, "days must be between 1 and 90")
+				return
+			}
+			days = n
+		}
+		if !csv {
+			var out json.RawMessage
+			if err := s.agent.Call(r.Context(), ipc.MethodReportGet, map[string]int{"days": days}, &out); err != nil {
+				s.agentError(w, err)
+				return
+			}
+			writeJSON(w, out)
+			return
+		}
+		var body string
+		if err := s.agent.Call(r.Context(), ipc.MethodReportCSV, map[string]int{"days": days}, &body); err != nil {
+			s.agentError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="vpswatch-report.csv"`)
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("\xef\xbb\xbf" + body))
+	}
 }
 
 func (s *Server) handleApp(method string) http.HandlerFunc {

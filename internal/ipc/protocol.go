@@ -30,6 +30,8 @@ const (
 	MethodInsightIgnore = "insight.ignore"
 	MethodAppAnalysis   = "app.analysis"
 	MethodPostureGet    = "posture.get"
+	MethodReportGet     = "report.get"
+	MethodReportCSV     = "report.csv"
 )
 
 const maxRequestBytes = 1 << 20

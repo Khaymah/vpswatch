@@ -17,6 +17,8 @@ laptop:
   (no command)                     open the dashboard of the default server
   open [name | user@host]          open a saved server, or any server over SSH
   servers [remove|default NAME]    list, remove or pick the default saved server
+  servers cost NAME AMOUNT [CUR]   monthly cost of a server, used to price each project
+  overview [--html]                one list of problems across all saved servers
 
 server:
   web                              serve the dashboard (unix socket, plus web.listen if set)
@@ -24,6 +26,8 @@ server:
   sessions [revoke]                list or revoke dashboard sessions
   status                           print agent status
   ignore [--days N] <insight id>   hide a problem you accept (no id: list what is ignored)
+  report [--days N] [--csv]        share of each app and project over the period, and what happened
+  summary                          one-line JSON summary (run by "overview" over SSH)
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
 
@@ -64,6 +68,12 @@ func dispatch(ctx context.Context, cmd string, args []string) error {
 		return cmdStatus(ctx, args)
 	case "ignore":
 		return cmdIgnore(ctx, args)
+	case "report":
+		return cmdReport(ctx, args)
+	case "summary":
+		return cmdSummary(ctx, args)
+	case "overview":
+		return cmdOverview(ctx, args)
 	case "login":
 		return cmdLogin(ctx, args)
 	case "sessions":

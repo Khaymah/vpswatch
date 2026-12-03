@@ -240,6 +240,7 @@ func run(ctx context.Context, cfg, base config.Config) error {
 	go a.runPM2Aliases(ctx)
 	go a.runTraffic(ctx)
 	go a.runApps(ctx)
+	go a.runTrafficDays(ctx)
 	go a.runSites(ctx)
 	go a.runPosture(ctx)
 	go a.runEvaluate(ctx)

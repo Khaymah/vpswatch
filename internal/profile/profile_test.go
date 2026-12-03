@@ -88,3 +88,15 @@ func TestLoad_RefusesTamperedEntries(t *testing.T) {
 		t.Errorf("tampered profile loaded: %+v %v", b, err)
 	}
 }
+
+func TestServer_CostValidation(t *testing.T) {
+	ok := Server{Name: "a", Host: "a.example.com", User: "root", MonthlyCost: 12.5, Currency: "USD"}
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []Server{{Name: "a", Host: "h", User: "root", MonthlyCost: -1}, {Name: "a", Host: "h", User: "root", Currency: "<b>"}, {Name: "a", Host: "h", User: "root", Currency: "DOLLARS"}} {
+		if bad.Validate() == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+}

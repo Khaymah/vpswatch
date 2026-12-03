@@ -14,10 +14,11 @@ import (
 )
 
 var (
-	nameRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
-	hostRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$|^\[[0-9A-Fa-f:]+\]$|^[0-9A-Fa-f:]+$`)
-	userRe   = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,31}$`)
-	ErrNoSuc = errors.New("profile: no such server")
+	nameRe     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
+	hostRe     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$|^\[[0-9A-Fa-f:]+\]$|^[0-9A-Fa-f:]+$`)
+	currencyRe = regexp.MustCompile(`^[A-Za-z]{2,5}$`)
+	userRe     = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,31}$`)
+	ErrNoSuc   = errors.New("profile: no such server")
 )
 
 type Server struct {
@@ -26,6 +27,9 @@ type Server struct {
 	User  string `json:"user"`
 	Port  int    `json:"port,omitempty"`
 	Stdio bool   `json:"stdio,omitempty"`
+
+	MonthlyCost float64 `json:"monthly_cost,omitempty"`
+	Currency    string  `json:"currency,omitempty"`
 }
 
 func (s Server) Target() string { return s.User + "@" + s.Host }
@@ -47,6 +51,10 @@ func (s Server) Validate() error {
 		return fmt.Errorf("profile: %q is not a valid user name", s.User)
 	case s.Port < 0 || s.Port > 65535:
 		return fmt.Errorf("profile: port %d is out of range", s.Port)
+	case s.MonthlyCost < 0 || s.MonthlyCost > 1e9:
+		return fmt.Errorf("profile: monthly cost %v is out of range", s.MonthlyCost)
+	case s.Currency != "" && !currencyRe.MatchString(s.Currency):
+		return fmt.Errorf("profile: currency %q must be 2 to 5 letters", s.Currency)
 	}
 	return nil
 }

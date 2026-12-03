@@ -77,6 +77,7 @@ func (a *agent) handlers() map[string]ipc.Handler {
 	a.settingsHandlers(h)
 	a.analysisHandlers(h)
 	a.postureHandlers(h)
+	a.reportHandlers(h)
 	return h
 }
 
