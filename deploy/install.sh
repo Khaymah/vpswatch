@@ -146,10 +146,15 @@ add_user() {
 	fi
 }
 
-OWN="-o root -g vpswatch"
-if [ -n "$DESTDIR" ]; then
-	OWN=""
-else
+install_owned() {
+	if [ -n "$DESTDIR" ]; then
+		install "$@"
+	else
+		install -o root -g vpswatch "$@"
+	fi
+}
+
+if [ -z "$DESTDIR" ]; then
 	add_group vpswatch
 	add_user vpswatch /var/lib/vpswatch
 	add_user vpswatch-web /var/lib/vpswatch-web
@@ -159,11 +164,11 @@ install -d "$DESTDIR$BIN_DIR"
 install -m 0755 "$SRC/vpswatch-agent" "$DESTDIR$BIN_DIR/vpswatch-agent"
 install -m 0755 "$SRC/vpswatch" "$DESTDIR$BIN_DIR/vpswatch"
 
-install -d -m 0750 $OWN "$DESTDIR/etc/vpswatch"
+install_owned -d -m 0750 "$DESTDIR/etc/vpswatch"
 CONFIG=$DESTDIR/etc/vpswatch/config.yaml
 NEW_CONFIG=0
 if [ ! -f "$CONFIG" ]; then
-	install -m 0640 $OWN "$DEPLOY/config.example.yaml" "$CONFIG"
+	install_owned -m 0640 "$DEPLOY/config.example.yaml" "$CONFIG"
 	NEW_CONFIG=1
 fi
 
