@@ -112,6 +112,9 @@ func ParsePGDatabases(b []byte) map[uint32]string {
 }
 
 func pgDatabaseNames(fsys DirFS, base string) map[uint32]string {
+	if _, err := fsys.Readlink(path.Join(path.Dir(base), path.Dir(pgCatalogFile))); err == nil {
+		return nil
+	}
 	f, err := openRegular(fsys.path(path.Join(path.Dir(base), pgCatalogFile)))
 	if err != nil {
 		return nil
@@ -196,6 +199,9 @@ func pgLogCandidates(fsys FS, dataDirs []string) []string {
 	}
 	best, bestAt := "", time.Time{}
 	for _, dir := range dirs {
+		if _, err := fsys.Readlink(dir); err == nil {
+			continue
+		}
 		entries, err := fsys.ReadDir(dir)
 		if err != nil {
 			continue
@@ -204,7 +210,7 @@ func pgLogCandidates(fsys FS, dataDirs []string) []string {
 			if n >= maxDBEntries {
 				break
 			}
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".log") {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".log") || e.Name() != model.PlainText(e.Name(), 120) {
 				continue
 			}
 			if fi, err := e.Info(); err == nil && fi.Mode().IsRegular() && fi.ModTime().After(bestAt) {
@@ -247,7 +253,7 @@ func PGSlowQueries(fsys DirFS, now time.Time, databases []model.Database) model.
 		}
 		out := ParsePGSlowLog(io.LimitReader(f, slowTailBytes), now, known)
 		_ = f.Close()
-		out.File = p
+		out.File = model.PlainText(p, 200)
 		return out
 	}
 	return model.SlowQueries{Databases: []model.SlowDatabase{}}

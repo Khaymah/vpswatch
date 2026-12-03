@@ -23,14 +23,18 @@ const (
 
 var (
 	phpSlowHeadRe  = regexp.MustCompile(`^\[(\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2})\]\s+\[pool [^\]]{1,64}\] pid \d+$`)
-	phpSlowFrameRe = regexp.MustCompile(`^\[0x[0-9a-fA-F]+\] ([A-Za-z_\\][A-Za-z0-9_\\:>-]{0,80}\(\)) /`)
+	phpSlowFrameRe = regexp.MustCompile(`^\[0x[0-9a-fA-F]+\] ([A-Za-z_\\][A-Za-z0-9_\\]{0,60}((::|->)[A-Za-z_][A-Za-z0-9_]{0,40})?\(\)) /`)
+	sharedWebRoots = map[string]bool{"/www/wwwroot": true, "/var/www": true, "/home": true, "/srv": true, "/opt": true, "/usr/share/nginx": true, "/var": true, "/www": true, "/usr": true}
 	PHPSlowLogs    = []string{"/www/server/php/*/var/log/slow.log", "/var/log/php-fpm/*slow.log", "/var/log/php*slow*.log"}
 )
 
 func underRoot(script string, roots []string) bool {
+	if strings.Contains(script, "/../") || strings.Contains(script, "/./") {
+		return false
+	}
 	for _, r := range roots {
 		r = strings.TrimSuffix(r, "/")
-		if len(r) > 3 && strings.HasPrefix(script, r+"/") {
+		if strings.Count(r, "/") >= 2 && !sharedWebRoots[r] && strings.HasPrefix(script, r+"/") {
 			return true
 		}
 	}

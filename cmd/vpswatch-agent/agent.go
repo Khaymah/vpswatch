@@ -49,9 +49,12 @@ type agent struct {
 	pendingSpike atomic.Pointer[analyze.SpikeConfig]
 	settingsMu   sync.Mutex
 	settingsRev  atomic.Uint64
-	layout       inventory.Layout
-	tailer       *accesslog.Tailer
-	eventCh      chan model.Event
+
+	analysisMu    sync.Mutex
+	analysisCache map[string]cachedAnalysis
+	layout        inventory.Layout
+	tailer        *accesslog.Tailer
+	eventCh       chan model.Event
 
 	localEventID atomic.Int64
 

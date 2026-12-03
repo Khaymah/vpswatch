@@ -183,7 +183,7 @@ func slowLogCandidates(fsys FS) []string {
 			if n >= maxDBEntries {
 				break
 			}
-			if !e.IsDir() && strings.HasSuffix(e.Name(), "-slow.log") {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), "-slow.log") && e.Name() == model.PlainText(e.Name(), 120) {
 				out = append(out, dir+"/"+e.Name())
 			}
 		}
@@ -216,7 +216,7 @@ func SlowQueries(fsys DirFS, now time.Time, databases []model.Database) model.Sl
 		}
 		out := ParseSlowLog(io.LimitReader(f, slowTailBytes), now, known)
 		_ = f.Close()
-		out.File = p
+		out.File = model.PlainText(p, 200)
 		return out
 	}
 	return model.SlowQueries{Databases: []model.SlowDatabase{}}

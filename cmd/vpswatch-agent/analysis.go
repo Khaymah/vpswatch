@@ -16,13 +16,15 @@ import (
 )
 
 const (
-	analysisWindow   = 7 * 24 * time.Hour
-	timelineLimit    = 60
-	maxSiteErrorLogs = 4
-	maxPHPSlowLogs   = 8
-	maxFDKindProcs   = 32
-	maxFDKindEntries = 4096
-	maxWatchedApps   = 200
+	analysisWindow    = 7 * 24 * time.Hour
+	timelineLimit     = 60
+	maxSiteErrorLogs  = 4
+	maxPHPSlowLogs    = 8
+	analysisCacheFor  = 20 * time.Second
+	maxCachedAnalyses = 64
+	maxFDKindProcs    = 32
+	maxFDKindEntries  = 4096
+	maxWatchedApps    = 200
 )
 
 var (
@@ -154,11 +156,30 @@ func (a *agent) eventsBetween(ctx context.Context, from, to time.Time, keep func
 	return out
 }
 
+type cachedAnalysis struct {
+	at  time.Time
+	out model.AppAnalysis
+}
+
 func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, error) {
 	app, ok := a.view.App(id)
 	if !ok {
 		return model.AppAnalysis{}, ipc.ErrNotFound
 	}
+	a.analysisMu.Lock()
+	defer a.analysisMu.Unlock()
+	if c, ok := a.analysisCache[id]; ok && time.Since(c.at) < analysisCacheFor {
+		return c.out, nil
+	}
+	out := a.buildAnalysis(ctx, app)
+	if a.analysisCache == nil || len(a.analysisCache) >= maxCachedAnalyses {
+		a.analysisCache = map[string]cachedAnalysis{}
+	}
+	a.analysisCache[id] = cachedAnalysis{at: time.Now(), out: out}
+	return out, nil
+}
+
+func (a *agent) buildAnalysis(ctx context.Context, app model.App) model.AppAnalysis {
 	now := time.Now()
 	snap := a.view.Snapshot()
 	in := analyze.AppAnalysisInput{Now: now, App: app, Procs: snap.Procs, Groups: snap.Groups, HostMemAvailBytes: snap.Host.Mem.AvailableBytes, FileAudit: a.view.FileAudit(), Traffic: a.appTraffic(app, now)}
@@ -189,7 +210,7 @@ func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, 
 			p.Sockets, p.Files, p.Pipes, p.FDKinds = k.Sockets, k.Files, k.Pipes, true
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (a *agent) appPHPSlow(app model.App, now time.Time) model.PHPSlow {

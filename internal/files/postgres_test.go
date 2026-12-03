@@ -146,3 +146,26 @@ func TestPGSlowQueries_PicksTheNewestLogNextToTheDataDir(t *testing.T) {
 		t.Errorf("no log: %+v", none)
 	}
 }
+
+func TestPGSlowQueries_ALinkedLogFolderIsNotFollowed(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "var/lib/pgsql/16/data")
+	elsewhere := filepath.Join(root, "var/log/other")
+	for _, d := range []string{data, elsewhere} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	line := now.Add(-time.Hour).UTC().Format(pgStamp) + ".000 UTC [1] app@shopdb LOG:  duration: 700.000 ms  statement: SELECT 1\n"
+	if err := os.WriteFile(filepath.Join(elsewhere, "x.log"), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(data, "log")); err != nil {
+		t.Fatal(err)
+	}
+	dbs := []model.Database{{Engine: enginePostgres, Name: "shopdb", Path: "/var/lib/pgsql/16/data/base/16388"}}
+	if got := PGSlowQueries(DirFS(root), now, dbs); got.Known {
+		t.Errorf("a log folder that is a link was read: %+v", got)
+	}
+}

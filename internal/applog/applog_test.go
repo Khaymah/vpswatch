@@ -192,9 +192,12 @@ func TestParsePHPSlow_CountsThisSitesRequestsAndTheFunctionTheyWaitedIn(t *testi
 		entry(4*time.Hour, "/www/wwwroot/other.example.org/index.php", "sleep()") +
 		entry(40*time.Hour, "/www/wwwroot/shop.example.com/index.php", "old_call()") +
 		entry(5*time.Hour, "/www/wwwroot/shop.example.com/index.php", "weird name with user@example.com()") +
-		entry(6*time.Hour, "/www/wwwroot/shop.example.com-evil/index.php", "evil()")
+		entry(6*time.Hour, "/www/wwwroot/shop.example.com-evil/index.php", "evil()") +
+		entry(7*time.Hour, "/www/wwwroot/shop.example.com/../other.example.org/index.php", "dotdot()") +
+		entry(8*time.Hour, "/www/wwwroot/shop.example.com/index.php", "a-->b()") +
+		entry(9*time.Hour, "/www/wwwroot/shop.example.com/index.php", `App\Http\Client->send()`)
 	got := ParsePHPSlow(strings.NewReader(log), now, []string{"/www/wwwroot/shop.example.com/"})
-	if !got.Known || got.Count24h != 4 || len(got.Top) != 2 || got.Top[0].Function != "curl_exec()" || got.Top[0].Count != 2 || got.Top[1].Function != "PDOStatement->execute()" {
+	if !got.Known || got.Count24h != 6 || len(got.Top) != 3 || got.Top[0].Function != "curl_exec()" || got.Top[0].Count != 2 || got.Top[1].Function != `App\Http\Client->send()` || got.Top[2].Function != "PDOStatement->execute()" {
 		t.Errorf("got %+v", got)
 	}
 	for _, f := range got.Top {
@@ -205,8 +208,11 @@ func TestParsePHPSlow_CountsThisSitesRequestsAndTheFunctionTheyWaitedIn(t *testi
 	if none := ParsePHPSlow(strings.NewReader(log), now, nil); none.Count24h != 0 {
 		t.Errorf("no site roots must match nothing: %+v", none)
 	}
+	if shared := ParsePHPSlow(strings.NewReader(log), now, []string{"/www/wwwroot", "/www"}); shared.Count24h != 0 {
+		t.Errorf("a folder shared by every site claimed their requests: %+v", shared)
+	}
 	merged := MergePHPSlow(got, got)
-	if merged.Count24h != 8 || merged.Top[0].Count != 4 {
+	if merged.Count24h != 12 || merged.Top[0].Count != 4 {
 		t.Errorf("merge %+v", merged)
 	}
 }
