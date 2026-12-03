@@ -1,0 +1,105 @@
+package classify
+
+import (
+	"testing"
+
+	"github.com/Khaymah/vpswatch/internal/model"
+)
+
+func TestParseSignatures_RejectsEmptyKind(t *testing.T) {
+	if _, err := ParseSignatures([]byte("signatures:\n  - comm: [x]\n")); err == nil {
+		t.Error("expected error")
+	}
+}
+
+func TestParseSignatures_RejectsNoPatterns(t *testing.T) {
+	if _, err := ParseSignatures([]byte("signatures:\n  - kind: x\n")); err == nil {
+		t.Error("expected error")
+	}
+}
+
+func TestDefaultSignatures_Load(t *testing.T) {
+	if len(DefaultSignatures()) < 10 {
+		t.Error("default signatures too few")
+	}
+}
+
+func TestMatcher_Match_Table(t *testing.T) {
+	m := NewMatcher(DefaultSignatures())
+	cases := []struct {
+		name string
+		s    Subject
+		want model.Kind
+		min  float32
+	}{
+		{"nginx under unit", Subject{Unit: "nginx.service", Exe: "/usr/sbin/nginx", Comm: "nginx"}, "nginx", 1},
+		{"nginx without systemd", Subject{Exe: "/usr/sbin/nginx", Comm: "nginx"}, "nginx", 0.6},
+		{"postgres child", Subject{Unit: "postgresql@16-main.service", Exe: "/usr/lib/postgresql/16/bin/postgres", Comm: "postgres"}, "postgresql", 0.6},
+		{"node app in custom unit", Subject{Unit: "api.service", Exe: "/usr/bin/node", Comm: "node"}, "node", 1},
+		{"unknown binary", Subject{Unit: "foo.service", Exe: "/opt/foo/foo", Comm: "foo"}, model.KindUnknown, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			k, conf := m.Match(c.s)
+			if k != c.want || conf < c.min {
+				t.Errorf("got %s %.2f", k, conf)
+			}
+		})
+	}
+}
+
+func TestKeyFor_Table(t *testing.T) {
+	cases := []struct {
+		p       model.Proc
+		key     string
+		hasUnit bool
+	}{
+		{model.Proc{IsKernelThread: true}, KernelGroupKey, false},
+		{model.Proc{CgroupPath: "/system.slice/nginx.service", Exe: "/usr/sbin/nginx"}, "nginx.service", true},
+		{model.Proc{CgroupPath: "/user.slice/user-1000.slice/session-3.scope"}, "session-3.scope", true},
+		{model.Proc{CgroupPath: "/system.slice/docker-ab.scope/init"}, "docker-ab.scope", true},
+		{model.Proc{CgroupPath: "/", Exe: "/usr/bin/app"}, "exe:/usr/bin/app", false},
+		{model.Proc{Comm: "zombie"}, "comm:zombie", false},
+	}
+	for _, c := range cases {
+		key, unit, _ := KeyFor(c.p)
+		if key != c.key || (unit != "") != c.hasUnit {
+			t.Errorf("%+v: got %q unit=%q", c.p, key, unit)
+		}
+	}
+}
+
+func TestGrouper_Group_UsesCgroupAccounting(t *testing.T) {
+	procs := []model.Proc{
+		{Key: model.ProcKey{PID: 812}, Comm: "nginx", Exe: "/usr/sbin/nginx", CgroupPath: "/system.slice/nginx.service", CPUPct: 1, RSSBytes: 100, PSSBytes: 50, Ports: []uint16{443, 80}},
+		{Key: model.ProcKey{PID: 813}, Comm: "nginx", Exe: "/usr/sbin/nginx", CgroupPath: "/system.slice/nginx.service", CPUPct: 2, RSSBytes: 200, PSSBytes: 70, Ports: []uint16{80}},
+		{Key: model.ProcKey{PID: 900}, Comm: "app", Exe: "/opt/app", CgroupPath: "/", CPUPct: 30, RSSBytes: 1000},
+		{Key: model.ProcKey{PID: 2}, Comm: "kthreadd", IsKernelThread: true, CPUPct: 0.5},
+	}
+	cgroups := []model.Cgroup{{Path: "/system.slice/nginx.service", CPUPct: 7, Mem: model.MemBreakdown{AnonBytes: 4096, FileBytes: 8192}}}
+	groups := New(DefaultSignatures()).Group(procs, cgroups)
+	if len(groups) != 3 {
+		t.Fatalf("got %d groups", len(groups))
+	}
+	if groups[0].Key != "exe:/opt/app" || groups[0].CPUPct != 30 || groups[0].Mem.AnonBytes != 1000 {
+		t.Errorf("exe group %+v", groups[0])
+	}
+	ng := groups[1]
+	if ng.Key != "nginx.service" || ng.CPUPct != 7 || ng.Mem.AnonBytes != 4096 || ng.Mem.PSSBytes != 120 || ng.Kind != "nginx" || len(ng.Procs) != 2 {
+		t.Errorf("nginx group %+v", ng)
+	}
+	if len(ng.Ports) != 2 || ng.Ports[0] != 80 || ng.Ports[1] != 443 {
+		t.Errorf("ports %v", ng.Ports)
+	}
+	if groups[2].Kind != model.KindKernel {
+		t.Errorf("kernel group %+v", groups[2])
+	}
+}
+
+func TestGrouper_Group_SessionScopeKind(t *testing.T) {
+	procs := []model.Proc{{Comm: "bash", Exe: "/usr/bin/bash", CgroupPath: "/user.slice/user-0.slice/session-1.scope"}}
+	g := New(DefaultSignatures()).Group(procs, nil)
+	if g[0].Kind != model.KindUserSession {
+		t.Errorf("got %s", g[0].Kind)
+	}
+}
