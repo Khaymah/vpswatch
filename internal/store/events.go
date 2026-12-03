@@ -28,9 +28,9 @@ func (s *Store) SavePathSizes(ctx context.Context, at time.Time, paths []model.P
 	})
 }
 
-func (s *Store) PathSizesSince(ctx context.Context, since time.Time) (map[string]uint64, error) {
+func (s *Store) PathSizesBetween(ctx context.Context, from, to time.Time) (map[string]uint64, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT p.path, p.bytes FROM path_sizes p
-JOIN (SELECT path, MIN(day) AS day FROM path_sizes WHERE day >= ? GROUP BY path) first ON first.path = p.path AND first.day = p.day`, dayOf(since))
+JOIN (SELECT path, MIN(day) AS day FROM path_sizes WHERE day >= ? AND day <= ? GROUP BY path) first ON first.path = p.path AND first.day = p.day`, dayOf(from), dayOf(to))
 	if err != nil {
 		return nil, fmt.Errorf("store: query path sizes: %w", err)
 	}
@@ -47,12 +47,20 @@ JOIN (SELECT path, MIN(day) AS day FROM path_sizes WHERE day >= ? GROUP BY path)
 	return out, rows.Err()
 }
 
-func (s *Store) InsertEvent(ctx context.Context, e model.Event) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO events (at, kind, severity, group_key, path, detail) VALUES (?, ?, ?, ?, ?, ?)`, e.At.Unix(), e.Kind, e.Severity, e.GroupKey, e.Path, e.Detail)
-	if err != nil {
-		return 0, fmt.Errorf("store: insert event: %w", err)
-	}
-	return res.LastInsertId()
+func (s *Store) InsertEvents(ctx context.Context, events []model.Event) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		for i := range events {
+			e := &events[i]
+			res, err := tx.ExecContext(ctx, `INSERT INTO events (at, kind, severity, group_key, path, detail) VALUES (?, ?, ?, ?, ?, ?)`, e.At.Unix(), e.Kind, e.Severity, e.GroupKey, e.Path, e.Detail)
+			if err != nil {
+				return fmt.Errorf("store: insert event: %w", err)
+			}
+			if e.ID, err = res.LastInsertId(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model.Event, error) {
