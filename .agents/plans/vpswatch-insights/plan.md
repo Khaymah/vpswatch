@@ -58,8 +58,8 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [x] one line on the laptop (PowerShell and sh): downloads the CLI for the OS, verifies its signature, puts it on PATH
 - [x] `vpswatch setup` wizard (English prompts for now: Arabic renders unreliably in Windows terminals; the Arabic part is the dashboard): asks server address and user; tests SSH; if there is no key, creates one and installs it after one password prompt; runs the server installer over SSH; saves the server as a profile
 - [x] after setup: `vpswatch` alone opens the dashboard of the default server; desktop/start-menu shortcut on Windows and macOS; `vpswatch servers` lists/adds/removes profiles
-- [ ] first-open onboarding in the dashboard (5 questions): language; confirm detected panel and apps; name projects (group apps by client); where to notify + send a test; weekly report day
-- [ ] server-only path for panel users: one line in the panel terminal installs and prints what to run on the laptop
+- [x] server-only path for panel users: one line in the panel terminal installs and prints what to run on the laptop
+- [x] security review of B and S (2026-12-03): 2 High, 5 Medium fixed with tests; accepted risks recorded in ADR-0004
 
 ## Release 0.3 "أعرف السبب وأُبلَّغ"
 
@@ -86,6 +86,7 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [ ] weekly digest in Arabic: حالة السيرفر، أهم 3 مشاكل، ما كبر هذا الأسبوع، ما يمكن حذفه، توقع السعة
 
 ### W. Settings from the dashboard (ADR-0005)
+- [ ] first-open onboarding in the dashboard (5 questions): language; confirm detected panel and apps; name projects (group apps by client); where to notify + send a test; weekly report day (moved from 0.2: every answer but the language needs the write path)
 - [ ] agent-owned settings file layered over /etc/vpswatch/config.yaml; every change validated by the same config.Validate, applied live when possible, with "يحتاج إعادة تشغيل" when not
 - [ ] all settings editable, in plain Arabic with defaults and help; the few that need root (listen address, TLS, sockets) show the exact command instead of failing silently
 - [ ] secrets (webhook URLs, bot credentials) are write-only: stored 0600 by the agent, never returned by the API, shown as "مضبوط"
