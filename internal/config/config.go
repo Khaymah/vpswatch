@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
+	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -79,11 +82,122 @@ type Spike struct {
 }
 
 type Web struct {
-	SocketPath       string        `yaml:"socket_path" json:"socket_path"`
-	LaunchSocketPath string        `yaml:"launch_socket_path" json:"launch_socket_path"`
-	SocketGroup      string        `yaml:"socket_group" json:"socket_group"`
-	SessionIdle      time.Duration `yaml:"session_idle" json:"session_idle_ns"`
-	TokenTTL         time.Duration `yaml:"token_ttl" json:"token_ttl_ns"`
+	SocketPath        string        `yaml:"socket_path" json:"socket_path"`
+	LaunchSocketPath  string        `yaml:"launch_socket_path" json:"launch_socket_path"`
+	SocketGroup       string        `yaml:"socket_group" json:"socket_group"`
+	SessionIdle       time.Duration `yaml:"session_idle" json:"session_idle_ns"`
+	TokenTTL          time.Duration `yaml:"token_ttl" json:"token_ttl_ns"`
+	Listen            string        `yaml:"listen" json:"listen"`
+	PublicURL         string        `yaml:"public_url" json:"public_url"`
+	TrustedProxies    []string      `yaml:"trusted_proxies" json:"trusted_proxies"`
+	AllowPlainHTTP    bool          `yaml:"allow_plain_http" json:"allow_plain_http"`
+	TLS               TLS           `yaml:"tls" json:"tls"`
+	LoginTTL          time.Duration `yaml:"login_ttl" json:"login_ttl_ns"`
+	RemoteSessionIdle time.Duration `yaml:"remote_session_idle" json:"remote_session_idle_ns"`
+	SessionMax        time.Duration `yaml:"session_max" json:"session_max_ns"`
+}
+
+type TLS struct {
+	ACMEDomain   string `yaml:"acme_domain" json:"acme_domain"`
+	ACMEEmail    string `yaml:"acme_email" json:"acme_email"`
+	ACMECacheDir string `yaml:"acme_cache_dir" json:"acme_cache_dir"`
+	CertFile     string `yaml:"cert_file" json:"cert_file"`
+	KeyFile      string `yaml:"key_file" json:"key_file"`
+}
+
+func (t TLS) Enabled() bool { return t.ACMEDomain != "" || t.CertFile != "" || t.KeyFile != "" }
+
+func (w Web) Remote() bool { return w.Listen != "" }
+
+func (w Web) Mode() string {
+	switch {
+	case !w.Remote():
+		return "ssh"
+	case w.TLS.Enabled():
+		return "direct"
+	case isLoopbackListen(w.Listen):
+		return "proxy"
+	}
+	return "private"
+}
+
+func isLoopbackListen(listen string) bool {
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
+}
+
+func (w Web) validate() error {
+	if w.LoginTTL < 30*time.Second || w.LoginTTL > time.Hour {
+		return errors.New("config: web.login_ttl must be between 30s and 1h")
+	}
+	if w.RemoteSessionIdle <= 0 || w.SessionMax < w.RemoteSessionIdle || w.SessionMax < w.SessionIdle {
+		return errors.New("config: web.session_max must be >= session_idle and remote_session_idle, and both positive")
+	}
+	for _, p := range w.TrustedProxies {
+		if _, err := parsePrefix(p); err != nil {
+			return fmt.Errorf("config: web.trusted_proxies: %q is not an IP or CIDR", p)
+		}
+	}
+	if !w.Remote() {
+		return nil
+	}
+	if _, _, err := net.SplitHostPort(w.Listen); err != nil {
+		return fmt.Errorf("config: web.listen %q must be host:port", w.Listen)
+	}
+	u, err := url.Parse(w.PublicURL)
+	if w.PublicURL == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.User != nil {
+		return errors.New("config: web.public_url is required when web.listen is set, as http(s)://host[:port] with no path")
+	}
+	t := w.TLS
+	if t.ACMEDomain != "" && (t.CertFile != "" || t.KeyFile != "") {
+		return errors.New("config: web.tls: use acme_domain or cert_file/key_file, not both")
+	}
+	if (t.CertFile == "") != (t.KeyFile == "") {
+		return errors.New("config: web.tls needs both cert_file and key_file")
+	}
+	if t.Enabled() && u.Scheme != "https" {
+		return errors.New("config: web.public_url must be https when web.tls is set")
+	}
+	if t.ACMEDomain != "" {
+		if _, port, _ := net.SplitHostPort(w.Listen); port != "443" {
+			return errors.New("config: web.tls.acme_domain needs web.listen on port 443")
+		}
+		if u.Hostname() != t.ACMEDomain {
+			return errors.New("config: web.public_url host must equal web.tls.acme_domain")
+		}
+	}
+	if !t.Enabled() && !isLoopbackListen(w.Listen) && !w.AllowPlainHTTP {
+		return errors.New("config: refusing plain HTTP on a non-loopback address; set web.tls, listen on 127.0.0.1 behind a TLS proxy, or set web.allow_plain_http: true for a private network such as Tailscale")
+	}
+	return nil
+}
+
+func parsePrefix(s string) (netip.Prefix, error) {
+	if p, err := netip.ParsePrefix(s); err == nil {
+		return p.Masked(), nil
+	}
+	a, err := netip.ParseAddr(s)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	return netip.PrefixFrom(a, a.BitLen()), nil
+}
+
+func (w Web) TrustedPrefixes() []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range w.TrustedProxies {
+		if pp, err := parsePrefix(p); err == nil {
+			out = append(out, pp)
+		}
+	}
+	return out
 }
 
 func Default() Config {
@@ -107,11 +221,15 @@ func Default() Config {
 			Recover:       10 * time.Second,
 		},
 		Web: Web{
-			SocketPath:       "/run/vpswatch/web.sock",
-			LaunchSocketPath: "/run/vpswatch/launch.sock",
-			SocketGroup:      "vpswatch",
-			SessionIdle:      15 * time.Minute,
-			TokenTTL:         60 * time.Second,
+			SocketPath:        "/run/vpswatch/web.sock",
+			LaunchSocketPath:  "/run/vpswatch/launch.sock",
+			SocketGroup:       "vpswatch",
+			SessionIdle:       15 * time.Minute,
+			TokenTTL:          60 * time.Second,
+			LoginTTL:          10 * time.Minute,
+			RemoteSessionIdle: time.Hour,
+			SessionMax:        12 * time.Hour,
+			TLS:               TLS{ACMECacheDir: "/var/lib/vpswatch-web/acme"},
 		},
 		Store: Store{
 			Path:            "/var/lib/vpswatch/vpswatch.db",
@@ -173,5 +291,5 @@ func (c Config) Validate() error {
 	case c.Alerts.Telegram.Enabled && !strings.HasPrefix(c.Alerts.Telegram.APIURL, "https://"):
 		return errors.New("config: alerts.telegram.api_url must use https")
 	}
-	return nil
+	return c.Web.validate()
 }
