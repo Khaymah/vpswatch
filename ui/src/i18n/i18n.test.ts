@@ -32,6 +32,12 @@ describe("string tables", () => {
     expect(ar["state.app.stopped"]).toBe("متوقف");
     expect(ar["state.app.failed"]).toBe("فشل");
     expect(ar["state.app.broken"]).toBe("موقع بلا تطبيق");
+    expect(ar["event.agent_started"]).toBe("بدأ برنامج المراقبة");
+    expect(ar["state.agentDown"]).toBe("برنامج المراقبة لا يستجيب");
+    expect(ar["settings.agent"]).toBe("برنامج المراقبة");
+  });
+  it("never uses the unexplained word for the agent", () => {
+    for (const [k, v] of Object.entries(ar)) expect(v, k).not.toContain("وكيل");
   });
 });
 

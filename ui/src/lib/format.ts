@@ -1,4 +1,4 @@
-import { countForm, iso, locale, t, type Key } from "../i18n";
+import { countForm, getLang, iso, locale, t, type Key } from "../i18n";
 import type { CPUBreakdown, Incident } from "./types";
 
 const UNITS = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -131,8 +131,11 @@ export function uptime(isoTime: string): string {
   if (isZeroTime(isoTime)) return t("rel.unknown");
   const s = Math.max(0, Math.round((Date.now() - new Date(isoTime).getTime()) / 1000));
   const d = Math.floor(s / 86400);
-  if (d >= 1) return iso(`${d}d ${Math.floor((s % 86400) / 3600)}h`);
-  return durationSec(s);
+  if (d < 1) return durationSec(s);
+  const h = Math.floor((s % 86400) / 3600);
+  const days = t(`rel.uptime.day.${countForm(d)}` as Key, { n: d });
+  if (h === 0 && getLang() === "ar") return days;
+  return `${days}${t("rel.uptime.and")}${t(`rel.uptime.hour.${countForm(h)}` as Key, { n: h })}`;
 }
 
 export function since(isoTime: string, exact: boolean, now = Date.now()): string {

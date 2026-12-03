@@ -148,7 +148,7 @@ export function Settings() {
   return (
     <>
       <div className="note">
-        <b>{t("settings.readonly")}</b> {t("settings.intro")}
+        {t("settings.intro")}
         <br />
         {t("settings.edit", { file: "/etc/vpswatch/config.yaml", svc: "vpswatch-agent" })}
       </div>

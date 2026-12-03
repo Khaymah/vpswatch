@@ -9,6 +9,7 @@ import { Link, useSearchParam } from "../lib/router";
 import { dataOf } from "../lib/feed";
 import { useApp, useOverview, useStatus } from "../lib/hooks";
 import { insightsForApp } from "../lib/insights";
+import { describeCron } from "../lib/cron";
 import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
 import { t, type Key } from "../i18n";
 import type { App, AppDomain } from "../lib/types";
@@ -151,12 +152,24 @@ function Detail({ app }: { app: App }) {
           <p className="row-meta">{t("app.cronNone")}</p>
         ) : (
           <ul className="plain-list">
-            {cron.map((c, i) => (
-              <li key={i}>
-                <Ltr className="mono">{c.schedule}</Ltr>
-                <Ltr className="mono wrap-text">{c.command}</Ltr>
-              </li>
-            ))}
+            {cron.map((c, i) => {
+              const sentence = describeCron(c.schedule);
+              return (
+                <li key={i}>
+                  <span className="cron-when">
+                    {sentence ? (
+                      <>
+                        <span>{sentence}</span>
+                        <Ltr className="mono cron-raw">{c.schedule}</Ltr>
+                      </>
+                    ) : (
+                      <Ltr className="mono">{c.schedule}</Ltr>
+                    )}
+                  </span>
+                  <Ltr className="mono wrap-text">{c.command}</Ltr>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Section>

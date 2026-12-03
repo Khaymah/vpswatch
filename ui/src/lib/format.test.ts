@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { afterEach, beforeEach } from "vitest";
-import { setLang } from "../i18n";
-import { bytes, durNs, futureSpan, isZeroTime, rate, relative, since, until } from "./format";
+import { iso, setLang } from "../i18n";
+import { bytes, durNs, futureSpan, isZeroTime, rate, relative, since, until, uptime } from "./format";
 
 describe("bytes", () => {
   it("handles zero, negative and NaN", () => {
@@ -104,5 +104,22 @@ describe("since", () => {
     expect(since("2026-12-01T12:00:00Z", true, now)).toBe("2d ago");
     expect(since("2026-12-01T12:00:00Z", false, now)).toBe("2d ago or longer");
     expect(since("0001-01-01T00:00:00Z", true, now)).toBe("unknown");
+  });
+});
+
+describe("uptime", () => {
+  const ago = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
+  afterEach(() => setLang("en"));
+  it("keeps the compact form in english", () => {
+    setLang("en");
+    expect(uptime(ago(32 * 86400 + 14 * 3600 + 120))).toBe("32d 14h");
+  });
+  it("spells days and hours in arabic", () => {
+    setLang("ar");
+    expect(uptime(ago(32 * 86400 + 14 * 3600 + 120))).toBe(`${iso("32")} يوماً و${iso("14")} ساعة`);
+    expect(uptime(ago(1 * 86400 + 3600 + 120))).toBe("يوم وساعة");
+    expect(uptime(ago(2 * 86400 + 2 * 3600 + 120))).toBe("يومان وساعتان");
+    expect(uptime(ago(5 * 86400 + 3 * 3600 + 120))).toBe(`${iso("5")} أيام و${iso("3")} ساعات`);
+    expect(uptime(ago(7 * 86400 + 120))).toBe(`${iso("7")} أيام`);
   });
 });

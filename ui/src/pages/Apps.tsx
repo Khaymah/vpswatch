@@ -5,7 +5,7 @@ import { Track } from "../components/Parts";
 import { Link } from "../lib/router";
 import { useApps } from "../lib/hooks";
 import { appLink } from "../lib/nav";
-import { isZeroTime, pct, relative } from "../lib/format";
+import { count, isZeroTime, pct, relative } from "../lib/format";
 import { dataOf } from "../lib/feed";
 import { locale, t, type Key } from "../i18n";
 import { FILTERS, RANK, matchesFilter, matchesQuery, type Filter } from "../lib/apps";
@@ -28,7 +28,7 @@ function Row({ app }: { app: App }) {
       <Link to={appLink(app.id)} className="app-row" aria-label={t("apps.open", { name: app.name })}>
         <span className="app-name">
           <Ltr className="app-name-text">{app.name}</Ltr>
-          <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>
+          {!(app.kind === "site" && app.state === "broken") && <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>}
         </span>
         <span className="app-state">
           <StateBadge app={app} />
@@ -82,11 +82,14 @@ export function Apps() {
       <div className="toolbar">
         <input className="search" type="search" placeholder={t("apps.search")} aria-label={t("apps.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="chips" role="group" aria-label={t("apps.filter")}>
-          {FILTERS.map((f) => (
-            <button key={f} type="button" className="chip" aria-pressed={f === filter} onClick={() => setFilter(f)}>
-              {t(`apps.f.${f}` as Key)}
-            </button>
-          ))}
+          {FILTERS.map((f) => {
+            const n = all.filter((a) => matchesFilter(a, f)).length;
+            return (
+              <button key={f} type="button" className="chip" data-empty={n === 0} aria-pressed={f === filter} onClick={() => setFilter(f)}>
+                {t(`apps.f.${f}` as Key)} <span className="num">({count(n)})</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       <Async state={state} isEmpty={(l) => l.length === 0} emptyTitle={t("apps.empty")} emptyHint={t("apps.emptyHint")} skeletonHeight={320}>

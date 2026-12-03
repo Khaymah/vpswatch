@@ -120,9 +120,10 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
               {[0, yMax / 2, yMax].map((v) => (
                 <text key={v} x={M.l - 6} y={y(v) + 3} textAnchor="end">{`${Math.round(v)}%`}</text>
               ))}
-              {ticks.map((tick) => (
+              {ticks.filter((tick) => x(tick.t) < M.l + plotW - 44).map((tick) => (
                 <text key={tick.t} x={x(tick.t)} y={HEIGHT - 6} textAnchor="middle">{tick.label}</text>
               ))}
+              <text x={M.l + plotW} y={HEIGHT - 6} textAnchor="end">{t("chart.now")}</text>
             </g>
             {hb && <line x1={x(hb.t)} x2={x(hb.t)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}
             <rect x={M.l} y={M.t} width={plotW} height={plotH} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />

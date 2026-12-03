@@ -135,7 +135,7 @@
   color: var(--text-secondary);
 }
 
-:where(a, button, input, [tabindex]):focus-visible {
+:where(a, button, input, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent-blue);
   outline-offset: 2px;
 }

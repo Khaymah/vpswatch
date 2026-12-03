@@ -4,13 +4,14 @@ import { useEvents } from "../lib/hooks";
 import { relative } from "../lib/format";
 import { t } from "../i18n";
 
-export function EventsTimeline({ limit = 8, detail = true }: { limit?: number; detail?: boolean }) {
+export function EventsTimeline({ limit = 8, detail = true, exclude = [] }: { limit?: number; detail?: boolean; exclude?: string[] }) {
   const events = useEvents("24h", 50);
   return (
-    <Async state={events} isEmpty={(l) => l.length === 0} emptyTitle={t("home.recentEmpty")} emptyHint={t("home.recentEmptyHint")} skeletonHeight={200}>
+    <Async state={events} isEmpty={(l) => l.every((e) => exclude.includes(e.kind))} emptyTitle={t("home.recentEmpty")} emptyHint={t("home.recentEmptyHint")} skeletonHeight={200}>
       {(list) => (
         <ol className="timeline">
-          {[...list]
+          {list
+            .filter((e) => !exclude.includes(e.kind))
             .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
             .slice(0, limit)
             .map((e) => (

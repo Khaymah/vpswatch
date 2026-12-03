@@ -29,12 +29,13 @@ interface Props {
   fixedMax?: number;
   minMax?: number;
   minMaxRight?: number;
+  fitY?: boolean;
   label: string;
   guide?: { value: number; label: string };
   windows?: Win[];
 }
 
-export function SeriesChart({ lines, windowMs, to, format, formatRight, height = 170, fixedMax, minMax = 0, minMaxRight = 0, label, guide, windows = [] }: Props) {
+export function SeriesChart({ lines, windowMs, to, format, formatRight, height = 170, fixedMax, minMax = 0, minMaxRight = 0, fitY = false, label, guide, windows = [] }: Props) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const hasRight = lines.some((l) => l.axis === "right");
@@ -48,11 +49,16 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
   const peakOf = (side: "left" | "right") => series.filter((s) => (s.axis === "right") === (side === "right")).reduce((m, s) => Math.max(m, ...s.b.map((p) => p.v)), side === "left" ? (guide?.value ?? 0) : 0);
   const peakL = peakOf("left");
   const peakR = peakOf("right");
-  const maxL = fixedMax ?? Math.max(minMax, niceCeil(peakL * 1.05));
+  const lowL = Math.min(...series.filter((s) => s.axis !== "right").flatMap((s) => s.b.map((p) => p.v)), peakL);
+  const spread = peakL - lowL;
+  const pad = spread > 0 ? spread * 0.1 : peakL * 0.1 || 1;
+  const minL = fitY ? Math.max(0, lowL - pad) : 0;
+  const maxL = fitY ? peakL + pad : (fixedMax ?? Math.max(minMax, niceCeil(peakL * 1.05)));
   const maxR = Math.max(minMaxRight, niceCeil(peakR * 1.05));
   const fmtR = formatRight ?? format;
   const x = (tm: number) => M.l + ((tm - from) / windowMs) * plotW;
-  const yL = (v: number) => M.t + plotH - (Math.min(v, maxL) / maxL) * plotH;
+  const yL = (v: number) => M.t + plotH - ((Math.min(Math.max(v, minL), maxL) - minL) / (maxL - minL)) * plotH;
+  const tickL = (f: number) => minL + (maxL - minL) * f;
   const yR = (v: number) => M.t + plotH - (Math.min(v, maxR) / maxR) * plotH;
   const yFor = (axis?: "left" | "right") => (axis === "right" ? yR : yL);
   const ticks = timeTicks(from, to, plotW);
@@ -105,7 +111,7 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
           <svg viewBox={`0 0 ${width} ${height}`} style={{ height }} role="img" aria-label={`${label}, peak ${peakText}`}>
             <g className="chart-grid">
               {[0, 0.5, 1].map((f) => (
-                <line key={f} x1={M.l} x2={M.l + plotW} y1={yL(maxL * f)} y2={yL(maxL * f)} />
+                <line key={f} x1={M.l} x2={M.l + plotW} y1={yL(tickL(f))} y2={yL(tickL(f))} />
               ))}
             </g>
             {windows.map((w) => {
@@ -129,11 +135,12 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
               if (s.b.length < 1) return null;
               const y = yFor(s.axis);
               const pts = s.b.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`);
+              const base = s.axis === "right" ? 0 : minL;
               const first = s.b[0]!;
               const lastP = s.b[s.b.length - 1]!;
               return (
                 <g key={s.key}>
-                  {s.area && s.b.length > 1 && <path d={`M${pts.join("L")}L${x(lastP.t).toFixed(1)},${y(0)}L${x(first.t).toFixed(1)},${y(0)}Z`} fill={s.color} opacity={0.2} />}
+                  {s.area && s.b.length > 1 && <path d={`M${pts.join("L")}L${x(lastP.t).toFixed(1)},${y(base)}L${x(first.t).toFixed(1)},${y(base)}Z`} fill={s.color} opacity={0.2} />}
                   {s.b.length > 1 ? <path d={`M${pts.join("L")}`} fill="none" stroke={s.color} strokeWidth={1.6} /> : <circle cx={x(first.t)} cy={y(first.v)} r={2.5} fill={s.color} />}
                 </g>
               );
@@ -141,15 +148,16 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
             <g className="chart-axis">
               {hasLeft &&
                 [0, 0.5, 1].map((f) => (
-                  <text key={`l${f}`} x={M.l - 6} y={yL(maxL * f) + 3} textAnchor="end">{format(maxL * f)}</text>
+                  <text key={`l${f}`} x={M.l - 6} y={yL(tickL(f)) + 3} textAnchor="end">{format(tickL(f))}</text>
                 ))}
               {hasRight &&
                 [0, 0.5, 1].map((f) => (
                   <text key={`r${f}`} x={M.l + plotW + 6} y={yR(maxR * f) + 3} textAnchor="start">{fmtR(maxR * f)}</text>
                 ))}
-              {ticks.map((tk) => (
+              {ticks.filter((tk) => x(tk.t) < M.l + plotW - 44).map((tk) => (
                 <text key={tk.t} x={x(tk.t)} y={height - 6} textAnchor="middle">{tk.label}</text>
               ))}
+              <text x={M.l + plotW} y={height - 6} textAnchor="end">{t("chart.now")}</text>
             </g>
             {hovered && ht !== undefined && <line x1={x(ht)} x2={x(ht)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}
             <rect x={M.l} y={M.t} width={plotW} height={plotH} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />

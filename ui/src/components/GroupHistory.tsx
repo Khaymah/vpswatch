@@ -17,7 +17,7 @@ function Charts({ series, range }: { series: GroupSeries; range: Range }) {
       <h4 className="section-title">{t("app.historyCpu")}</h4>
       <SeriesChart lines={[{ key: "cpu", label: t("app.historyCpu"), color: "var(--cat-cpu)", data: cpu, area: true }]} windowMs={RANGE_MS[range]} to={to} format={(v) => pct(v)} height={140} label={t("app.historyCpu")} />
       <h4 className="section-title">{t("app.historyMem")}</h4>
-      <SeriesChart lines={[{ key: "anon", label: t("app.historyMem"), color: "var(--cat-mem)", data: anon, area: true }]} windowMs={RANGE_MS[range]} to={to} format={bytes} height={140} label={t("app.historyMem")} />
+      <SeriesChart lines={[{ key: "anon", label: t("app.historyMem"), color: "var(--cat-mem)", data: anon, area: true }]} windowMs={RANGE_MS[range]} to={to} format={bytes} height={140} fitY label={t("app.historyMem")} />
     </>
   );
 }

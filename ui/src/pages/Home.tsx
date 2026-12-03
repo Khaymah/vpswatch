@@ -214,7 +214,7 @@ export function Home() {
           </Link>
         </div>
         <div className="plain-card surface-card">
-          <EventsTimeline detail={lang === "en"} />
+          <EventsTimeline detail={lang === "en"} exclude={["agent_started"]} />
         </div>
       </section>
       <Fyi all={infoInsights(insights)} />
