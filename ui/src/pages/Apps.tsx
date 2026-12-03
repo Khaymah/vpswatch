@@ -7,7 +7,7 @@ import { useApps } from "../lib/hooks";
 import { appLink } from "../lib/nav";
 import { isZeroTime, pct, relative } from "../lib/format";
 import { dataOf } from "../lib/feed";
-import { t, type Key } from "../i18n";
+import { locale, t, type Key } from "../i18n";
 import { FILTERS, RANK, matchesFilter, matchesQuery, type Filter } from "../lib/apps";
 import type { App, AppState } from "../lib/types";
 
@@ -21,7 +21,7 @@ export function StateBadge({ app }: { app: App }) {
   );
 }
 
-function Row({ app, max }: { app: App; max: number }) {
+function Row({ app }: { app: App }) {
   const used = isZeroTime(app.last_used_at) ? t("apps.never") : relative(app.last_used_at);
   return (
     <li>
@@ -36,7 +36,7 @@ function Row({ app, max }: { app: App; max: number }) {
         </span>
         <span className="app-last">{used}</span>
         <span className="app-share">
-          <Track value={max > 0 ? (app.mem_share_pct / max) * 100 : 0} color="var(--cat-mem)" label={`${app.name} ${pct(app.mem_share_pct)}`} />
+          <Track value={app.mem_share_pct} color="var(--cat-mem)" label={`${app.name} ${pct(app.mem_share_pct)}`} />
           <output className="num">{pct(app.mem_share_pct)}</output>
         </span>
       </Link>
@@ -45,7 +45,6 @@ function Row({ app, max }: { app: App; max: number }) {
 }
 
 function List({ apps }: { apps: App[] }) {
-  const max = Math.max(0, ...apps.map((a) => a.mem_share_pct));
   return (
     <ul className="app-list">
       <li className="app-head" aria-hidden="true">
@@ -55,7 +54,7 @@ function List({ apps }: { apps: App[] }) {
         <span>{t("apps.colMem")}</span>
       </li>
       {apps.map((a) => (
-        <Row key={a.id} app={a} max={max} />
+        <Row key={a.id} app={a} />
       ))}
     </ul>
   );
@@ -71,7 +70,7 @@ export function Apps() {
     () =>
       all
         .filter((a) => matchesFilter(a, filter) && matchesQuery(a, query))
-        .sort((a, b) => RANK[a.state] - RANK[b.state] || a.name.localeCompare(b.name)),
+        .sort((a, b) => RANK[a.state] - RANK[b.state] || a.name.localeCompare(b.name, locale())),
     [all, filter, query],
   );
   const mine = shown.filter((a) => !a.system);

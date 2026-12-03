@@ -4,7 +4,7 @@ import { useEvents } from "../lib/hooks";
 import { relative } from "../lib/format";
 import { t } from "../i18n";
 
-export function EventsTimeline({ limit = 8 }: { limit?: number }) {
+export function EventsTimeline({ limit = 8, detail = true }: { limit?: number; detail?: boolean }) {
   const events = useEvents("24h", 50);
   return (
     <Async state={events} isEmpty={(l) => l.length === 0} emptyTitle={t("home.recentEmpty")} emptyHint={t("home.recentEmptyHint")} skeletonHeight={200}>
@@ -22,7 +22,7 @@ export function EventsTimeline({ limit = 8 }: { limit?: number }) {
                     <span className="tl-kind">{kindLabel(e.kind)}</span>
                     <span className="row-meta">{relative(e.at)}</span>
                   </div>
-                  <p className="tl-detail"><EventDetail e={e} /></p>
+                  {detail && <p className="tl-detail"><EventDetail e={e} /></p>}
                   {(e.group_key || e.path) && <p className="row-meta"><EventTarget e={e} /></p>}
                 </div>
               </li>

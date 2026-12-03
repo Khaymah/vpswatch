@@ -53,7 +53,7 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
                 </button>
                 <span className="cell-sub">
                   <KindTag kind={s.kind} />
-                  {!s.running && <span className="stopped">not running</span>}
+                  {!s.running && <span className="stopped">{t("svc.notRunning")}</span>}
                 </span>
               </td>
               <td>

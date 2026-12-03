@@ -2,8 +2,8 @@
  "at": "2026-12-03T12:00:00Z",
  "level": "critical",
  "summary": {
-  "ar": "هناك مشكلة تحتاج تدخلك الآن: موقعان في nginx بلا تطبيق يعمل خلفهما.",
-  "en": "One problem needs you now: 2 sites in nginx have no running app behind them."
+  "ar": "هناك 6 أمور تحتاج انتباهك، وأهمها: موقعان في nginx بلا تطبيق يعمل خلفهما.",
+  "en": "6 things need your attention. The most urgent: 2 sites in nginx have no running app behind them."
  },
  "insights": [
   {
@@ -63,8 +63,8 @@
     "en": "The system started these services and they exited with an error; they will not come back by themselves."
    },
    "action": {
-    "ar": "اقرأ سبب الفشل بالأمر المرفق، ثم أصلح السبب وأعد تشغيل الخدمة.",
-    "en": "Read the failure reason with the command, fix the cause, then start the service again."
+    "ar": "اقرأ آخر رسائل الخدمة بالأمر المرفق لتعرف التفاصيل، ثم أصلح السبب وأعد تشغيلها.",
+    "en": "Read the service's last messages with the command for the details, fix the cause, then start it again."
    },
    "commands": [
     "journalctl -u backup.service -n 50 --no-pager",
@@ -74,8 +74,8 @@
     {
      "subject": "backup",
      "detail": {
-      "ar": "فشلت منذ 30 ساعة",
-      "en": "failed 30 hours ago"
+      "ar": "فشلت منذ 30 ساعة: أوقفها النظام لأن الذاكرة امتلأت",
+      "en": "failed 30 hours ago: the system killed it because memory ran out"
      },
      "since": "2026-12-02T06:00:00Z",
      "app_id": "systemd:backup.service"
@@ -93,8 +93,8 @@
    "kind": "disk_filling",
    "severity": "warning",
    "title": {
-    "ar": "القرص / ممتلئ بنسبة 78%",
-    "en": "Disk / is 78% full"
+    "ar": "القرص الرئيسي (/) ممتلئ بنسبة 78%",
+    "en": "The main disk (/) is 78% full"
    },
    "why": {
     "ar": "عند امتلاء القرص تتوقف قواعد البيانات والتطبيقات عن الكتابة وتبدأ بالتعطل. بمعدل الزيادة الحالي (1.20% يومياً) سيمتلئ القرص خلال 18 يوماً تقريباً.",
@@ -187,7 +187,7 @@
    "kind": "pressure",
    "severity": "warning",
    "title": {
-    "ar": "الذاكرة مرتفعة الآن: 88%",
+    "ar": "استهلاك الذاكرة مرتفع الآن: 88%",
     "en": "Memory is high right now: 88%"
    },
    "why": {

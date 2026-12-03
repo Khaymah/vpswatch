@@ -64,7 +64,7 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
 
   const hb = hover !== null ? buckets[hover] : undefined;
   const shown = hb ?? buckets[buckets.length - 1];
-  const fmt = (t: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(t).toISOString()) : clock(new Date(t).toISOString()));
+  const fmt = (ms: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(ms).toISOString()) : clock(new Date(ms).toISOString()));
 
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     if (buckets.length === 0) return;
@@ -120,8 +120,8 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
               {[0, yMax / 2, yMax].map((v) => (
                 <text key={v} x={M.l - 6} y={y(v) + 3} textAnchor="end">{`${Math.round(v)}%`}</text>
               ))}
-              {ticks.map((t) => (
-                <text key={t.t} x={x(t.t)} y={HEIGHT - 6} textAnchor="middle">{t.label}</text>
+              {ticks.map((tick) => (
+                <text key={tick.t} x={x(tick.t)} y={HEIGHT - 6} textAnchor="middle">{tick.label}</text>
               ))}
             </g>
             {hb && <line x1={x(hb.t)} x2={x(hb.t)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}

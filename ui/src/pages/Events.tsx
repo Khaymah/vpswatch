@@ -43,7 +43,7 @@ export function Events() {
             ))}
           </select>
         </label>
-        <div className="chips" role="group" aria-label="Severity">
+        <div className="chips" role="group" aria-label={t("ev.severity")}>
           <span className="chips-label">{t("ev.severity")}</span>
           {SEVERITIES.map((s) => (
             <button key={s} type="button" className="chip" aria-pressed={s === severity} onClick={() => setSeverity(s === severity ? null : s)}>

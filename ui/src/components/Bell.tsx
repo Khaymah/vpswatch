@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
-import { FindingBadge } from "./Parts";
 import { Icon } from "./Icon";
 import { Link } from "../lib/router";
 import { dataOf } from "../lib/feed";
-import { useFindings, useLive } from "../lib/hooks";
-import { groupLink } from "../lib/nav";
+import { useLive, useOverview } from "../lib/hooks";
+import { attentionInsights } from "../lib/insights";
 import { pct, relative } from "../lib/format";
-import { Ltr } from "./Ltr";
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
 
 export function Bell() {
   const live = useLive();
-  const findings = useFindings();
+  const overview = useOverview();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const liveData = dataOf(live);
-  const findingData = dataOf(findings);
+  const overviewData = dataOf(overview);
   const incident = liveData?.open_incident;
-  const list = findingData ?? [];
-  const stale = live.status === "error" || findings.status === "error";
-  const unknown = liveData === undefined && findingData === undefined;
+  const list = attentionInsights(overviewData?.insights ?? []);
+  const stale = live.status === "error" || overview.status === "error";
+  const unknown = liveData === undefined && overviewData === undefined;
   const count = list.length + (incident ? 1 : 0);
 
   useEffect(() => {
@@ -81,13 +79,13 @@ export function Bell() {
                   <div className="row-end"><span className="badge" data-tone="open">{t("bell.open")}</span></div>
                 </Link>
               )}
-              {list.slice(0, 8).map((f) => (
-                <Link key={f.id} to={groupLink(f.group_key)} className="row row-incident" onClick={() => setOpen(false)}>
+              {list.slice(0, 8).map((i) => (
+                <Link key={i.id} to="/" className="row row-incident" onClick={() => setOpen(false)}>
                   <div className="row-main">
-                    <span className="row-title" title={f.group_key}><Ltr>{f.group_key}</Ltr></span>
-                    <span className="row-meta" dir="auto">{f.rule} · {f.evidence}</span>
+                    <span className="row-title">{tx(i.title)}</span>
+                    <span className="row-meta">{relative(i.since)}</span>
                   </div>
-                  <div className="row-end"><FindingBadge f={f} /></div>
+                  <div className="row-end"><span className="badge" data-tone={i.severity === "critical" ? "bad" : "warn"}>{t(`insight.severity.${i.severity}`)}</span></div>
                 </Link>
               ))}
               {list.length > 8 && <p className="card-sub">{t("bell.more", { n: list.length - 8 })}</p>}

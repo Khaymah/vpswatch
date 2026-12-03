@@ -43,8 +43,8 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
       )}
       {commands.length > 0 && (
         <div className="insight-cmds" aria-label={t("insight.commands")}>
-          {commands.map((c) => (
-            <CopyLine key={c} text={c} />
+          {commands.map((c, i) => (
+            <CopyLine key={`${i}:${c}`} text={c} />
           ))}
         </div>
       )}

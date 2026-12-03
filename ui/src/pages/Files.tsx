@@ -3,8 +3,8 @@ import { Ltr } from "../components/Ltr";
 import { Link } from "../lib/router";
 import { useFileAudit } from "../lib/hooks";
 import { groupLink } from "../lib/nav";
-import { bytes, durNs, isZeroTime, relative, signedBytes } from "../lib/format";
-import { t, type Key } from "../i18n";
+import { bytes, count, durNs, isZeroTime, relative, signedBytes } from "../lib/format";
+import { t, useLang, type Key } from "../i18n";
 import type { FileAudit, PathUsage, Waste } from "../lib/types";
 
 const BIGGEST = 10;
@@ -25,6 +25,7 @@ function wasteLabel(kind: string): string {
 }
 
 function WasteList({ waste }: { waste: Waste[] }) {
+  const lang = useLang();
   if (waste.length === 0) {
     return (
       <div className="state ok-state">
@@ -42,7 +43,7 @@ function WasteList({ waste }: { waste: Waste[] }) {
             <span className="badge" data-tone="idle">{wasteLabel(w.kind)}</span>
             <Ltr className="mono waste-path">{w.path}</Ltr>
           </div>
-          <p className="row-meta" dir="auto">{w.detail}</p>
+          {lang === "en" && <p className="row-meta" dir="auto">{w.detail}</p>}
           <div className="waste-foot">
             <span className="num waste-size">{bytes(w.bytes)}</span>
             {w.group_key && <Owner g={w.group_key} />}
@@ -122,7 +123,7 @@ function AllPaths({ paths }: { paths: PathUsage[] }) {
                 </td>
                 <td><Owner g={p.group_key} /></td>
                 <td className="r num">{bytes(p.bytes)}{p.truncated ? "+" : ""}</td>
-                <td className="r num">{p.files.toLocaleString()}{p.truncated ? "+" : ""}</td>
+                <td className="r num">{count(p.files)}{p.truncated ? "+" : ""}</td>
                 <td className="r num">{p.has_growth ? signedBytes(p.growth_bytes_7d) : "—"}</td>
                 <td className="num">{isZeroTime(p.newest_mod_at) ? "–" : relative(p.newest_mod_at as string)}</td>
                 <td className="num"><Access p={p} /></td>

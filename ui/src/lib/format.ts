@@ -1,4 +1,4 @@
-import { countForm, iso, t, type Key } from "../i18n";
+import { countForm, iso, locale, t, type Key } from "../i18n";
 import type { CPUBreakdown, Incident } from "./types";
 
 const UNITS = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -25,6 +25,18 @@ export function pct(n: number): string {
 
 export function num(n: number, digits = 2): string {
   return iso((Number.isFinite(n) ? n : 0).toFixed(digits));
+}
+
+const counters = new Map<string, Intl.NumberFormat>();
+
+export function count(n: number): string {
+  const key = locale();
+  let f = counters.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(key, { maximumFractionDigits: 0 });
+    counters.set(key, f);
+  }
+  return iso(f.format(Number.isFinite(n) ? n : 0));
 }
 
 export function isZeroTime(iso: string | undefined): boolean {
@@ -76,13 +88,13 @@ export function incidentDuration(i: Incident): string {
 export function clock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  return d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 }
 
 export function dateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "–";
-  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+  return `${d.toLocaleDateString(locale(), { month: "short", day: "numeric" })} ${d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
 }
 
 export function activePct(c: CPUBreakdown): number {

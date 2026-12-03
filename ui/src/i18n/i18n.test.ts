@@ -97,3 +97,23 @@ describe("isolateLatin", () => {
     expect(tx(text)).toBe("Port 9999");
   });
 });
+
+describe("review regressions", () => {
+  const FSI = "\u2068";
+  const PDI = "\u2069";
+  it("keeps the dot of a dotfile inside the island", () => {
+    expect(isolateLatin("الملف .env هنا")).toBe(`الملف ${FSI}.env${PDI} هنا`);
+  });
+  it("stays fast on a long run of dots", () => {
+    const hostile = `a${".".repeat(200000)}b ${"x.".repeat(50000)}`;
+    const start = performance.now();
+    isolateLatin(hostile);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+  it("uses the few form again after a hundred", () => {
+    setLang("ar");
+    expect(countForm(103)).toBe("few");
+    expect(countForm(111)).toBe("many");
+    expect(countForm(100)).toBe("many");
+  });
+});

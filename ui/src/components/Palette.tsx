@@ -45,7 +45,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
     if (q !== "") {
       for (const a of list) {
         for (const d of a.domains ?? []) {
-          if (domainItems.length < LIMIT_PER_GROUP && match(d.name)) domainItems.push({ id: `d:${a.id}:${d.name}`, group: "palette.domains", label: d.name, ltr: true, sub: a.name, to: appLink(a.id), icon: "network" });
+          if (domainItems.length < LIMIT_PER_GROUP && match(d.name)) domainItems.push({ id: `d:${a.id}:${d.name}:${d.file}`, group: "palette.domains", label: d.name, ltr: true, sub: a.name, to: appLink(a.id), icon: "network" });
         }
       }
     }

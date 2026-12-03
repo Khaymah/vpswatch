@@ -105,7 +105,7 @@ function Detail({ incident }: { incident: Incident }) {
           </span>
         </div>
         <span style={{ flex: 1 }} />
-        {open && <span className="badge" data-tone="open">open</span>}
+        {open && <span className="badge" data-tone="open">{t("cpu.openBadge")}</span>}
         <CauseBadge cause={incident.cause} />
       </div>
       <div className="detail-grid">

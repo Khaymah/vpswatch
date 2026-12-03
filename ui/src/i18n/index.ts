@@ -39,13 +39,21 @@ export function getLang(): Lang {
   return lang;
 }
 
-export function setLang(next: Lang): void {
-  lang = next;
+function remember(next: Lang): void {
   try {
     localStorage.setItem(STORAGE_KEY, next);
   } catch {
-    lang = next;
+    return;
   }
+}
+
+export function locale(): string {
+  return lang === "ar" ? "ar-EG-u-nu-latn" : "en";
+}
+
+export function setLang(next: Lang): void {
+  lang = next;
+  remember(next);
   apply();
   listeners.forEach((l) => l());
 }
@@ -74,14 +82,13 @@ export function t(key: Key, params?: Record<string, string | number>): string {
   });
 }
 
-const LATIN_RUN = /[A-Za-z0-9/_@~][A-Za-z0-9/_.:@~%+-]*(?:[ ][A-Za-z0-9/_@~][A-Za-z0-9/_.:@~%+-]*)*/g;
-const TRAILING = /[.:,;]+$/;
+const LATIN_RUN = /(?:\.(?=[A-Za-z0-9]))?[A-Za-z0-9/_@~][A-Za-z0-9/_.:@~%+-]*(?:[ ](?:\.(?=[A-Za-z0-9]))?[A-Za-z0-9/_@~][A-Za-z0-9/_.:@~%+-]*)*/g;
 
 export function isolateLatin(s: string): string {
   return s.replace(LATIN_RUN, (run) => {
-    const tail = TRAILING.exec(run)?.[0] ?? "";
-    const core = tail ? run.slice(0, -tail.length) : run;
-    return `${FSI}${core}${PDI}${tail}`;
+    let end = run.length;
+    while (end > 1 && (run[end - 1] === "." || run[end - 1] === ":")) end -= 1;
+    return `${FSI}${run.slice(0, end)}${PDI}${run.slice(end)}`;
   });
 }
 
@@ -93,10 +100,18 @@ export function tx(text: Text | null | undefined): string {
 
 export type CountForm = "1" | "2" | "few" | "many";
 
+const arPlural = new Intl.PluralRules("ar");
+
 export function countForm(n: number): CountForm {
   if (lang !== "ar") return n === 1 ? "1" : "many";
-  if (n === 1) return "1";
-  if (n === 2) return "2";
-  if (n >= 3 && n <= 10) return "few";
-  return "many";
+  switch (arPlural.select(n)) {
+    case "one":
+      return "1";
+    case "two":
+      return "2";
+    case "few":
+      return "few";
+    default:
+      return "many";
+  }
 }

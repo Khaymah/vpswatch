@@ -40,7 +40,7 @@ export function KindTag({ kind }: { kind: string }) {
 }
 
 export function Skeleton({ height }: { height: number }) {
-  return <div className="skeleton" style={{ height }} role="status" aria-label="Loading" />;
+  return <div className="skeleton" style={{ height }} role="status" aria-label={t("state.loading")} />;
 }
 
 const USAGE_TONE: Record<Usage, string> = { active: "ok", idle: "idle", orphan: "bad", dead: "dead", unknown: "plain" };

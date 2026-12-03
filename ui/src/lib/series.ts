@@ -1,4 +1,5 @@
 import type { HostPoint } from "./types";
+import { locale } from "../i18n";
 import { busyPct } from "./format";
 
 export interface Bucket {
@@ -50,8 +51,8 @@ export function timeTicks(from: number, to: number, plotW: number): { t: number;
   const out: { t: number; label: string }[] = [];
   for (let t = Math.ceil(from / step) * step; t <= to; t += step) {
     const d = new Date(t);
-    const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    const label = daily ? d.toLocaleDateString([], { month: "short", day: "numeric" }) : multiDay ? `${d.toLocaleDateString([], { weekday: "short" })} ${hm}` : hm;
+    const hm = d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const label = daily ? d.toLocaleDateString(locale(), { month: "short", day: "numeric" }) : multiDay ? `${d.toLocaleDateString(locale(), { weekday: "short" })} ${hm}` : hm;
     out.push({ t, label });
   }
   return out;

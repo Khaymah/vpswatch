@@ -4,7 +4,7 @@ import { Card } from "../components/Card";
 import { Ltr } from "../components/Ltr";
 import type { IconName } from "../components/Icon";
 import { useConfig } from "../lib/hooks";
-import { durNs, pct } from "../lib/format";
+import { count, durNs, pct } from "../lib/format";
 import { setLang, t, useLang, type Key, type Lang } from "../i18n";
 import type { AppConfig } from "../lib/types";
 
@@ -114,9 +114,9 @@ function View({ c: raw }: { c: AppConfig }) {
           icon="files"
           rows={[
             ["settings.auditEvery", s(durNs(n(c.files.audit_every_ns)))],
-            ["settings.maxEntries", s(n(c.files.max_entries).toLocaleString())],
+            ["settings.maxEntries", s(count(n(c.files.max_entries)))],
             ["settings.debounce", s(durNs(n(c.files.watch_debounce_ns)))],
-            ["settings.maxWatches", s(n(c.files.max_watches).toLocaleString())],
+            ["settings.maxWatches", s(count(n(c.files.max_watches)))],
             ["settings.watchPaths", watch.length === 0 ? t("settings.none") : watch.map((w) => <Ltr key={w} className="block">{w}</Ltr>)],
           ]}
         />

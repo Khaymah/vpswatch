@@ -124,7 +124,7 @@ function DisksTable({ disks, mount }: { disks: DiskUsage[]; mount: string | null
                 <td className="cell-key mono" title={d.mount}><Ltr>{d.mount}</Ltr></td>
                 <td className="cell-cmd"><Ltr>{d.device}</Ltr></td>
                 <td>{d.fs_type}</td>
-                <td className="r num">{bytes(d.used_bytes)} / {bytes(d.used_bytes + d.avail_bytes)}</td>
+                <td className="r num">{t("common.of", { a: bytes(d.used_bytes), b: bytes(d.used_bytes + d.avail_bytes) })}</td>
                 <td style={{ minWidth: 150 }}>
                   <div className="share">
                     <Track value={p} color={hot ? "var(--accent-coral)" : "var(--accent-amber)"} label={`${d.mount} ${pct(p)}`} />
@@ -267,13 +267,13 @@ function Schedules({ inv }: { inv: Inventory }) {
               </tr>
             </thead>
             <tbody>
-              {timers.map((t) => (
-                <tr key={t.name}>
-                  <td className="cell-key" title={t.name}>{t.name}</td>
-                  <td className="cell-cmd">{t.activates}</td>
-                  <td>{t.active_state}</td>
-                  <td className="num">{until(t.next_run_at)}</td>
-                  <td className="num">{isZeroTime(t.last_run_at) ? "never" : relative(t.last_run_at as string)}</td>
+              {timers.map((tm) => (
+                <tr key={tm.name}>
+                  <td className="cell-key" title={tm.name}>{tm.name}</td>
+                  <td className="cell-cmd">{tm.activates}</td>
+                  <td>{tm.active_state}</td>
+                  <td className="num">{until(tm.next_run_at)}</td>
+                  <td className="num">{isZeroTime(tm.last_run_at) ? t("rel.never") : relative(tm.last_run_at as string)}</td>
                 </tr>
               ))}
             </tbody>

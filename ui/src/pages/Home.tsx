@@ -7,19 +7,21 @@ import { dataOf } from "../lib/feed";
 import { useLive, useOverview } from "../lib/hooks";
 import { attentionInsights, cleanupInsights, infoInsights } from "../lib/insights";
 import { activePct, bytes, futureSpan, isZeroTime, pct, rate } from "../lib/format";
-import { diskPct, fullestDisk, memUsedPct, netTotal, pointActive, pointMemPct, pointNet, xy, xyDefined } from "../lib/metrics";
+import { netTotal, pointActive, pointNet, xy, xyDefined } from "../lib/metrics";
 import { useHostSeries } from "../lib/ranges";
-import { t, tx } from "../i18n";
+import { t, tx, useLang } from "../i18n";
+import { appLink } from "../lib/nav";
+import { Ltr } from "../components/Ltr";
 import type { Insight, Live, Overview } from "../lib/types";
 
-function StatusCard({ o, stale }: { o: Overview; stale: boolean }) {
+function StatusCard({ o }: { o: Overview }) {
   const c = o.app_counts;
+  const counts = (["running", "stopped", "broken", "unused"] as const).filter((k) => c[k] > 0).map((k) => t(`home.count.${k}`, { n: c[k] }));
   return (
     <section className="status-card surface-card" data-level={o.level} aria-labelledby="status-h">
       <h2 id="status-h" className="sr-only">{t("home.statusLabel")}</h2>
       <p className="status-sentence">{tx(o.summary)}</p>
-      <p className="status-counts">{t("home.counts", { running: c.running, stopped: c.stopped, broken: c.broken, unused: c.unused })}</p>
-      {stale && <p className="stale"><i className="dot bad" />{t("home.stale")}</p>}
+      {counts.length > 0 && <p className="status-counts">{counts.join(" · ")}</p>}
     </section>
   );
 }
@@ -45,7 +47,7 @@ function Attention({ list }: { list: Insight[] }) {
 }
 
 function Cleanup({ o }: { o: Overview }) {
-  const list = cleanupInsights(o.insights ?? []);
+  const list = cleanupInsights(infoInsights(o.insights ?? []));
   const { cleanup } = o;
   return (
     <section className="home-section" aria-labelledby="cleanup-h">
@@ -59,12 +61,29 @@ function Cleanup({ o }: { o: Overview }) {
           {(cleanup.ram_bytes > 0 || cleanup.disk_bytes > 0) && <p className="plain-sentence">{t("home.cleanupSummary", { ram: bytes(cleanup.ram_bytes), disk: bytes(cleanup.disk_bytes) })}</p>}
           <ul className="plain-list">
             {list.map((i) => (
-              <li key={i.id}>
-                <span>{tx(i.title)}</span>
-                <span className="plain-save">
-                  {(i.saves_ram_bytes ?? 0) > 0 && <span>{t("home.cleanupRam", { ram: bytes(i.saves_ram_bytes ?? 0) })}</span>}
-                  {(i.saves_disk_bytes ?? 0) > 0 && <span>{t("home.cleanupDisk", { disk: bytes(i.saves_disk_bytes ?? 0) })}</span>}
-                </span>
+              <li key={i.id} className="cleanup-row">
+                <div className="cleanup-head">
+                  <span>{tx(i.title)}</span>
+                  <span className="plain-save">
+                    {(i.saves_ram_bytes ?? 0) > 0 && <span>{t("home.cleanupRam", { ram: bytes(i.saves_ram_bytes ?? 0) })}</span>}
+                    {(i.saves_disk_bytes ?? 0) > 0 && <span>{t("home.cleanupDisk", { disk: bytes(i.saves_disk_bytes ?? 0) })}</span>}
+                  </span>
+                </div>
+                <ul className="cleanup-items">
+                  {(i.items ?? []).slice(0, 5).map((it, n) => (
+                    <li key={`${n}:${it.subject}`}>
+                      {it.app_id ? (
+                        <Link to={appLink(it.app_id)} className="inline-link">
+                          <Ltr>{it.subject}</Ltr>
+                        </Link>
+                      ) : (
+                        <Ltr className="mono">{it.subject}</Ltr>
+                      )}
+                      <span className="row-meta">{tx(it.detail)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {tx(i.action) && <p className="row-meta">{tx(i.action)}</p>}
               </li>
             ))}
           </ul>
@@ -130,15 +149,12 @@ function Numbers({ live }: { live: Live }) {
   const series = useHostSeries("1h");
   const points = dataOf(series)?.points ?? [];
   const h = live.host;
-  const disk = fullestDisk(h);
   const hasNet = h.net != null;
   return (
     <section className="home-section" aria-labelledby="numbers-h">
-      <h2 id="numbers-h">{t("home.numbers")}</h2>
+      <h2 id="numbers-h">{t("home.live")}</h2>
       <div className="mini-grid">
-        <Mini title={t("signal.cpu")} value={pct(activePct(h.cpu))} sentence={t("home.cpuSentence", { pct: pct(activePct(h.cpu)) })} data={xy(points, pointActive)} color="var(--accent-blue)" />
-        <Mini title={t("signal.memory")} value={pct(memUsedPct(h))} sentence={t("home.memSentence", { pct: pct(memUsedPct(h)) })} data={xy(points, (p) => pointMemPct(p, h.mem.total_bytes))} color="var(--accent-violet-soft)" />
-        <Mini title={t("signal.disk")} value={disk ? pct(diskPct(disk)) : t("home.noDisk")} sentence={disk ? t("home.diskSentence", { mount: disk.mount }) : t("home.diskNone")} data={xyDefined(points, (p) => p.disk_used_pct)} color="var(--accent-amber)" />
+        <Mini title={t("signal.cpu")} value={pct(activePct(h.cpu))} sentence={t("home.lastHour")} data={xy(points, pointActive)} color="var(--accent-blue)" />
         <Mini
           title={t("signal.network")}
           value={hasNet ? rate(netTotal(h)) : t("home.noDisk")}
@@ -151,7 +167,8 @@ function Numbers({ live }: { live: Live }) {
   );
 }
 
-function Fyi({ list }: { list: Insight[] }) {
+function Fyi({ all }: { all: Insight[] }) {
+  const list = all.filter((i) => (i.saves_ram_bytes ?? 0) === 0 && (i.saves_disk_bytes ?? 0) === 0);
   if (list.length === 0) return null;
   return (
     <section className="home-section quiet" aria-labelledby="fyi-h">
@@ -172,13 +189,14 @@ export function Home() {
   const overview = useOverview();
   const live = useLive();
   const o = dataOf(overview);
+  const lang = useLang();
   const insights = o?.insights ?? [];
   return (
     <div className="home">
       <Async state={overview} isEmpty={(x) => isZeroTime(x.at)} emptyTitle={t("home.noOverview")} emptyHint={t("home.noOverviewHint")} skeletonHeight={260}>
         {(x) => (
           <>
-            <StatusCard o={x} stale={overview.status === "error"} />
+            <StatusCard o={x} />
             <Attention list={attentionInsights(insights)} />
             <Cleanup o={x} />
             <Capacity o={x} />
@@ -196,10 +214,10 @@ export function Home() {
           </Link>
         </div>
         <div className="plain-card surface-card">
-          <EventsTimeline />
+          <EventsTimeline detail={lang === "en"} />
         </div>
       </section>
-      <Fyi list={infoInsights(insights)} />
+      <Fyi all={infoInsights(insights)} />
     </div>
   );
 }

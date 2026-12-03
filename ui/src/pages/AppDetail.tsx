@@ -9,7 +9,7 @@ import { Link, useSearchParam } from "../lib/router";
 import { dataOf } from "../lib/feed";
 import { useApp, useOverview, useStatus } from "../lib/hooks";
 import { insightsForApp } from "../lib/insights";
-import { bytes, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
+import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
 import { t, type Key } from "../i18n";
 import type { App, AppDomain } from "../lib/types";
 
@@ -46,13 +46,13 @@ function Domain({ d }: { d: AppDomain }) {
           <li>
             <span>{t("app.requests")}</span>
             <span className="num">
-              {t("app.reqHuman", { n: human })}
-              {d.bot_requests_24h > 0 ? ` · ${t("app.reqBots", { n: d.bot_requests_24h })}` : ""}
+              {t("app.reqHuman", { n: count(human) })}
+              {d.bot_requests_24h > 0 ? ` · ${t("app.reqBots", { n: count(d.bot_requests_24h) })}` : ""}
             </span>
           </li>
           <li>
             <span>{t("app.errors")}</span>
-            <span className="num">{d.errors_5xx_24h}</span>
+            <span className="num">{count(d.errors_5xx_24h)}</span>
           </li>
         </ul>
       )}
@@ -63,7 +63,7 @@ function Domain({ d }: { d: AppDomain }) {
             {paths.slice(0, 5).map((p) => (
               <li key={p.path}>
                 <Ltr className="mono">{p.path}</Ltr>
-                <span className="num">{t("app.reqCount", { n: p.requests })}{p.errors_5xx > 0 ? ` · ${t("app.errCount", { n: p.errors_5xx })}` : ""}</span>
+                <span className="num">{t("app.reqCount", { n: count(p.requests) })}{p.errors_5xx > 0 ? ` · ${t("app.errCount", { n: count(p.errors_5xx) })}` : ""}</span>
               </li>
             ))}
           </ul>
@@ -98,10 +98,18 @@ function Detail({ app }: { app: App }) {
         </div>
       </header>
 
+      {problems.length > 0 && (
+        <Section id="a-problem" title={t("app.problem")}>
+          <div className="stack-v">
+            {problems.map((i) => (
+              <InsightCard key={i.id} insight={i} compact />
+            ))}
+          </div>
+        </Section>
+      )}
+
       <Section id="a-what" title={t("app.what")}>
         <dl className="facts">
-          <Fact label={t("app.name")}><Ltr>{app.name}</Ltr></Fact>
-          <Fact label={t("app.type")}>{t(`kind.${app.kind}` as Key)}</Fact>
           {app.runtime && <Fact label={t("app.runtime")}><Ltr>{app.runtime}</Ltr></Fact>}
           {app.owner && <Fact label={t("app.owner")}><Ltr>{app.owner}</Ltr></Fact>}
           <Fact label={t("app.folder")}>{app.dir ? <Ltr className="mono">{app.dir}</Ltr> : t("app.none")}</Fact>
@@ -109,8 +117,8 @@ function Detail({ app }: { app: App }) {
           <Fact label={t("app.domains")}>
             {domains.length > 0 ? (
               <span className="domain-tags">
-                {domains.map((d) => (
-                  <Ltr key={d.name} className="kind">{d.name}</Ltr>
+                {domains.map((d, i) => (
+                  <Ltr key={`${i}:${d.name}`} className="kind">{d.name}</Ltr>
                 ))}
               </span>
             ) : (
@@ -137,7 +145,7 @@ function Detail({ app }: { app: App }) {
           {t("app.lastUsed")}: {isZeroTime(app.last_used_at) ? t("app.noUse") : relative(app.last_used_at)}
         </p>
         {app.unused && <p className="note">{t("app.unusedNote")}</p>}
-        {domains.length > 0 ? domains.map((d) => <Domain key={d.name} d={d} />) : <p className="row-meta">{t("app.noTraffic")}</p>}
+        {domains.length > 0 ? domains.map((d, i) => <Domain key={`${i}:${d.name}`} d={d} />) : <p className="row-meta">{t("app.noTraffic")}</p>}
         <h4 className="section-title">{t("app.cron")}</h4>
         {cron.length === 0 ? (
           <p className="row-meta">{t("app.cronNone")}</p>
@@ -170,20 +178,6 @@ function Detail({ app }: { app: App }) {
         {groups[0] ? <GroupHistory key={groups[0]} groupKey={groups[0]} historyOff={historyOff} /> : <p className="row-meta">{t("app.noHistory")}</p>}
       </Section>
 
-      <Section id="a-problem" title={t("app.problem")}>
-        {problems.length === 0 ? (
-          <div className="state ok-state">
-            <strong>{t("app.noProblem")}</strong>
-          </div>
-        ) : (
-          <div className="stack-v">
-            {problems.map((i) => (
-              <InsightCard key={i.id} insight={i} compact />
-            ))}
-          </div>
-        )}
-      </Section>
-
       <details className="tech-details app-tech surface-card">
         <summary>{t("common.details")}</summary>
         <dl className="facts">
@@ -194,8 +188,8 @@ function Detail({ app }: { app: App }) {
           <Fact label={t("app.firstSeen")}>{isZeroTime(app.first_seen) ? t("app.none") : dateTime(app.first_seen)}</Fact>
           <Fact label={t("app.tech.cpuWindow")}>{isZeroTime(app.last_active_at) ? t("app.none") : relative(app.last_active_at)}</Fact>
           <Fact label={t("app.tech.output")}>{isZeroTime(app.last_output_at) ? t("app.none") : relative(app.last_output_at)}</Fact>
-          {domains.map((d) => (
-            <Fact key={d.name} label={`${t("app.tech.linked")}`}>
+          {domains.map((d, i) => (
+            <Fact key={`${i}:${d.name}`} label={`${t("app.tech.linked")}`}>
               <Ltr className="mono block">{d.name}: {d.linked_by}</Ltr>
               <Ltr className="mono block">{d.file}</Ltr>
               {(d.upstream_ports ?? []).length > 0 && <Ltr className="mono block">{t("app.tech.upstream")}: {(d.upstream_ports ?? []).join(", ")}</Ltr>}
@@ -221,7 +215,7 @@ export function AppDetail() {
           <span>{t("app.notFoundHint")}</span>
         </div>
       ) : (
-        <Async state={state} skeletonHeight={400} errorTitle={(m) => (m === "Not found" ? t("app.notFound") : null)}>
+        <Async state={state} skeletonHeight={400} errorTitle={(m) => (m === "Not found" ? `${t("app.notFound")}. ${t("app.notFoundHint")}` : null)}>
           {(a) => <Detail app={a} />}
         </Async>
       )}
