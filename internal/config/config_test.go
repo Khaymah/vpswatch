@@ -100,6 +100,14 @@ func TestValidate_WebModes(t *testing.T) {
 			w.Listen, w.PublicURL, w.TLS.ACMEDomain = ":8443", "https://vps.example.com", "vps.example.com"
 		}, false, ""},
 		{"acme host mismatch", func(w *Web) { w.Listen, w.PublicURL, w.TLS.ACMEDomain = ":443", "https://other.com", "vps.example.com" }, false, ""},
+		{"plain http on wildcard", func(w *Web) {
+			w.Listen, w.PublicURL, w.AllowPlainHTTP = "0.0.0.0:8787", "http://1.2.3.4:8787", true
+		}, false, ""},
+		{"plain http on public ip", func(w *Web) {
+			w.Listen, w.PublicURL, w.AllowPlainHTTP = "203.0.113.5:8787", "http://203.0.113.5:8787", true
+		}, false, ""},
+		{"plain http on ipv6 any", func(w *Web) { w.Listen, w.PublicURL, w.AllowPlainHTTP = "[::]:8787", "http://x:8787", true }, false, ""},
+		{"proxy with http public url", func(w *Web) { w.Listen, w.PublicURL = "127.0.0.1:8787", "http://vps.example.com" }, false, ""},
 		{"bad trusted proxy", func(w *Web) { w.TrustedProxies = []string{"nope"} }, false, ""},
 		{"login ttl too long", func(w *Web) { w.LoginTTL = 2 * time.Hour }, false, ""},
 	}

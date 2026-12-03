@@ -173,8 +173,51 @@ func (w Web) validate() error {
 			return errors.New("config: web.public_url host must equal web.tls.acme_domain")
 		}
 	}
-	if !t.Enabled() && !isLoopbackListen(w.Listen) && !w.AllowPlainHTTP {
-		return errors.New("config: refusing plain HTTP on a non-loopback address; set web.tls, listen on 127.0.0.1 behind a TLS proxy, or set web.allow_plain_http: true for a private network such as Tailscale")
+	if !t.Enabled() && !isLoopbackListen(w.Listen) {
+		if !w.AllowPlainHTTP {
+			return errors.New("config: refusing plain HTTP on a non-loopback address; set web.tls, listen on 127.0.0.1 behind a TLS proxy, or set web.allow_plain_http: true for a private network such as Tailscale")
+		}
+		if !privateListen(w.Listen) {
+			return errors.New("config: web.allow_plain_http needs web.listen on a private address (100.64.0.0/10, 10/8, 172.16/12, 192.168/16 or fc00::/7), not a public or wildcard one")
+		}
+	}
+	if !t.Enabled() && u.Scheme != "https" && !w.AllowPlainHTTP {
+		return errors.New("config: web.public_url must be https unless web.allow_plain_http is set")
+	}
+	return nil
+}
+
+var privateRanges = []netip.Prefix{
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("fc00::/7"),
+}
+
+func privateListen(listen string) bool {
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	for _, p := range privateRanges {
+		if p.Contains(ip.Unmap()) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w Web) ProxyPrefixes() []netip.Prefix {
+	if ps := w.TrustedPrefixes(); len(ps) > 0 {
+		return ps
+	}
+	if w.Mode() == "proxy" {
+		return []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}
 	}
 	return nil
 }
