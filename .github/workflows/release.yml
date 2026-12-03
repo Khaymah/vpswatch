@@ -82,7 +82,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$REPO" --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$REPO" --title "$GITHUB_REF_NAME" --generate-notes $pre
 
   image:
     needs: build
@@ -112,7 +115,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           repo=$(echo "ghcr.io/$REPO" | tr '[:upper:]' '[:lower:]')
-          echo "list=$repo:${GITHUB_REF_NAME#v},$repo:latest" >> "$GITHUB_OUTPUT"
+          tags="$repo:${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF_NAME" in *-*) ;; *) tags="$tags,$repo:latest" ;; esac
+          echo "list=$tags" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: .
