@@ -32,3 +32,15 @@ func TestView_UpsertIncident_ReplacesByIDNewestFirst(t *testing.T) {
 		t.Error("incident 1 should be evicted")
 	}
 }
+
+func TestView_Events_NewestFirstWithinWindow(t *testing.T) {
+	v := New(10, 10)
+	base := time.Unix(1764600000, 0)
+	for i := 0; i < 4; i++ {
+		v.AddEvent(model.Event{At: base.Add(time.Duration(i) * time.Minute), Detail: string(rune('a' + i))})
+	}
+	got := v.Events(base.Add(time.Minute), 2)
+	if len(got) != 2 || got[0].Detail != "d" || got[1].Detail != "c" {
+		t.Errorf("got %+v", got)
+	}
+}

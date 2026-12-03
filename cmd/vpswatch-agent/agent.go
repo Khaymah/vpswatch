@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Khaymah/vpswatch/internal/alert"
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/classify"
 	"github.com/Khaymah/vpswatch/internal/collect"
@@ -31,11 +32,16 @@ type agent struct {
 	store     *store.Store
 	writer    *store.Writer
 	restarts  *analyze.RestartTracker
+	notifier  *alert.Notifier
 
 	mu          sync.Mutex
 	nextID      int64
 	currentID   int64
 	lastPersist time.Time
+
+	openFindings   map[string]model.Finding
+	findingsSeeded bool
+	unitStates     map[string]string
 }
 
 func newAgent(cfg config.Config) (*agent, error) {
@@ -61,6 +67,7 @@ func newAgent(cfg config.Config) (*agent, error) {
 		restarts:  analyze.NewRestartTracker(24 * time.Hour),
 	}
 	a.openStore()
+	a.setupAlerts()
 	return a, nil
 }
 
@@ -122,6 +129,7 @@ func (a *agent) recordIncident(inc model.Incident, change analyze.Change, now ti
 		a.currentID = a.nextID
 	}
 	inc.ID = a.currentID
+	defer a.incidentEvent(inc, change, now)
 	if a.store != nil && inc.ID > 0 && change != analyze.ChangeOpened && (change == analyze.ChangeClosed || now.Sub(a.lastPersist) >= 10*time.Second) {
 		if err := a.store.UpdateIncident(context.Background(), inc, now); err != nil {
 			slog.Error("persist incident", "incident_id", inc.ID, "err", err)
@@ -134,6 +142,15 @@ func (a *agent) recordIncident(inc model.Incident, change analyze.Change, now ti
 		slog.Info("incident opened", "incident_id", inc.ID, "cause", inc.Cause, "culprit", topCulprit(inc))
 	case analyze.ChangeClosed:
 		slog.Info("incident closed", "incident_id", inc.ID, "peak_cpu_pct", inc.PeakCPUPct, "culprit", topCulprit(inc), "duration_ms", inc.EndedAt.Sub(inc.StartedAt).Milliseconds())
+	}
+}
+
+func (a *agent) incidentEvent(inc model.Incident, change analyze.Change, now time.Time) {
+	switch change {
+	case analyze.ChangeOpened:
+		go a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d: %s spike, active %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct)})
+	case analyze.ChangeClosed:
+		go a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct)})
 	}
 }
 
@@ -160,7 +177,13 @@ func run(ctx context.Context, cfg config.Config) error {
 	}
 	slog.Info("agent started", "socket_path", cfg.Agent.SocketPath, "proc_root", cfg.Agent.ProcRoot, "fast_interval", cfg.Agent.FastInterval)
 
+	if a.notifier != nil {
+		go a.notifier.Run(ctx)
+	}
+	a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentStarted, Severity: model.SeverityInfo, Detail: "agent " + version + " started"})
 	go a.collector.Run(ctx, cfg.Agent.FastInterval, a.observe)
+	go a.runFileAudit(ctx)
+	go a.runWatch(ctx)
 	go a.runInventory(ctx)
 	go a.runEvaluate(ctx)
 	if err := ipc.NewServer(a.handlers()).Serve(ctx, ln); err != nil {

@@ -9,6 +9,8 @@ import (
 	"github.com/Khaymah/vpswatch/internal/ring"
 )
 
+const maxEvents = 500
+
 type View struct {
 	mu        sync.RWMutex
 	snap      model.Snapshot
@@ -19,6 +21,8 @@ type View struct {
 	services  []model.ServiceReport
 	findings  []model.Finding
 	inventory model.Inventory
+	fileAudit model.FileAudit
+	events    *ring.Ring[model.Event]
 }
 
 func (v *View) SetServices(services []model.ServiceReport, findings []model.Finding) {
@@ -52,7 +56,7 @@ func (v *View) Inventory() model.Inventory {
 }
 
 func New(historyLen, maxIncidents int) *View {
-	return &View{history: ring.New[model.HostPoint](historyLen), maxInc: maxIncidents}
+	return &View{history: ring.New[model.HostPoint](historyLen), maxInc: maxIncidents, events: ring.New[model.Event](maxEvents)}
 }
 
 func (v *View) SetSnapshot(s model.Snapshot, mem model.MemReport) {
@@ -123,4 +127,35 @@ func (v *View) Incident(id int64) (model.Incident, bool) {
 		}
 	}
 	return model.Incident{}, false
+}
+
+func (v *View) SetFileAudit(a model.FileAudit) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.fileAudit = a
+}
+
+func (v *View) FileAudit() model.FileAudit {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.fileAudit
+}
+
+func (v *View) AddEvent(e model.Event) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.events.Push(e)
+}
+
+func (v *View) Events(since time.Time, limit int) []model.Event {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	var out []model.Event
+	all := v.events.Slice()
+	for i := len(all) - 1; i >= 0 && len(out) < limit; i-- {
+		if !all[i].At.Before(since) {
+			out = append(out, all[i])
+		}
+	}
+	return out
 }

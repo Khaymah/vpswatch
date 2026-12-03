@@ -17,6 +17,9 @@ const (
 	MethodServicesList  = "services.list"
 	MethodFindingsList  = "findings.list"
 	MethodInventoryGet  = "inventory.get"
+	MethodFilesAudit    = "files.audit"
+	MethodEventsList    = "events.list"
+	MethodConfigGet     = "config.get"
 )
 
 const maxRequestBytes = 1 << 20

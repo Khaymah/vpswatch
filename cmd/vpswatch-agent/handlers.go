@@ -22,6 +22,11 @@ type sinceParams struct {
 	Since time.Time `json:"since"`
 }
 
+type eventsParams struct {
+	Since time.Time `json:"since"`
+	Limit int       `json:"limit"`
+}
+
 type rangeParams struct {
 	From     time.Time `json:"from"`
 	To       time.Time `json:"to"`
@@ -105,6 +110,19 @@ func (a *agent) handlers() map[string]ipc.Handler {
 		ipc.MethodInventoryGet: func(context.Context, json.RawMessage) (any, error) {
 			return a.view.Inventory(), nil
 		},
+		ipc.MethodFilesAudit: func(context.Context, json.RawMessage) (any, error) {
+			return a.view.FileAudit(), nil
+		},
+		ipc.MethodEventsList: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			var p eventsParams
+			if err := decode(raw, &p); err != nil {
+				return nil, err
+			}
+			return a.events(ctx, p)
+		},
+		ipc.MethodConfigGet: func(context.Context, json.RawMessage) (any, error) {
+			return a.cfg, nil
+		},
 		ipc.MethodHistoryRange: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			p, err := decodeRange(raw)
 			if err != nil {
@@ -127,6 +145,23 @@ func (a *agent) handlers() map[string]ipc.Handler {
 			return groupSeries{GroupKey: p.GroupKey, ResolutionSec: res, Points: pts}, nil
 		},
 	}
+}
+
+func (a *agent) events(ctx context.Context, p eventsParams) ([]model.Event, error) {
+	if p.Limit <= 0 || p.Limit > 500 {
+		p.Limit = 200
+	}
+	if p.Since.IsZero() {
+		p.Since = time.Now().Add(-7 * 24 * time.Hour)
+	}
+	if a.store == nil {
+		return a.view.Events(p.Since, p.Limit), nil
+	}
+	list, err := a.store.Events(ctx, p.Since, p.Limit)
+	if list == nil && err == nil {
+		list = []model.Event{}
+	}
+	return list, err
 }
 
 func decodeRange(raw json.RawMessage) (rangeParams, error) {

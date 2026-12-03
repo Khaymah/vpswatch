@@ -20,10 +20,34 @@ func Path() string {
 }
 
 type Config struct {
-	Agent Agent `yaml:"agent" json:"agent"`
-	Spike Spike `yaml:"spike" json:"spike"`
-	Web   Web   `yaml:"web" json:"web"`
-	Store Store `yaml:"store" json:"store"`
+	Agent  Agent  `yaml:"agent" json:"agent"`
+	Spike  Spike  `yaml:"spike" json:"spike"`
+	Web    Web    `yaml:"web" json:"web"`
+	Store  Store  `yaml:"store" json:"store"`
+	Files  Files  `yaml:"files" json:"files"`
+	Alerts Alerts `yaml:"alerts" json:"alerts"`
+}
+
+type Files struct {
+	AuditEvery    time.Duration `yaml:"audit_every" json:"audit_every_ns"`
+	MaxEntries    int           `yaml:"max_entries" json:"max_entries"`
+	WatchPaths    []string      `yaml:"watch_paths" json:"watch_paths"`
+	WatchDebounce time.Duration `yaml:"watch_debounce" json:"watch_debounce_ns"`
+	MaxWatches    int           `yaml:"max_watches" json:"max_watches"`
+}
+
+type Alerts struct {
+	MinSeverity string        `yaml:"min_severity" json:"min_severity"`
+	Cooldown    time.Duration `yaml:"cooldown" json:"cooldown_ns"`
+	MaxPerHour  int           `yaml:"max_per_hour" json:"max_per_hour"`
+	Telegram    Telegram      `yaml:"telegram" json:"telegram"`
+}
+
+type Telegram struct {
+	Enabled        bool   `yaml:"enabled" json:"enabled"`
+	CredentialFile string `yaml:"credential_file" json:"credential_file"`
+	ChatID         string `yaml:"chat_id" json:"chat_id"`
+	APIURL         string `yaml:"api_url" json:"api_url"`
 }
 
 type Store struct {
@@ -94,6 +118,19 @@ func Default() Config {
 			MinuteRetention: 7 * 24 * time.Hour,
 			HourRetention:   90 * 24 * time.Hour,
 		},
+		Files: Files{
+			AuditEvery:    6 * time.Hour,
+			MaxEntries:    200_000,
+			WatchPaths:    []string{"/etc", "/var/www", "/var/spool/cron"},
+			WatchDebounce: 2 * time.Second,
+			MaxWatches:    4096,
+		},
+		Alerts: Alerts{
+			MinSeverity: "warning",
+			Cooldown:    30 * time.Minute,
+			MaxPerHour:  20,
+			Telegram:    Telegram{CredentialFile: "/etc/vpswatch/telegram.secret", APIURL: "https://api.telegram.org"},
+		},
 	}
 }
 
@@ -126,6 +163,12 @@ func (c Config) Validate() error {
 		return errors.New("config: web.token_ttl and session_idle must be positive")
 	case c.Store.RawRetention < time.Hour || c.Store.MinuteRetention < c.Store.RawRetention || c.Store.HourRetention < c.Store.MinuteRetention:
 		return errors.New("config: store retentions must grow raw <= minute <= hour, raw at least 1h")
+	case c.Files.AuditEvery < 10*time.Minute || c.Files.MaxEntries < 1000:
+		return errors.New("config: files.audit_every must be at least 10m and max_entries at least 1000")
+	case c.Alerts.MinSeverity != "info" && c.Alerts.MinSeverity != "warning" && c.Alerts.MinSeverity != "critical":
+		return errors.New("config: alerts.min_severity must be info, warning or critical")
+	case c.Alerts.Telegram.Enabled && (c.Alerts.Telegram.ChatID == "" || c.Alerts.Telegram.CredentialFile == ""):
+		return errors.New("config: alerts.telegram needs chat_id and credential_file when enabled")
 	}
 	return nil
 }

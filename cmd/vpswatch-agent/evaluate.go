@@ -30,6 +30,7 @@ func (a *agent) runInventory(ctx context.Context) {
 			slog.Debug("inventory partial", "err", e)
 		}
 		a.restarts.Observe(now, inv.Units)
+		a.diffUnits(now, inv.Units)
 		a.view.SetInventory(inv)
 	})
 }
@@ -104,5 +105,6 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 			findings = open
 		}
 	}
+	a.diffFindings(now, findings)
 	a.view.SetServices(analyze.Services(analyze.ServicesInput{Groups: snap.Groups, Stats: stats, Inventory: inv, Findings: findings, Now: now}), findings)
 }

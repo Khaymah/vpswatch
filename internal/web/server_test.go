@@ -168,3 +168,17 @@ func TestParseRange_Table(t *testing.T) {
 		}
 	}
 }
+
+func TestServer_Events_ValidatesQuery(t *testing.T) {
+	srv, ss, fa := newTestServer()
+	fa.results[ipc.MethodEventsList] = []model.Event{{ID: 1, Kind: model.EventFileChanged}}
+	c := login(t, srv, ss)
+	if rec := do(srv.Handler(), "GET", "/api/events?range=24h&limit=50", testHost, c); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "file_changed") {
+		t.Errorf("got %d %s", rec.Code, rec.Body.String())
+	}
+	for _, q := range []string{"?limit=0", "?limit=9999", "?range=1s"} {
+		if rec := do(srv.Handler(), "GET", "/api/events"+q, testHost, c); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d", q, rec.Code)
+		}
+	}
+}

@@ -36,6 +36,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/services", s.proxy(ipc.MethodServicesList))
 	s.mux.HandleFunc("GET /api/findings", s.proxy(ipc.MethodFindingsList))
 	s.mux.HandleFunc("GET /api/inventory", s.proxy(ipc.MethodInventoryGet))
+	s.mux.HandleFunc("GET /api/files", s.proxy(ipc.MethodFilesAudit))
+	s.mux.HandleFunc("GET /api/events", s.handleEvents)
+	s.mux.HandleFunc("GET /api/config", s.proxy(ipc.MethodConfigGet))
 	s.mux.HandleFunc("GET /api/history/range", s.handleRange(ipc.MethodHistoryRange))
 	s.mux.HandleFunc("GET /api/groups/{key}/history", s.handleRange(ipc.MethodGroupHistory))
 	s.mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
@@ -188,4 +191,32 @@ func (s *Server) handleRange(method string) http.HandlerFunc {
 		}
 		writeJSON(w, out)
 	}
+}
+
+func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	span := 7 * 24 * time.Hour
+	if v := q.Get("range"); v != "" {
+		d, ok := ParseRange(v)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "bad range")
+			return
+		}
+		span = d
+	}
+	limit := 200
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 500 {
+			writeError(w, http.StatusBadRequest, "bad limit")
+			return
+		}
+		limit = n
+	}
+	var out json.RawMessage
+	if err := s.agent.Call(r.Context(), ipc.MethodEventsList, map[string]any{"since": time.Now().Add(-span), "limit": limit}, &out); err != nil {
+		s.agentError(w, err)
+		return
+	}
+	writeJSON(w, out)
 }

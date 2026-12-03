@@ -58,3 +58,19 @@ const (
 	EventUnitFailed      = "unit_failed"
 	EventAgentStarted    = "agent_started"
 )
+
+const (
+	SeverityInfo     = "info"
+	SeverityWarning  = "warning"
+	SeverityCritical = "critical"
+)
+
+func SeverityRank(s string) int {
+	switch s {
+	case SeverityCritical:
+		return 2
+	case SeverityWarning:
+		return 1
+	}
+	return 0
+}

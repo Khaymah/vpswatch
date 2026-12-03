@@ -54,3 +54,15 @@ func TestLoad_PartialStoreKeepsRetentionDefaults(t *testing.T) {
 		t.Errorf("got %+v", cfg.Store)
 	}
 }
+
+func TestValidate_TelegramNeedsChatID(t *testing.T) {
+	c := Default()
+	c.Alerts.Telegram.Enabled = true
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected error without chat_id")
+	}
+	c.Alerts.Telegram.ChatID = "42"
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

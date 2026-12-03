@@ -25,3 +25,20 @@ store:
   raw_retention: 24h
   minute_retention: 168h
   hour_retention: 2160h
+
+files:
+  audit_every: 6h
+  max_entries: 200000
+  watch_paths: [/etc, /var/www, /var/spool/cron]
+  watch_debounce: 2s
+  max_watches: 4096
+
+alerts:
+  min_severity: warning
+  cooldown: 30m
+  max_per_hour: 20
+  telegram:
+    enabled: false
+    credential_file: /etc/vpswatch/telegram.secret
+    chat_id: ""
+    api_url: https://api.telegram.org
