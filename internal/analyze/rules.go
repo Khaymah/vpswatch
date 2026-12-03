@@ -15,6 +15,7 @@ const (
 	RuleFDLeak          = "fd_leak"
 	RuleStarved         = "starved"
 	RuleCrashLoop       = "crash_loop"
+	RuleUnitFailed      = "unit_failed"
 )
 
 const mib = 1 << 20
@@ -80,11 +81,14 @@ func Evaluate(in RuleInput) []model.Finding {
 	}
 
 	if in.Unit != nil {
-		failing := in.Unit.ActiveState == "failed" || in.Unit.SubState == "auto-restart"
-		if in.RestartsInWindow >= 3 || failing {
+		reason := fmt.Sprintf("Read the reason: journalctl -u %s -n 100 --no-pager.", in.Unit.Name)
+		switch {
+		case in.RestartsInWindow >= 3 || in.Unit.SubState == "auto-restart":
 			add(RuleCrashLoop, model.VerdictUnstable,
-				fmt.Sprintf("%d restarts in the last 24h, state %s/%s", in.RestartsInWindow, in.Unit.ActiveState, in.Unit.SubState),
-				fmt.Sprintf("Read the crash reason: journalctl -u %s -n 100 --no-pager.", in.Unit.Name))
+				fmt.Sprintf("%d restarts in the last 24h, state %s/%s", in.RestartsInWindow, in.Unit.ActiveState, in.Unit.SubState), reason)
+		case in.Unit.ActiveState == "failed":
+			add(RuleUnitFailed, model.VerdictUnstable,
+				fmt.Sprintf("unit is in failed state (%s) and is not restarting", in.Unit.SubState), reason)
 		}
 	}
 	return out

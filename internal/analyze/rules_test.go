@@ -110,3 +110,18 @@ func TestEvaluate_ShortHistoryNoFindings(t *testing.T) {
 		t.Errorf("got %+v", fs)
 	}
 }
+
+func TestEvaluate_FailedOnceIsNotACrashLoop(t *testing.T) {
+	unit := &model.Unit{Name: "job.service", ActiveState: "failed", SubState: "failed"}
+	fs := rulesOf(Evaluate(RuleInput{Group: model.Group{Key: "job.service"}, Unit: unit, Now: t0}))
+	if _, ok := fs[RuleCrashLoop]; ok {
+		t.Errorf("single failure reported as crash loop: %+v", fs)
+	}
+	if _, ok := fs[RuleUnitFailed]; !ok {
+		t.Errorf("missing unit_failed: %+v", fs)
+	}
+	unit.SubState = "auto-restart"
+	if _, ok := rulesOf(Evaluate(RuleInput{Group: model.Group{Key: "job.service"}, Unit: unit, Now: t0}))[RuleCrashLoop]; !ok {
+		t.Error("auto-restart not reported as crash loop")
+	}
+}
