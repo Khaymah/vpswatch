@@ -1,0 +1,120 @@
+package analyze
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
+)
+
+func insightsByKind(is []model.Insight) map[string]model.Insight {
+	m := map[string]model.Insight{}
+	for _, i := range is {
+		m[i.Kind] = i
+	}
+	return m
+}
+
+func TestInsights_PanelHostStory(t *testing.T) {
+	now := time.Unix(1764600000, 0)
+	in := panelHost(now)
+	in.Traffic["/www/wwwlogs/ghost.log"] = model.Traffic{LastRequestAt: now.Add(-time.Hour), LastHumanAt: now.Add(-time.Hour), Requests24h: 40, BotRequests24h: 10}
+	in.Inventory.Vhosts[3].AccessLog = "/www/wwwlogs/ghost.log"
+	apps := Apps(in)
+	got := Insights(InsightsInput{
+		Now:  now,
+		Apps: apps,
+		Host: model.Host{Disks: []model.DiskUsage{{Mount: "/", UsedBytes: 90, AvailBytes: 10}}},
+		FileAudit: model.FileAudit{At: now, ReclaimableBytes: 5 * gib, Waste: []model.Waste{
+			{Kind: "unrotated_log", Path: "/www/wwwlogs/big.log", Bytes: 3 * gib},
+		}},
+		Status:   []model.SignalStatus{{Signal: model.SignalMemory, Level: model.LevelWarning, Value: 88, Unit: "%"}, {Signal: model.SignalNetwork, Level: model.LevelUnknown}},
+		Findings: []model.Finding{{GroupKey: "pm2:shop-api", Rule: RuleMemoryLeak, Evidence: "anon +40 MiB/day", FirstSeen: now.Add(-48 * time.Hour)}, {GroupKey: "host:/", Rule: RuleDiskFull}},
+	})
+	by := insightsByKind(got)
+
+	broken := by[InsightBrokenSites]
+	if len(broken.Items) != 2 || broken.Severity != model.SeverityCritical {
+		t.Fatalf("broken sites %+v", broken)
+	}
+	if !strings.Contains(broken.Title.AR, "موقعان") || !strings.Contains(broken.Title.EN, "2 site") {
+		t.Errorf("title %+v", broken.Title)
+	}
+	var old, ghost model.InsightItem
+	for _, it := range broken.Items {
+		if it.Subject == "old.example.com" {
+			old = it
+		} else {
+			ghost = it
+		}
+	}
+	if !strings.Contains(old.Detail.AR, "old-api") || !strings.Contains(ghost.Detail.AR, "9999") || !strings.Contains(ghost.Detail.AR, "30 طلباً") {
+		t.Errorf("items old=%q ghost=%q", old.Detail.AR, ghost.Detail.AR)
+	}
+
+	stopped := by[InsightStoppedApps]
+	if len(stopped.Items) != 1 || stopped.Severity != model.SeverityWarning || !strings.Contains(stopped.Items[0].Detail.AR, "على الأقل") || stopped.Commands[0] != "pm2 restart old-api" {
+		t.Errorf("stopped %+v", stopped)
+	}
+	if f := by[InsightFailedUnits]; len(f.Items) != 1 || f.Items[0].Subject != "backup" {
+		t.Errorf("failed %+v", f)
+	}
+	if d := by[InsightDiskFilling]; d.Severity != model.SeverityWarning || d.SavesDiskBytes != 5*gib {
+		t.Errorf("disk %+v", d)
+	}
+	if w := by[InsightDiskWaste]; len(w.Items) != 1 || !strings.Contains(w.Items[0].Detail.AR, "بلا تدوير") {
+		t.Errorf("waste %+v", w)
+	}
+	if p := by[InsightPressure]; p.ID != "pressure:memory" {
+		t.Errorf("pressure %+v", p)
+	}
+	if l := by[RuleMemoryLeak]; !strings.Contains(l.Title.AR, "shop-api") || len(l.Technical) == 0 {
+		t.Errorf("leak %+v", l)
+	}
+	if _, ok := by[RuleDiskFull]; ok {
+		t.Error("disk finding duplicated as its own insight")
+	}
+	if got[0].Kind != InsightBrokenSites {
+		t.Errorf("most important first, got %s", got[0].Kind)
+	}
+
+	o := BuildOverview(now, apps, got, DiskForecast(model.Host{}, nil))
+	if o.Level != model.LevelCritical || !strings.Contains(o.Summary.AR, "تدخلك الآن") || o.AppCounts.Broken != 1 || o.AppCounts.Stopped != 2 || o.Cleanup.DiskBytes != 5*gib {
+		t.Errorf("overview %+v", o)
+	}
+}
+
+func TestBuildOverview_QuietServer(t *testing.T) {
+	o := BuildOverview(time.Unix(1, 0), nil, nil, model.Capacity{})
+	if o.Level != model.LevelNormal || o.Insights == nil || !strings.Contains(o.Summary.AR, "بشكل جيد") {
+		t.Errorf("got %+v", o)
+	}
+}
+
+func TestDiskForecast_DaysUntilFull(t *testing.T) {
+	base := time.Unix(1764600000, 0)
+	var trend []model.HostPoint
+	for h := 0; h <= 48; h++ {
+		trend = append(trend, model.HostPoint{At: base.Add(time.Duration(h) * time.Hour), DiskUsedPct: 80 + float64(h)/24})
+	}
+	c := DiskForecast(model.Host{Disks: []model.DiskUsage{{Mount: "/", UsedBytes: 82, AvailBytes: 18}}}, trend)
+	if !c.HasForecast || c.GrowthPctPerDay < 0.99 || c.GrowthPctPerDay > 1.01 || c.DaysUntilFull < 17.9 || c.DaysUntilFull > 18.1 {
+		t.Errorf("got %+v", c)
+	}
+	if DiskForecast(model.Host{Disks: []model.DiskUsage{{Mount: "/", UsedBytes: 1, AvailBytes: 1}}}, trend[:3]).HasForecast {
+		t.Error("forecast from too little history")
+	}
+}
+
+func TestArabicCounts(t *testing.T) {
+	cases := map[int]string{1: "يوم", 2: "يومين", 3: "3 أيام", 10: "10 أيام", 11: "11 يوماً", 40: "40 يوماً"}
+	for n, want := range cases {
+		if got := arDuration(time.Duration(n) * 24 * time.Hour); (n >= 2 && got != want) || (n == 1 && got != "24 ساعة") {
+			t.Errorf("%d days: %q", n, got)
+		}
+	}
+	if arDuration(90*time.Minute) != "ساعة" || arDuration(5*time.Minute) != "5 دقائق" {
+		t.Errorf("hours/minutes: %q %q", arDuration(90*time.Minute), arDuration(5*time.Minute))
+	}
+}

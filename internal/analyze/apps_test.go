@@ -1,0 +1,113 @@
+package analyze
+
+import (
+	"testing"
+	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
+)
+
+func appsByID(apps []model.App) map[string]model.App {
+	m := map[string]model.App{}
+	for _, a := range apps {
+		m[a.ID] = a
+	}
+	return m
+}
+
+func panelHost(now time.Time) AppsInput {
+	return AppsInput{
+		Now:               now,
+		HostMemTotalBytes: 1000 * mib,
+		Groups: []model.Group{
+			{Key: "pm2:shop-api", Kind: "bun", Ports: []uint16{7701}, CPUPct: 4, Mem: model.MemBreakdown{AnonBytes: 300 * mib}, Procs: []model.ProcKey{{PID: 10}, {PID: 11}}},
+			{Key: "exe:/www/server/nginx/sbin/nginx", Kind: "nginx", Ports: []uint16{80, 443}, Mem: model.MemBreakdown{AnonBytes: 40 * mib}},
+			{Key: "mysqld.service", Unit: "mysqld.service", Kind: "mysql", Ports: []uint16{3306}, Mem: model.MemBreakdown{AnonBytes: 200 * mib}},
+			{Key: "systemd-journald.service", Unit: "systemd-journald.service", Kind: model.KindUnknown, Mem: model.MemBreakdown{AnonBytes: 20 * mib}},
+			{Key: "exe:/usr/bin/tiny", Kind: model.KindUnknown, Mem: model.MemBreakdown{AnonBytes: 1 * mib}},
+			{Key: "kernel", Kind: model.KindKernel},
+		},
+		Inventory: model.Inventory{
+			PM2: []model.PM2App{
+				{Name: "shop-api", Owner: "www", Cwd: "/www/wwwroot/shop", DaemonRunning: true, PIDs: []int32{10}, Port: 7701},
+				{Name: "old-api", Owner: "sab", Cwd: "/www/wwwroot/old", DaemonRunning: true, Port: 4601, LastOutputAt: now.Add(-20 * 24 * time.Hour)},
+			},
+			Units: []model.Unit{{Name: "mysqld.service", ActiveState: "active"}, {Name: "backup.service", ActiveState: "failed", SubState: "failed"}},
+			Vhosts: []model.Vhost{
+				{File: "/v/shop.conf", ServerNames: []string{"shop.example.com"}, Listen: []string{"80"}, UpstreamPorts: []uint16{7701}, AccessLog: "/www/wwwlogs/shop.log"},
+				{File: "/v/shop.conf", ServerNames: []string{"shop.example.com"}, Listen: []string{"443"}, UpstreamPorts: []uint16{7701}, AccessLog: "/www/wwwlogs/shop.log"},
+				{File: "/v/old.conf", ServerNames: []string{"old.example.com"}, UpstreamPorts: []uint16{4601}},
+				{File: "/v/ghost.conf", ServerNames: []string{"ghost.example.com"}, UpstreamPorts: []uint16{9999}},
+				{File: "/v/static.conf", ServerNames: []string{"docs.example.com"}, Root: "/www/wwwroot/docs"},
+			},
+			Cron: []model.CronEntry{{Command: "cd /www/wwwroot/shop && bun run job.ts"}, {Command: "/usr/bin/other"}},
+		},
+		Traffic: map[string]model.Traffic{"/www/wwwlogs/shop.log": {LastRequestAt: now.Add(-time.Minute), LastHumanAt: now.Add(-5 * time.Minute), Requests24h: 900, Errors5xx24h: 3}},
+	}
+}
+
+func TestApps_LinksDomainsFoldersAndCron(t *testing.T) {
+	now := time.Unix(1764600000, 0)
+	apps := appsByID(Apps(panelHost(now)))
+
+	shop := apps["pm2:shop-api"]
+	if shop.State != model.AppRunning || shop.ProcCount != 2 || shop.MemSharePct != 30 || len(shop.Cron) != 1 {
+		t.Errorf("shop %+v", shop)
+	}
+	if len(shop.Domains) != 1 || shop.Domains[0].LinkedBy != "port" || shop.Domains[0].Requests24h != 900 || !shop.LastRequestAt.Equal(now.Add(-5*time.Minute)) {
+		t.Errorf("shop domains %+v last %v", shop.Domains, shop.LastRequestAt)
+	}
+
+	old := apps["pm2:old-api"]
+	if old.State != model.AppStopped || old.StateReason != model.ReasonPM2Stopped || old.SinceExact || !old.StateSince.Equal(now.Add(-20*24*time.Hour)) {
+		t.Errorf("old %+v", old)
+	}
+	if len(old.Domains) != 1 || old.Domains[0].LinkedBy != "pm2_port" || len(old.Domains[0].UpstreamMissing) != 1 {
+		t.Errorf("old domains %+v", old.Domains)
+	}
+
+	ghost := apps["site:ghost.example.com"]
+	if ghost.State != model.AppBroken || ghost.StateReason != model.ReasonUpstreamDown {
+		t.Errorf("ghost %+v", ghost)
+	}
+	if docs := apps["site:docs.example.com"]; docs.State != model.AppRunning || docs.Kind != model.AppKindSite {
+		t.Errorf("docs %+v", docs)
+	}
+	if apps["unit:backup.service"].State != model.AppFailed {
+		t.Errorf("backup %+v", apps["unit:backup.service"])
+	}
+	if !apps["unit:systemd-journald.service"].System || apps["unit:mysqld.service"].System {
+		t.Error("system flag")
+	}
+	if _, ok := apps["proc:/usr/bin/tiny"]; ok {
+		t.Error("tiny process listed as an app")
+	}
+	if a, ok := apps["proc:/www/server/nginx/sbin/nginx"]; !ok || a.Name != "nginx" {
+		t.Errorf("panel nginx %+v", a)
+	}
+}
+
+func TestApps_StateSinceAndUnusedFromRegistry(t *testing.T) {
+	now := time.Unix(1764600000, 0)
+	in := panelHost(now)
+	in.Traffic = nil
+	in.Groups[0].CPUPct = 0
+	in.Known = map[string]model.AppRecord{
+		"pm2:shop-api": {ID: "pm2:shop-api", FirstSeen: now.Add(-30 * 24 * time.Hour), State: model.AppRunning, StateSince: now.Add(-30 * 24 * time.Hour), SinceExact: true, LastActiveAt: now.Add(-16 * 24 * time.Hour)},
+		"pm2:old-api":  {ID: "pm2:old-api", FirstSeen: now.Add(-3 * 24 * time.Hour), State: model.AppRunning, StateSince: now.Add(-3 * 24 * time.Hour), SinceExact: true},
+	}
+	apps := appsByID(Apps(in))
+	if shop := apps["pm2:shop-api"]; !shop.Unused || !shop.StateSince.Equal(now.Add(-30*24*time.Hour)) {
+		t.Errorf("shop should be unused after 16 quiet days: %+v", shop)
+	}
+	if old := apps["pm2:old-api"]; !old.StateSince.Equal(now) || !old.SinceExact {
+		t.Errorf("old just changed state, since should be now and exact: %+v", old)
+	}
+	if mysql := apps["unit:mysqld.service"]; mysql.Unused {
+		t.Error("an app first seen now cannot be called unused")
+	}
+	recs := AppRecords(Apps(in))
+	if len(recs) == 0 || recs[0].ID == "" {
+		t.Error("records")
+	}
+}
