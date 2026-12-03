@@ -100,6 +100,14 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 			judge(model.Group{Key: u.Name, Unit: u.Name}, analyze.GroupStats{})
 		}
 	}
+	for key, fs := range analyze.DiskFindings(snap.Host.Disks, now) {
+		if a.store != nil {
+			if err := a.store.SyncFindings(ctx, key, fs, now); err != nil {
+				slog.Warn("sync findings", "group_key", key, "err", err)
+			}
+		}
+		findings = append(findings, fs...)
+	}
 	if a.store != nil {
 		if open, err := a.store.Findings(ctx, false); err == nil {
 			findings = open

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -21,6 +22,8 @@ import (
 	"github.com/Khaymah/vpswatch/internal/redact"
 	"github.com/Khaymah/vpswatch/internal/store"
 )
+
+const statusWindow = time.Minute
 
 type agent struct {
 	cfg       config.Config
@@ -54,7 +57,10 @@ func newAgent(cfg config.Config) (*agent, error) {
 		return nil, err
 	}
 	src := collect.NewDirSource(cfg.Agent.ProcRoot)
-	c := collect.New(src, collect.Options{SlowEvery: cfg.Agent.SlowInterval, CmdlineFilter: redact.Cmdline})
+	root := cfg.Agent.ProcRoot
+	c := collect.New(src, collect.Options{SlowEvery: cfg.Agent.SlowInterval, CmdlineFilter: redact.Cmdline, StatFS: func(mount string) (collect.FSStats, error) {
+		return collect.SysStatFS(filepath.Join(root, mount))
+	}})
 	if !c.HasCgroupV2() {
 		slog.Warn("cgroup v2 not found, per-service cpu and memory fall back to process sums")
 	}
@@ -104,6 +110,7 @@ func spikeConfig(s config.Spike) analyze.SpikeConfig {
 func (a *agent) observe(snap model.Snapshot) {
 	snap.Groups = a.grouper.Group(snap.Procs, snap.Cgroups)
 	mem := analyze.MemoryReport(snap.At, snap.Host.Mem, snap.Groups)
+	snap.Status = analyze.HostStatus(snap.Host, a.view.History(snap.At.Add(-statusWindow)))
 	inc, change := a.detector.Observe(snap)
 	if change != analyze.ChangeNone {
 		a.recordIncident(inc, change, snap.At)

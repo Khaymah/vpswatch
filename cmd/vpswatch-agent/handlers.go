@@ -58,6 +58,10 @@ type agentStatus struct {
 	Interval    time.Duration `json:"interval_ns"`
 	Baseline    float64       `json:"baseline_cpu_pct"`
 	HasStore    bool          `json:"has_store"`
+	Hostname    string        `json:"hostname"`
+	OSName      string        `json:"os_name"`
+	Kernel      string        `json:"kernel"`
+	BootTime    time.Time     `json:"boot_time"`
 }
 
 func decode(raw json.RawMessage, dst any) error {
@@ -215,7 +219,9 @@ func (a *agent) status() agentStatus {
 		Interval:    snap.Interval,
 		Baseline:    a.detector.Baseline(),
 		HasStore:    a.store != nil,
+		BootTime:    snap.Host.BootTime,
 	}
+	st.Hostname, st.OSName, st.Kernel = a.identity()
 	self := int32(os.Getpid())
 	for _, p := range snap.Procs {
 		if p.Key.PID == self {

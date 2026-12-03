@@ -17,13 +17,14 @@ import (
 const topProcs = 40
 
 type liveView struct {
-	At           time.Time       `json:"at"`
-	Interval     time.Duration   `json:"interval_ns"`
-	Host         model.Host      `json:"host"`
-	Groups       []model.Group   `json:"groups"`
-	Procs        []model.Proc    `json:"procs"`
-	ProcCount    int             `json:"proc_count"`
-	OpenIncident *model.Incident `json:"open_incident,omitempty"`
+	At           time.Time            `json:"at"`
+	Interval     time.Duration        `json:"interval_ns"`
+	Host         model.Host           `json:"host"`
+	Groups       []model.Group        `json:"groups"`
+	Procs        []model.Proc         `json:"procs"`
+	ProcCount    int                  `json:"proc_count"`
+	OpenIncident *model.Incident      `json:"open_incident,omitempty"`
+	Status       []model.SignalStatus `json:"status"`
 }
 
 func (s *Server) routes() {
@@ -126,7 +127,7 @@ func (s *Server) handleLive(w http.ResponseWriter, r *http.Request) {
 		s.agentError(w, err)
 		return
 	}
-	v := liveView{At: snap.At, Interval: snap.Interval, Host: snap.Host, Groups: snap.Groups, ProcCount: len(snap.Procs), Procs: TopProcs(snap.Procs, topProcs)}
+	v := liveView{At: snap.At, Interval: snap.Interval, Host: snap.Host, Groups: snap.Groups, ProcCount: len(snap.Procs), Procs: TopProcs(snap.Procs, topProcs), Status: snap.Status}
 	if len(incidents) > 0 && incidents[0].IsOpen() {
 		v.OpenIncident = &incidents[0]
 	}

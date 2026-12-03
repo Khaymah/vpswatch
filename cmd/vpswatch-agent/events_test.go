@@ -103,3 +103,15 @@ func TestAgent_DiffUnits_IgnoresPartialInventory(t *testing.T) {
 		t.Errorf("refired %v", got)
 	}
 }
+
+func TestOSRelease_PrettyName(t *testing.T) {
+	if got := osRelease("NAME=Ubuntu\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\n"); got != "Ubuntu 24.04.1 LTS" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestFindingSeverity_DiskCriticalIsCritical(t *testing.T) {
+	if got := findingSeverity(model.Finding{Rule: "disk_critical", Verdict: model.VerdictStarved}); got != model.SeverityCritical {
+		t.Errorf("got %s", got)
+	}
+}

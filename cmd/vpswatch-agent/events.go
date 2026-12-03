@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/alert"
+	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/files"
 	"github.com/Khaymah/vpswatch/internal/model"
 	"github.com/Khaymah/vpswatch/internal/watch"
@@ -85,8 +86,11 @@ func (a *agent) setupAlerts() {
 	a.notifier = alert.NewNotifier(tg, &alert.Limiter{Cooldown: a.cfg.Alerts.Cooldown, MaxPerHour: a.cfg.Alerts.MaxPerHour}, a.cfg.Alerts.MinSeverity, host)
 }
 
-func findingSeverity(v model.Verdict) string {
-	switch v {
+func findingSeverity(f model.Finding) string {
+	if f.Rule == analyze.RuleDiskCritical {
+		return model.SeverityCritical
+	}
+	switch f.Verdict {
 	case model.VerdictLeaking, model.VerdictUnstable, model.VerdictStarved:
 		return model.SeverityWarning
 	}
@@ -109,7 +113,7 @@ func (a *agent) diffFindings(now time.Time, open []model.Finding) {
 	}
 	for k, f := range cur {
 		if _, ok := prev[k]; !ok {
-			a.emit(model.Event{At: now, Kind: model.EventFindingOpened, Severity: findingSeverity(f.Verdict), GroupKey: f.GroupKey, Detail: fmt.Sprintf("%s (%s): %s", f.Rule, f.Verdict, f.Evidence)})
+			a.emit(model.Event{At: now, Kind: model.EventFindingOpened, Severity: findingSeverity(f), GroupKey: f.GroupKey, Detail: fmt.Sprintf("%s (%s): %s", f.Rule, f.Verdict, f.Evidence)})
 		}
 	}
 	for k, f := range prev {
