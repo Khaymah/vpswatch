@@ -15,12 +15,12 @@ Acceptance: Dashboard shows CPU, Memory, Disk and Network KPIs with 1h sparkline
 - [x] agent.status: hostname, OS pretty name, kernel release, uptime
 
 ## Phase 5: Dashboard v2 UI
-- [ ] header: identity (hostname, OS, kernel, uptime), live badge, bell (open findings + open incident), Ctrl+K search (pages, services, paths)
-- [ ] KPI row: CPU, Memory, Disk, Network with value, 1h sparkline, change vs 1h ago
-- [ ] real-time chart: CPU, Memory, Disk I/O, Network with 1h/6h/24h/7d
-- [ ] overview list: per-signal status from HostStatus
-- [ ] top groups table (by CPU or memory), recent events timeline with severity badges
-- [ ] System Health page: disk table per mount (bytes and inodes)
+- [x] header: identity (hostname, OS, kernel, uptime), live badge, bell (open findings + open incident), Ctrl+K search (pages, services, paths)
+- [x] KPI row: CPU, Memory, Disk, Network with value, 1h sparkline, change vs 1h ago
+- [x] real-time chart: CPU, Memory, Disk I/O, Network with 1h/6h/24h/7d
+- [x] overview list: per-signal status from HostStatus
+- [x] top groups table (by CPU or memory), recent events timeline with severity badges
+- [x] System Health page: disk table per mount (bytes and inodes)
 
 ## Notes
 - Report only: no action buttons that change the host.
