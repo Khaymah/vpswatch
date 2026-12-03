@@ -16,7 +16,9 @@ laptop:
   open [user@]host [-- ssh-args]   open the dashboard over SSH
 
 server:
-  web                              serve the dashboard on a unix socket
+  web                              serve the dashboard (unix socket, plus web.listen if set)
+  login                            print a one-time login link (remote access modes)
+  sessions [revoke]                list or revoke dashboard sessions
   status                           print agent status
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
@@ -46,6 +48,10 @@ func dispatch(ctx context.Context, cmd string, args []string) error {
 		return cmdWeb(ctx, args)
 	case "status":
 		return cmdStatus(ctx, args)
+	case "login":
+		return cmdLogin(ctx, args)
+	case "sessions":
+		return cmdSessions(ctx, args)
 	case "launch":
 		return cmdLaunch(ctx, args)
 	case "bridge":

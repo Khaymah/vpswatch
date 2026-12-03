@@ -35,7 +35,7 @@ func cmdWeb(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	sessions := web.NewSessions(cfg.Web.TokenTTL, cfg.Web.SessionIdle)
+	sessions := web.NewSessions(cfg.Web.TokenTTL, cfg.Web.SessionIdle).WithRemote(cfg.Web.LoginTTL, cfg.Web.RemoteSessionIdle, cfg.Web.SessionMax)
 	ln, err := ipc.ListenUnix(cfg.Web.SocketPath, 0o660, groupIfExists(cfg.Web.SocketGroup))
 	if err != nil {
 		return err
@@ -46,9 +46,19 @@ func cmdWeb(ctx context.Context, args []string) error {
 		return err
 	}
 	defer func() { _ = os.Remove(cfg.Web.LaunchSocketPath) }()
-	go func() { _ = web.ServeLaunch(ctx, launchLn, sessions) }()
+	go func() { _ = web.ServeLaunch(ctx, launchLn, sessions, publicHost(cfg)) }()
 	fmt.Fprintf(os.Stderr, "vpswatch web listening on %s\n", cfg.Web.SocketPath)
-	return web.New(ipc.NewClient(cfg.Agent.SocketPath), sessions).Serve(ctx, ln)
+	srv := web.New(ipc.NewClient(cfg.Agent.SocketPath), sessions)
+	errc := make(chan error, 2)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() { errc <- srv.Serve(ctx, ln) }()
+	if cfg.Web.Remote() {
+		go func() { errc <- serveRemote(ctx, cfg, srv) }()
+	}
+	err = <-errc
+	cancel()
+	return err
 }
 
 func cmdLaunch(ctx context.Context, args []string) error {

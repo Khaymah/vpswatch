@@ -19,6 +19,19 @@ web:
   socket_group: vpswatch
   session_idle: 15m
   token_ttl: 60s
+  listen: ""
+  public_url: ""
+  trusted_proxies: []
+  allow_plain_http: false
+  login_ttl: 10m
+  remote_session_idle: 1h
+  session_max: 12h
+  tls:
+    acme_domain: ""
+    acme_email: ""
+    acme_cache_dir: /var/lib/vpswatch-web/acme
+    cert_file: ""
+    key_file: ""
 
 store:
   path: /var/lib/vpswatch/vpswatch.db
