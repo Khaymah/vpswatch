@@ -64,6 +64,8 @@ It detects arch and init, downloads the tarball, verifies its checksum, then ins
 curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
 ```
 
+On a server managed through a panel (aaPanel and the like), run the same line in the panel's terminal. When it finishes, the script prints the command to run on your own computer to open the dashboard.
+
 This is the default `ssh` mode: nothing listens on the network. For the other modes, pass flags after `-s --`:
 
 ```bash

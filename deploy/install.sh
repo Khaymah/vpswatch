@@ -305,8 +305,14 @@ if [ -z "$DESTDIR" ] && [ -n "$LOGIN_USER" ] && [ "$LOGIN_USER" != "root" ]; the
 	echo "added $LOGIN_USER to group vpswatch (log in again for it to apply)"
 fi
 
+INSTALLED=$("$DESTDIR$BIN_DIR/vpswatch" version)
+GET="https://github.com/$REPO/releases/latest/download"
+if valid "$INSTALLED" '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then
+	GET="https://github.com/$REPO/releases/download/v$INSTALLED"
+fi
+
 echo
-echo "vpswatch $("$DESTDIR$BIN_DIR/vpswatch" version) installed ($INIT)."
+echo "vpswatch $INSTALLED installed ($INIT)."
 echo "check:   vpswatch status"
 if [ "$AUTO_UPDATE" -eq 1 ]; then
 	echo "updates: daily, signed releases only (turn off with --no-auto-update or update.channel: off)"
@@ -314,5 +320,10 @@ fi
 if [ "$REMOTE" -eq 1 ]; then
 	echo "log in:  vpswatch login     (prints a one-time link)"
 else
-	echo "open:    on your computer run the quick start from the README, or: vpswatch open ${LOGIN_USER:-root}@<this-host>"
+	echo
+	echo "Next, on your own computer (not on this server):"
+	echo "  Windows (PowerShell):  irm $GET/get.ps1 | iex"
+	echo "  macOS or Linux:        curl -fsSL $GET/get.sh | sh"
+	echo "  then:                  vpswatch setup"
+	echo "It asks for this server's address and the user ${LOGIN_USER:-root}, then opens the dashboard."
 fi

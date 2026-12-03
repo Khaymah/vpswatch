@@ -65,6 +65,8 @@ vpswatch
 curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
 ```
 
+لو بتدير السيرفر من panel (زي aaPanel)، شغّل نفس السطر من الـ terminal بتاع الـ panel. وفي الآخر السكربت بيطبع الأمر اللي تشغّله على جهازك علشان تفتح الـ Dashboard.
+
 ده الـ mode الـ default (`ssh`): مفيش أي port مفتوح. لباقي الـ modes مرّر الـ flags بعد `-s --`:
 
 ```bash
