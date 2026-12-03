@@ -66,6 +66,7 @@ type App struct {
 	Owner       string       `json:"owner,omitempty"`
 	State       AppState     `json:"state"`
 	StateReason string       `json:"state_reason"`
+	StateDetail Text         `json:"state_detail"`
 	StateSince  time.Time    `json:"state_since"`
 	SinceExact  bool         `json:"since_exact"`
 	FirstSeen   time.Time    `json:"first_seen"`

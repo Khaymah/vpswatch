@@ -85,3 +85,35 @@ func shellArg(s string) (string, bool) {
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'", true
 }
+
+func unitFailure(u model.Unit) model.Text {
+	switch u.Result {
+	case "exit-code":
+		if u.ExitStatus != 0 {
+			return model.Text{AR: fmt.Sprintf("خرجت برمز الخطأ %d", u.ExitStatus), EN: fmt.Sprintf("it exited with error code %d", u.ExitStatus)}
+		}
+		return model.Text{AR: "خرجت بخطأ", EN: "it exited with an error"}
+	case "oom-kill":
+		return model.Text{AR: "أوقفها النظام لأن الذاكرة امتلأت", EN: "the system killed it because memory ran out"}
+	case "signal":
+		return model.Text{AR: "أُوقفت بإشارة من النظام أو من مستخدم", EN: "it was killed by a signal"}
+	case "core-dump":
+		return model.Text{AR: "تعطّل البرنامج نفسه وأُغلق", EN: "the program crashed"}
+	case "timeout":
+		return model.Text{AR: "لم تبدأ أو لم تتوقف في الوقت المسموح", EN: "it did not start or stop within the allowed time"}
+	case "start-limit-hit":
+		return model.Text{AR: "فشلت مرات متتالية فتوقف النظام عن إعادة تشغيلها", EN: "it failed repeatedly, so the system stopped restarting it"}
+	case "watchdog":
+		return model.Text{AR: "توقفت عن الاستجابة فأوقفها النظام", EN: "it stopped responding and the system killed it"}
+	case "resources":
+		return model.Text{AR: "لم يجد النظام الموارد اللازمة لتشغيلها", EN: "the system could not get the resources to start it"}
+	}
+	return model.Text{}
+}
+
+func diskName(mount string) model.Text {
+	if mount == "/" {
+		return model.Text{AR: "القرص الرئيسي (/)", EN: "The main disk (/)"}
+	}
+	return model.Text{AR: "القرص (" + mount + ")", EN: "Disk " + mount}
+}

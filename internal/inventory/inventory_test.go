@@ -78,7 +78,7 @@ func TestUnitsAndTimers_FromSystemctl(t *testing.T) {
 	r := fakeRunner{
 		"systemctl list-units --type=service":               "nginx.service loaded active running nginx\nold.service loaded failed failed Old\n",
 		"systemctl list-units --type=timer":                 "backup.timer loaded active waiting Backup\n",
-		"systemctl show --timestamp=unix -p Id,Description": "Id=nginx.service\nActiveState=active\nSubState=running\nNRestarts=0\nMainPID=812\nMemoryMax=infinity\nActiveEnterTimestamp=@1764500000\n\nId=old.service\nActiveState=failed\nSubState=failed\nNRestarts=7\nMemoryMax=536870912\n",
+		"systemctl show --timestamp=unix -p Id,Description": "Id=nginx.service\nActiveState=active\nSubState=running\nNRestarts=0\nMainPID=812\nMemoryMax=infinity\nActiveEnterTimestamp=@1764500000\n\nId=old.service\nActiveState=failed\nSubState=failed\nNRestarts=7\nMemoryMax=536870912\nResult=exit-code\nExecMainStatus=203\n",
 		"systemctl show --timestamp=unix -p Id,Unit":        "Id=backup.timer\nUnit=backup.service\nActiveState=active\nNextElapseUSecRealtime=@1764600000\nLastTriggerUSec=n/a\n",
 	}
 	units, err := Units(context.Background(), r)
@@ -88,7 +88,7 @@ func TestUnitsAndTimers_FromSystemctl(t *testing.T) {
 	if units[0].MainPID != 812 || units[0].MemoryMaxBytes != 0 || !units[0].StartedAt.Equal(time.Unix(1764500000, 0)) {
 		t.Errorf("nginx %+v", units[0])
 	}
-	if units[1].NRestarts != 7 || units[1].MemoryMaxBytes != 512<<20 {
+	if units[1].NRestarts != 7 || units[1].MemoryMaxBytes != 512<<20 || units[1].Result != "exit-code" || units[1].ExitStatus != 203 {
 		t.Errorf("old %+v", units[1])
 	}
 	timers, err := Timers(context.Background(), r)

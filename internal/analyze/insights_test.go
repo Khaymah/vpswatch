@@ -80,7 +80,7 @@ func TestInsights_PanelHostStory(t *testing.T) {
 	}
 
 	o := BuildOverview(now, apps, got, DiskForecast(model.Host{}, nil))
-	if o.Level != model.LevelCritical || !strings.Contains(o.Summary.AR, "تدخلك الآن") || o.AppCounts.Broken != 1 || o.AppCounts.Stopped != 2 || o.Cleanup.DiskBytes != 5*gib {
+	if o.Level != model.LevelCritical || !strings.Contains(o.Summary.AR, "6 أمور تحتاج انتباهك، وأهمها: موقعان") || o.AppCounts.Broken != 1 || o.AppCounts.Stopped != 2 || o.Cleanup.DiskBytes != 5*gib {
 		t.Errorf("overview %+v", o)
 	}
 }
@@ -155,4 +155,33 @@ func TestShellArg_QuotesHostileNames(t *testing.T) {
 		return
 	}
 	t.Error("no stopped apps insight")
+}
+
+func TestInsights_FailedUnitSaysWhyAndFindingsLinkToTheirApp(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	apps := Apps(AppsInput{Now: now, Inventory: model.Inventory{Units: []model.Unit{
+		{Name: "backup.service", ActiveState: "failed", Result: "oom-kill"},
+		{Name: "sync.service", ActiveState: "failed", Result: "exit-code", ExitStatus: 2},
+		{Name: "odd.service", ActiveState: "failed", Result: "something-new"},
+	}}})
+	apps = append(apps, model.App{ID: "pm2:shop-api", Name: "shop-api", Kind: model.AppKindPM2, State: model.AppRunning, GroupKeys: []string{"pm2:shop-api"}})
+	out := Insights(InsightsInput{Now: now, Apps: apps, Findings: []model.Finding{{GroupKey: "pm2:shop-api", Rule: RuleMemoryLeak}}})
+	details := map[string]string{}
+	leakApp := ""
+	for _, i := range out {
+		for _, it := range i.Items {
+			if i.Kind == InsightFailedUnits {
+				details[it.Subject] = it.Detail.AR
+			}
+			if i.Kind == RuleMemoryLeak {
+				leakApp = it.AppID
+			}
+		}
+	}
+	if !strings.Contains(details["backup"], "الذاكرة امتلأت") || !strings.Contains(details["sync"], "برمز الخطأ 2") || strings.Contains(details["odd"], ":") {
+		t.Errorf("failure causes: %v", details)
+	}
+	if leakApp != "pm2:shop-api" {
+		t.Errorf("memory leak insight is not linked to its app: %q", leakApp)
+	}
 }

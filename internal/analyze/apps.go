@@ -165,7 +165,7 @@ func (b *appBuilder) fromUnits() {
 		if _, ok := b.apps["unit:"+u.Name]; ok {
 			continue
 		}
-		b.add(model.App{ID: "unit:" + u.Name, Name: strings.TrimSuffix(u.Name, ".service"), Kind: model.AppKindSystemd, Owner: u.User, Dir: u.WorkingDir, Restarts: u.NRestarts, State: model.AppFailed, StateReason: model.ReasonUnitFailed, System: isSystemUnit(u.Name)})
+		b.add(model.App{ID: "unit:" + u.Name, Name: strings.TrimSuffix(u.Name, ".service"), Kind: model.AppKindSystemd, Owner: u.User, Dir: u.WorkingDir, Restarts: u.NRestarts, State: model.AppFailed, StateReason: model.ReasonUnitFailed, StateDetail: unitFailure(u), System: isSystemUnit(u.Name)})
 	}
 }
 

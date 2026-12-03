@@ -61,8 +61,9 @@ func Insights(in InsightsInput) []model.Insight {
 	for _, s := range in.Status {
 		add(pressure(s))
 	}
+	byGroup := appOfGroup(in.Apps)
 	for _, f := range in.Findings {
-		add(fromFinding(in.Now, f))
+		add(fromFinding(in.Now, f, byGroup[f.GroupKey]))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Impact != out[j].Impact {
@@ -181,8 +182,11 @@ func failedUnits(in InsightsInput) (model.Insight, bool) {
 		if a.Kind != model.AppKindSystemd || a.State != model.AppFailed {
 			continue
 		}
-		i.Items = append(i.Items, model.InsightItem{Subject: a.Name, AppID: a.ID, Since: a.StateSince,
-			Detail: join(model.Text{AR: "فشلت", EN: "failed"}, sinceText(in.Now, a.StateSince, a.SinceExact), " ", " ")})
+		detail := join(model.Text{AR: "فشلت", EN: "failed"}, sinceText(in.Now, a.StateSince, a.SinceExact), " ", " ")
+		if a.StateDetail.AR != "" {
+			detail = join(detail, a.StateDetail, ": ", ": ")
+		}
+		i.Items = append(i.Items, model.InsightItem{Subject: a.Name, AppID: a.ID, Since: a.StateSince, Detail: detail})
 		if arg, ok := shellArg(a.Name); ok && len(i.Commands) < 5 {
 			i.Commands = append(i.Commands, "journalctl -u "+arg+" -n 50 --no-pager")
 		}
@@ -197,7 +201,7 @@ func failedUnits(in InsightsInput) (model.Insight, bool) {
 		EN: fmt.Sprintf("%d system service(s) failed", n),
 	}
 	i.Why = model.Text{AR: "النظام حاول تشغيل هذه الخدمات وتوقفت بخطأ، ولن تعود للعمل من نفسها.", EN: "The system started these services and they exited with an error; they will not come back by themselves."}
-	i.Action = model.Text{AR: "اقرأ سبب الفشل بالأمر المرفق، ثم أصلح السبب وأعد تشغيل الخدمة.", EN: "Read the failure reason with the command, fix the cause, then start the service again."}
+	i.Action = model.Text{AR: "اقرأ آخر رسائل الخدمة بالأمر المرفق لتعرف التفاصيل، ثم أصلح السبب وأعد تشغيلها.", EN: "Read the service's last messages with the command for the details, fix the cause, then start it again."}
 	return i, true
 }
 
@@ -272,7 +276,7 @@ func diskFilling(in InsightsInput) (model.Insight, bool) {
 	if c.UsedPct >= 95 || (soon && c.DaysUntilFull <= 7) {
 		i.Severity = model.SeverityCritical
 	}
-	i.Title = model.Text{AR: fmt.Sprintf("القرص %s ممتلئ بنسبة %.0f%%", c.Mount, c.UsedPct), EN: fmt.Sprintf("Disk %s is %.0f%% full", c.Mount, c.UsedPct)}
+	i.Title = model.Text{AR: fmt.Sprintf("%s ممتلئ بنسبة %.0f%%", diskName(c.Mount).AR, c.UsedPct), EN: fmt.Sprintf("%s is %.0f%% full", diskName(c.Mount).EN, c.UsedPct)}
 	i.Why = model.Text{AR: "عند امتلاء القرص تتوقف قواعد البيانات والتطبيقات عن الكتابة وتبدأ بالتعطل.", EN: "When the disk fills up, databases and apps can no longer write and start failing."}
 	if soon {
 		days := int(c.DaysUntilFull)
@@ -312,7 +316,7 @@ func diskWaste(in InsightsInput) (model.Insight, bool) {
 	return i, true
 }
 
-var signalAR = map[string]string{model.SignalCPU: "المعالج", model.SignalMemory: "الذاكرة", model.SignalLoad: "الحمل على السيرفر", model.SignalSteal: "المعالج المسحوب من مزوّد الخدمة"}
+var signalAR = map[string]string{model.SignalCPU: "استهلاك المعالج", model.SignalMemory: "استهلاك الذاكرة", model.SignalLoad: "الحمل على السيرفر", model.SignalSteal: "المعالج المسحوب من مزوّد الخدمة"}
 
 func pressure(s model.SignalStatus) (model.Insight, bool) {
 	name, known := signalAR[s.Signal]
@@ -376,7 +380,17 @@ func subjectOf(groupKey string) string {
 	return strings.TrimSuffix(groupKey, ".service")
 }
 
-func fromFinding(now time.Time, f model.Finding) (model.Insight, bool) {
+func appOfGroup(apps []model.App) map[string]string {
+	out := map[string]string{}
+	for _, a := range apps {
+		for _, k := range a.GroupKeys {
+			out[k] = a.ID
+		}
+	}
+	return out
+}
+
+func fromFinding(now time.Time, f model.Finding, appID string) (model.Insight, bool) {
 	t, ok := findingTexts[f.Rule]
 	if !ok || t.title.AR == "" {
 		return model.Insight{}, false
@@ -392,7 +406,7 @@ func fromFinding(now time.Time, f model.Finding) (model.Insight, bool) {
 		Why:       t.why,
 		Action:    t.action,
 		Technical: []string{f.Evidence, f.Advice},
-		Items:     []model.InsightItem{{Subject: name, Since: since}},
+		Items:     []model.InsightItem{{Subject: name, AppID: appID, Since: since}},
 	}, true
 }
 
@@ -438,8 +452,13 @@ func BuildOverview(now time.Time, apps []model.App, insights []model.Insight, ca
 		}
 	}
 	switch {
+	case worst != nil && attention > 1:
+		o.Summary = model.Text{
+			AR: "هناك " + arCount(attention, "أمر واحد يحتاج", "أمران يحتاجان", "أمور تحتاج", "أمراً يحتاج") + " انتباهك، وأهمها: " + worst.Title.AR + ".",
+			EN: fmt.Sprintf("%d things need your attention. The most urgent: %s.", attention, worst.Title.EN),
+		}
 	case worst != nil:
-		o.Summary = model.Text{AR: "هناك مشكلة تحتاج تدخلك الآن: " + worst.Title.AR + ".", EN: "One problem needs you now: " + worst.Title.EN + "."}
+		o.Summary = model.Text{AR: "هناك مشكلة تحتاج انتباهك الآن: " + worst.Title.AR + ".", EN: "One problem needs you now: " + worst.Title.EN + "."}
 	case attention > 0:
 		o.Summary = model.Text{
 			AR: "السيرفر يعمل، وهناك " + arCount(attention, "أمر واحد يحتاج", "أمران يحتاجان", "أمور تحتاج", "أمراً يحتاج") + " انتباهك.",

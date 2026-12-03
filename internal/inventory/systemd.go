@@ -84,7 +84,7 @@ func Units(ctx context.Context, r Runner) ([]model.Unit, error) {
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
-	rows, err := showUnits(ctx, r, names, "Id,Description,ActiveState,SubState,UnitFileState,NRestarts,MainPID,MemoryMax,WorkingDirectory,User,FragmentPath,ActiveEnterTimestamp")
+	rows, err := showUnits(ctx, r, names, "Id,Description,ActiveState,SubState,UnitFileState,NRestarts,MainPID,MemoryMax,WorkingDirectory,User,FragmentPath,ActiveEnterTimestamp,Result,ExecMainStatus")
 	units := make([]model.Unit, 0, len(rows))
 	for _, m := range rows {
 		u := model.Unit{
@@ -97,8 +97,10 @@ func Units(ctx context.Context, r Runner) ([]model.Unit, error) {
 			User:          m["User"],
 			FragmentPath:  m["FragmentPath"],
 			StartedAt:     parseTimestamp(m["ActiveEnterTimestamp"]),
+			Result:        m["Result"],
 		}
 		u.NRestarts, _ = strconv.Atoi(m["NRestarts"])
+		u.ExitStatus, _ = strconv.Atoi(m["ExecMainStatus"])
 		pid, _ := strconv.ParseInt(m["MainPID"], 10, 32)
 		u.MainPID = int32(pid)
 		if mm, err := strconv.ParseUint(m["MemoryMax"], 10, 64); err == nil {

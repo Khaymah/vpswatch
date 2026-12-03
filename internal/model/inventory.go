@@ -15,6 +15,8 @@ type Unit struct {
 	User           string    `json:"user,omitempty"`
 	FragmentPath   string    `json:"fragment_path,omitempty"`
 	StartedAt      time.Time `json:"started_at,omitempty"`
+	Result         string    `json:"result,omitempty"`
+	ExitStatus     int       `json:"exit_status,omitempty"`
 }
 
 type Timer struct {
