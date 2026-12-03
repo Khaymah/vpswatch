@@ -39,7 +39,8 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 ### B. Last use and "why stopped"
 - [x] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, p50/p95 request_time when logged; no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
 - [x] last_used per app = max(last request, last CPU activity above idle, last cron run)
-- [x] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped/errored (pm2.log + pids); unit failed (Result, ExecMainStatus); crash loop; not started since boot; disabled on purpose
+- [x] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped or daemon down (pid files; pm2.log is not read); unit failed with systemd's Result and exit status; crash loop
+- [ ] stop reasons not done yet: "not started since boot" and "disabled on purpose"
 - [x] "unused" = running, no requests and no CPU for N days (default 14)
 
 ### D1. First insights (pure, table-driven, fixture tests)
@@ -49,10 +50,10 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [x] capacity: days until each mount is full, RAM headroom at peak hour
 
 ### E. Arabic-first UI
-- [ ] glossary in simplified MSA agreed with the owner first (تطبيق، موقع، مشروع، الذاكرة المستخدمة فعلاً، متوقف، غير مستخدم، يحتاج انتباهك …)
-- [ ] i18n ar (default, RTL) + en (LTR), two string files, logical CSS, numbers/paths LTR-isolated, Arabic UI font
-- [ ] pages: الرئيسية (جملة الحالة، المشاكل مرتبة، ما يمكن حذفه، السعة) · التطبيقات (الاسم، الحالة، آخر استخدام، حصته) · صفحة التطبيق (ما هو، هل يُستخدم، أين استهلاكه، ما المشكلة، ماذا أفعل، السجل الزمني) · الإعدادات
-- [ ] RTL designed from scratch; every number has a plain sentence; jargon under "تفاصيل تقنية"; reviewed at 1440 and 390
+- [ ] glossary in simplified MSA agreed with the owner (written in `ui/src/i18n/ar.ts` and shown in screenshots; the owner has not confirmed it yet) (تطبيق، موقع، مشروع، الذاكرة المستخدمة فعلاً، متوقف، غير مستخدم، يحتاج انتباهك …)
+- [x] i18n ar (default, RTL) + en (LTR), two string files, logical CSS, numbers/paths LTR-isolated, Arabic UI font
+- [x] pages: الرئيسية (جملة الحالة، المشاكل مرتبة، ما يمكن حذفه، السعة) · التطبيقات (الاسم، الحالة، آخر استخدام، حصته) · صفحة التطبيق (ما هو، هل يُستخدم، أين استهلاكه، ما المشكلة، ماذا أفعل، السجل الزمني) · الإعدادات
+- [x] RTL designed from scratch; every number has a plain sentence; jargon under "تفاصيل تقنية"; reviewed at 1440 and 390
 
 ### S. Setup a non-technical person can finish
 - [x] one line on the laptop (PowerShell and sh): downloads the CLI for the OS, verifies its signature, puts it on PATH
