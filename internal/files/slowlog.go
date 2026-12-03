@@ -62,39 +62,65 @@ func slowSeconds(v string) float64 {
 	return sec
 }
 
+type slowAgg struct {
+	now    time.Time
+	out    model.SlowQueries
+	byDB   map[string]*model.SlowDatabase
+	totals map[string]float64
+}
+
+func newSlowAgg(now time.Time) *slowAgg {
+	return &slowAgg{now: now, out: model.SlowQueries{Known: true, Databases: []model.SlowDatabase{}}, byDB: map[string]*model.SlowDatabase{}, totals: map[string]float64{}}
+}
+
+func (a *slowAgg) add(e slowEntry) {
+	if e.at.IsZero() || e.at.After(a.now) || a.now.Sub(e.at) > slowWindow {
+		return
+	}
+	a.out.Count24h++
+	if e.seconds > a.out.MaxSeconds {
+		a.out.MaxSeconds = e.seconds
+	}
+	if e.at.After(a.out.LastAt) {
+		a.out.LastAt = e.at
+	}
+	d, ok := a.byDB[e.db]
+	if !ok {
+		if len(a.byDB) >= maxSlowDBs {
+			return
+		}
+		d = &model.SlowDatabase{Name: e.db}
+		a.byDB[e.db] = d
+	}
+	d.Count++
+	a.totals[e.db] += e.seconds
+	d.MaxSeconds = max(d.MaxSeconds, e.seconds)
+	d.MaxRowsExamined = max(d.MaxRowsExamined, e.rowsExamined)
+}
+
+func (a *slowAgg) result() model.SlowQueries {
+	for name, d := range a.byDB {
+		d.AvgSeconds = a.totals[name] / float64(d.Count)
+		a.out.Databases = append(a.out.Databases, *d)
+	}
+	sort.Slice(a.out.Databases, func(i, j int) bool {
+		if a.out.Databases[i].Count != a.out.Databases[j].Count {
+			return a.out.Databases[i].Count > a.out.Databases[j].Count
+		}
+		return a.out.Databases[i].Name < a.out.Databases[j].Name
+	})
+	return a.out
+}
+
 func ParseSlowLog(r io.Reader, now time.Time, known map[string]bool) model.SlowQueries {
-	out := model.SlowQueries{Known: true, Databases: []model.SlowDatabase{}}
-	byDB := map[string]*model.SlowDatabase{}
-	totals := map[string]float64{}
+	agg := newSlowAgg(now)
 	var cur slowEntry
 	open, body, db := false, false, ""
 	flush := func() {
-		if !open {
-			return
+		if open {
+			agg.add(cur)
 		}
 		open = false
-		if cur.at.IsZero() || cur.at.After(now) || now.Sub(cur.at) > slowWindow {
-			return
-		}
-		out.Count24h++
-		if cur.seconds > out.MaxSeconds {
-			out.MaxSeconds = cur.seconds
-		}
-		if cur.at.After(out.LastAt) {
-			out.LastAt = cur.at
-		}
-		d, ok := byDB[cur.db]
-		if !ok {
-			if len(byDB) >= maxSlowDBs {
-				return
-			}
-			d = &model.SlowDatabase{Name: cur.db}
-			byDB[cur.db] = d
-		}
-		d.Count++
-		totals[cur.db] += cur.seconds
-		d.MaxSeconds = max(d.MaxSeconds, cur.seconds)
-		d.MaxRowsExamined = max(d.MaxRowsExamined, cur.rowsExamined)
 	}
 	br := bufio.NewReaderSize(r, slowLineBytes)
 	long := false
@@ -143,17 +169,7 @@ func ParseSlowLog(r io.Reader, now time.Time, known map[string]bool) model.SlowQ
 		}
 	}
 	flush()
-	for name, d := range byDB {
-		d.AvgSeconds = totals[name] / float64(d.Count)
-		out.Databases = append(out.Databases, *d)
-	}
-	sort.Slice(out.Databases, func(i, j int) bool {
-		if out.Databases[i].Count != out.Databases[j].Count {
-			return out.Databases[i].Count > out.Databases[j].Count
-		}
-		return out.Databases[i].Name < out.Databases[j].Name
-	})
-	return out
+	return agg.result()
 }
 
 func slowLogCandidates(fsys FS) []string {

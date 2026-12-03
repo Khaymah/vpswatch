@@ -39,6 +39,7 @@ type FileAudit struct {
 	Errors           []string      `json:"errors,omitempty"`
 	Databases        []Database    `json:"databases"`
 	SlowQueries      SlowQueries   `json:"slow_queries"`
+	PGSlowQueries    SlowQueries   `json:"pg_slow_queries"`
 }
 
 type SlowDatabase struct {

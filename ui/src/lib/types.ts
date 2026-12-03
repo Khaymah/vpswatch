@@ -313,6 +313,7 @@ export interface FileAudit {
   errors?: string[] | null;
   databases?: Database[] | null;
   slow_queries?: SlowQueries;
+  pg_slow_queries?: SlowQueries;
 }
 
 export interface DBTable {

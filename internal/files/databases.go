@@ -103,11 +103,12 @@ func mysqlDatabases(fsys FS, dir string, budget *int) []model.Database {
 	return out
 }
 
-func postgresDatabases(fsys FS, base string, budget *int) []model.Database {
+func postgresDatabases(fsys DirFS, base string, budget *int) []model.Database {
 	entries, err := fsys.ReadDir(base)
 	if err != nil {
 		return nil
 	}
+	names := pgDatabaseNames(fsys, base)
 	var out []model.Database
 	for _, e := range entries {
 		oid, err := strconv.Atoi(e.Name())
@@ -115,12 +116,16 @@ func postgresDatabases(fsys FS, base string, budget *int) []model.Database {
 			continue
 		}
 		size := dirSize(fsys, path.Join(base, e.Name()), budget, nil)
-		out = append(out, model.Database{Engine: enginePostgres, Name: "oid " + e.Name(), Path: path.Join(base, e.Name()), Bytes: size, System: oid < firstUserOID, Tables: []model.DBTable{}})
+		name := names[uint32(oid)]
+		if name == "" {
+			name = "oid " + e.Name()
+		}
+		out = append(out, model.Database{Engine: enginePostgres, Name: name, Path: path.Join(base, e.Name()), Bytes: size, System: oid < firstUserOID || pgSystemDBs[name], Tables: []model.DBTable{}})
 	}
 	return out
 }
 
-func Databases(ctx context.Context, fsys FS) []model.Database {
+func Databases(ctx context.Context, fsys DirFS) []model.Database {
 	budget := maxDBEntries
 	out := []model.Database{}
 	for _, d := range mysqlDataDirs {
