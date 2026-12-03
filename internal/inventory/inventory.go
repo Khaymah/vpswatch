@@ -8,9 +8,10 @@ import (
 )
 
 type Collector struct {
-	FS     FS
-	Runner Runner
-	Redact func(string) string
+	FS            FS
+	Runner        Runner
+	Redact        func(string) string
+	NginxConfDirs []string
 }
 
 func (c Collector) Collect(ctx context.Context, now time.Time) model.Inventory {
@@ -24,6 +25,6 @@ func (c Collector) Collect(ctx context.Context, now time.Time) model.Inventory {
 	}
 	inv.Cron = Cron(c.FS, c.Redact)
 	inv.PM2 = PM2(c.FS)
-	inv.Vhosts = Vhosts(c.FS)
+	inv.Vhosts = Vhosts(c.FS, c.NginxConfDirs)
 	return inv
 }

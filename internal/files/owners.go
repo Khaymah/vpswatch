@@ -11,7 +11,7 @@ import (
 
 var CommonRoots = []string{"/var/log", "/var/backups", "/var/www", "/srv", "/opt", "/home", "/root", "/tmp", "/var/lib"}
 
-func Owners(fsys FS, groups []model.Group, units []model.Unit, vhosts []model.Vhost) []model.PathOwner {
+func Owners(fsys FS, groups []model.Group, units []model.Unit, vhosts []model.Vhost, extraRoots []string) []model.PathOwner {
 	seen := map[string]bool{}
 	var out []model.PathOwner
 	add := func(p, group, source string) {
@@ -57,6 +57,9 @@ func Owners(fsys FS, groups []model.Group, units []model.Unit, vhosts []model.Vh
 	}
 	for _, r := range CommonRoots {
 		add(r, "", "common")
+	}
+	for _, r := range extraRoots {
+		add(r, "", "configured")
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out

@@ -24,15 +24,22 @@ func Path() string {
 }
 
 type Config struct {
-	Agent  Agent  `yaml:"agent" json:"agent"`
-	Spike  Spike  `yaml:"spike" json:"spike"`
-	Web    Web    `yaml:"web" json:"web"`
-	Store  Store  `yaml:"store" json:"store"`
-	Files  Files  `yaml:"files" json:"files"`
-	Alerts Alerts `yaml:"alerts" json:"alerts"`
+	Agent     Agent     `yaml:"agent" json:"agent"`
+	Spike     Spike     `yaml:"spike" json:"spike"`
+	Web       Web       `yaml:"web" json:"web"`
+	Store     Store     `yaml:"store" json:"store"`
+	Files     Files     `yaml:"files" json:"files"`
+	Inventory Inventory `yaml:"inventory" json:"inventory"`
+	Alerts    Alerts    `yaml:"alerts" json:"alerts"`
+}
+
+type Inventory struct {
+	Panel         string   `yaml:"panel" json:"panel"`
+	NginxConfDirs []string `yaml:"nginx_conf_dirs" json:"nginx_conf_dirs"`
 }
 
 type Files struct {
+	ExtraRoots    []string      `yaml:"extra_roots" json:"extra_roots"`
 	AuditEvery    time.Duration `yaml:"audit_every" json:"audit_every_ns"`
 	MaxEntries    int           `yaml:"max_entries" json:"max_entries"`
 	WatchPaths    []string      `yaml:"watch_paths" json:"watch_paths"`
@@ -287,6 +294,7 @@ func Default() Config {
 			WatchDebounce: 2 * time.Second,
 			MaxWatches:    4096,
 		},
+		Inventory: Inventory{Panel: "auto"},
 		Alerts: Alerts{
 			MinSeverity: "warning",
 			Cooldown:    30 * time.Minute,
@@ -327,6 +335,8 @@ func (c Config) Validate() error {
 		return errors.New("config: store retentions must grow raw <= minute <= hour, raw at least 1h")
 	case c.Files.AuditEvery < 10*time.Minute || c.Files.MaxEntries < 1000:
 		return errors.New("config: files.audit_every must be at least 10m and max_entries at least 1000")
+	case c.Inventory.Panel != "auto" && c.Inventory.Panel != "none" && c.Inventory.Panel != "aapanel":
+		return errors.New("config: inventory.panel must be auto, none or aapanel")
 	case c.Alerts.MinSeverity != "info" && c.Alerts.MinSeverity != "warning" && c.Alerts.MinSeverity != "critical":
 		return errors.New("config: alerts.min_severity must be info, warning or critical")
 	case c.Alerts.Telegram.Enabled && (c.Alerts.Telegram.ChatID == "" || c.Alerts.Telegram.CredentialFile == ""):

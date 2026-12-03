@@ -21,7 +21,7 @@ const (
 func redactLine(s string) string { return strings.Join(redact.Cmdline(strings.Fields(s)), " ") }
 
 func (a *agent) runInventory(ctx context.Context) {
-	c := inventory.Collector{FS: inventory.DirFS(a.cfg.Agent.ProcRoot), Runner: inventory.ExecRunner{}, Redact: redactLine}
+	c := inventory.Collector{FS: inventory.DirFS(a.cfg.Agent.ProcRoot), Runner: inventory.ExecRunner{}, Redact: redactLine, NginxConfDirs: a.layout.NginxConfDirs}
 	every(ctx, 15*time.Second, inventoryEvery, func(now time.Time) {
 		cctx, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()

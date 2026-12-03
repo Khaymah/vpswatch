@@ -160,7 +160,7 @@ func (a *agent) runFileAudit(ctx context.Context) {
 	auditor := files.Auditor{FS: fsys, Limits: limits}
 	every(ctx, auditFirst, a.cfg.Files.AuditEvery, func(now time.Time) {
 		snap, inv := a.view.Snapshot(), a.view.Inventory()
-		owners := files.Owners(fsys, snap.Groups, inv.Units, inv.Vhosts)
+		owners := files.Owners(fsys, snap.Groups, inv.Units, inv.Vhosts, a.layout.FileRoots)
 		actx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 		defer cancel()
 		audit := auditor.Run(actx, owners, snap.Groups, now)
@@ -180,13 +180,13 @@ func (a *agent) runFileAudit(ctx context.Context) {
 }
 
 func (a *agent) runWatch(ctx context.Context) {
-	if len(a.cfg.Files.WatchPaths) == 0 {
+	if len(a.layout.WatchPaths) == 0 {
 		return
 	}
-	w := watch.Watcher{Root: a.cfg.Agent.ProcRoot, Paths: a.cfg.Files.WatchPaths, Debounce: a.cfg.Files.WatchDebounce, MaxWatches: a.cfg.Files.MaxWatches}
+	w := watch.Watcher{Root: a.cfg.Agent.ProcRoot, Paths: a.layout.WatchPaths, Debounce: a.cfg.Files.WatchDebounce, MaxWatches: a.cfg.Files.MaxWatches}
 	for {
 		err := w.Run(ctx, func(cs []watch.Change) {
-			for _, e := range changeEvents(cs, a.cfg.Files.WatchPaths) {
+			for _, e := range changeEvents(cs, a.layout.WatchPaths) {
 				a.emit(e)
 			}
 		})

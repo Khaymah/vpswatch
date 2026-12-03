@@ -104,7 +104,7 @@ func TestOwners_SkipsSystemPathsAndDedupes(t *testing.T) {
 		t.Fatal(err)
 	}
 	units = append(units, model.Unit{Name: "d.service", WorkingDir: "/srv/link/secret"})
-	got := Owners(DirFS(root), nil, units, vhosts)
+	got := Owners(DirFS(root), nil, units, vhosts, nil)
 	paths := map[string]string{}
 	for _, o := range got {
 		paths[o.Path] = o.GroupKey

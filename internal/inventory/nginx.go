@@ -135,20 +135,25 @@ func hostOf(target string) string {
 	return u.Host
 }
 
-func Vhosts(fsys FS) []model.Vhost {
+func Vhosts(fsys FS, confDirs []string) []model.Vhost {
 	type file struct {
 		name string
 		ds   []directive
 	}
 	var files []file
 	ups := map[string][]string{}
-	for _, dir := range []string{"etc/nginx/sites-enabled", "etc/nginx/conf.d"} {
+	if len(confDirs) == 0 {
+		confDirs = DefaultNginxConfDirs
+	}
+	for _, abs := range confDirs {
+		dir := strings.Trim(abs, "/")
+		anyName := strings.HasSuffix(dir, "sites-enabled")
 		entries, err := fsys.ReadDir(dir)
 		if err != nil {
 			continue
 		}
 		for _, e := range entries {
-			if e.IsDir() || (dir == "etc/nginx/conf.d" && !strings.HasSuffix(e.Name(), ".conf")) {
+			if e.IsDir() || (!anyName && !strings.HasSuffix(e.Name(), ".conf")) {
 				continue
 			}
 			name := path.Join(dir, e.Name())

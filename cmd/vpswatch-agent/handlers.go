@@ -62,6 +62,7 @@ type agentStatus struct {
 	OSName      string        `json:"os_name"`
 	Kernel      string        `json:"kernel"`
 	BootTime    time.Time     `json:"boot_time"`
+	Panel       string        `json:"panel"`
 }
 
 func decode(raw json.RawMessage, dst any) error {
@@ -220,6 +221,7 @@ func (a *agent) status() agentStatus {
 		Baseline:    a.detector.Baseline(),
 		HasStore:    a.store != nil,
 		BootTime:    snap.Host.BootTime,
+		Panel:       a.layout.Panel,
 	}
 	st.Hostname, st.OSName, st.Kernel = a.identity()
 	self := int32(os.Getpid())

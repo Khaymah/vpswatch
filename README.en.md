@@ -194,6 +194,27 @@ vpswatch open --stdio user@host
 ssh -t -L 127.0.0.1:8080:/run/vpswatch/web.sock user@host vpswatch launch --port 8080
 ```
 
+## aaPanel and other hosting panels
+
+The agent detects aaPanel by `/www/server/panel`. It then:
+
+- reads nginx vhosts from `/www/server/panel/vhost/nginx` as well as `/etc/nginx/sites-enabled` and `conf.d`,
+- adds `/www/wwwroot`, `/www/wwwlogs`, `/www/backup` and `/www/server/data` to the file audit,
+- watches `/www/wwwroot` and `/www/server/panel/vhost` for changes.
+
+`vpswatch status` shows the detected panel. For other panels or layouts, configure it:
+
+```yaml
+inventory:
+  panel: auto
+  nginx_conf_dirs: [/etc/nginx/sites-enabled, /usr/local/lsws/conf/vhosts]
+files:
+  extra_roots: [/home/sites]
+  watch_paths: [/etc, /var/www, /var/spool/cron, /home/sites]
+```
+
+`inventory.panel` accepts `auto`, `none` or `aapanel`. Setting `nginx_conf_dirs` replaces the defaults.
+
 ## Telegram alerts
 
 1. Create a bot with `@BotFather` and get your chat id.

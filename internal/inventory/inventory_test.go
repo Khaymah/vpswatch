@@ -24,7 +24,7 @@ func (f fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte,
 }
 
 func TestVhosts_ResolvesUpstreamPortsAndLastRequest(t *testing.T) {
-	vs := Vhosts(fixture)
+	vs := Vhosts(fixture, nil)
 	if len(vs) != 2 {
 		t.Fatalf("got %d vhosts: %+v", len(vs), vs)
 	}

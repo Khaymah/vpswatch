@@ -17,6 +17,7 @@ import (
 	"github.com/Khaymah/vpswatch/internal/classify"
 	"github.com/Khaymah/vpswatch/internal/collect"
 	"github.com/Khaymah/vpswatch/internal/config"
+	"github.com/Khaymah/vpswatch/internal/inventory"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/live"
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -37,6 +38,7 @@ type agent struct {
 	writer    *store.Writer
 	restarts  *analyze.RestartTracker
 	notifier  *alert.Notifier
+	layout    inventory.Layout
 	eventCh   chan model.Event
 
 	localEventID atomic.Int64
@@ -76,6 +78,15 @@ func newAgent(cfg config.Config) (*agent, error) {
 		view:      live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
 		restarts:  analyze.NewRestartTracker(24 * time.Hour),
 		eventCh:   make(chan model.Event, eventQueue),
+	}
+	a.layout = inventory.DetectLayout(inventory.DirFS(cfg.Agent.ProcRoot), inventory.LayoutOverrides{
+		Panel:         cfg.Inventory.Panel,
+		NginxConfDirs: cfg.Inventory.NginxConfDirs,
+		FileRoots:     cfg.Files.ExtraRoots,
+		WatchPaths:    cfg.Files.WatchPaths,
+	})
+	if a.layout.Panel != inventory.PanelNone {
+		slog.Info("hosting panel detected", "panel", a.layout.Panel, "nginx_conf_dirs", a.layout.NginxConfDirs, "file_roots", a.layout.FileRoots)
 	}
 	a.openStore()
 	a.setupAlerts()

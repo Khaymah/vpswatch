@@ -39,7 +39,12 @@ store:
   minute_retention: 168h
   hour_retention: 2160h
 
+inventory:
+  panel: auto
+  nginx_conf_dirs: []
+
 files:
+  extra_roots: []
   audit_every: 6h
   max_entries: 200000
   watch_paths: [/etc, /var/www, /var/spool/cron]
