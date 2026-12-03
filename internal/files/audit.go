@@ -2,6 +2,7 @@ package files
 
 import (
 	"context"
+	"fmt"
 	"path"
 	"sort"
 	"strings"
@@ -19,6 +20,7 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 	start := time.Now()
 	audit := model.FileAudit{At: now}
 	mounts := readMounts(a.FS)
+	used := 0
 	ownerOf := func(p string) string {
 		best := ""
 		bestLen := 0
@@ -56,7 +58,16 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 				skip[other.Path] = true
 			}
 		}
-		s := Walk(ctx, a.FS, a.Limits, WalkSpec{Root: o.Path, Skip: skip, OnFile: func(h FileHit) {
+		limits := a.Limits
+		if limits.TotalEntries > 0 {
+			left := limits.TotalEntries - used
+			if left <= 0 {
+				audit.Errors = append(audit.Errors, fmt.Sprintf("entry budget of %d reached; %s and later roots were not walked", limits.TotalEntries, o.Path))
+				break
+			}
+			limits.MaxEntries = min(limits.MaxEntries, left)
+		}
+		s := Walk(ctx, a.FS, limits, WalkSpec{Root: o.Path, Skip: skip, OnFile: func(h FileHit) {
 			if w, ok := classifyFile(h, exists); ok {
 				addWaste(w)
 			}
@@ -68,6 +79,7 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 				addWaste(model.Waste{Kind: WasteNodeModules, Path: dir, Bytes: bytes, Detail: "dependency tree; safe to remove from builds that are not running, reinstall with the package manager"})
 			}
 		}})
+		used += s.entries
 		audit.Paths = append(audit.Paths, model.PathUsage{
 			Path: o.Path, GroupKey: o.GroupKey, Source: o.Source, Bytes: s.Bytes, Files: s.Files,
 			NewestModAt: s.NewestMod, LastAccessAt: s.LastAccess, AtimeMode: AtimeMode(mounts, o.Path), Truncated: s.Truncated,

@@ -47,6 +47,8 @@ files:
   extra_roots: []
   audit_every: 6h
   max_entries: 200000
+  total_entries: 1000000
+  audit_cpu_pct: 10
   watch_paths: [/etc, /var/www, /var/spool/cron]
   watch_debounce: 2s
   max_watches: 4096

@@ -13,11 +13,45 @@ import (
 const dirBatch = 512
 
 type Limits struct {
-	MaxEntries int
-	MaxDepth   int
+	MaxEntries   int
+	TotalEntries int
+	MaxDepth     int
+	CPUShare     float64
 }
 
-func DefaultLimits() Limits { return Limits{MaxEntries: 200_000, MaxDepth: 32} }
+func DefaultLimits() Limits {
+	return Limits{MaxEntries: 200_000, TotalEntries: 1_000_000, MaxDepth: 32, CPUShare: 0.1}
+}
+
+type pacer struct {
+	ratio float64
+	since time.Time
+	sleep func(time.Duration)
+}
+
+func newPacer(share float64) *pacer {
+	if share <= 0 || share >= 1 {
+		return nil
+	}
+	return &pacer{ratio: 1/share - 1, since: time.Now(), sleep: time.Sleep}
+}
+
+func (p *pacer) rest(ctx context.Context) {
+	if p == nil {
+		return
+	}
+	busy := time.Since(p.since)
+	pause := time.Duration(float64(busy) * p.ratio)
+	if pause > 0 {
+		t := time.NewTimer(pause)
+		select {
+		case <-ctx.Done():
+		case <-t.C:
+		}
+		t.Stop()
+	}
+	p.since = time.Now()
+}
 
 type FileHit struct {
 	Path  string
@@ -44,6 +78,7 @@ type WalkSpec struct {
 }
 
 type walker struct {
+	pace   *pacer
 	ctx    context.Context
 	fsys   FS
 	limits Limits
@@ -55,7 +90,7 @@ type walker struct {
 
 func Walk(ctx context.Context, fsys FS, limits Limits, spec WalkSpec) Summary {
 	var s Summary
-	w := walker{ctx: ctx, fsys: fsys, limits: limits, spec: spec, sum: &s}
+	w := walker{ctx: ctx, fsys: fsys, limits: limits, spec: spec, sum: &s, pace: newPacer(limits.CPUShare)}
 	if fi, err := fsys.Stat(strings.TrimPrefix(spec.Root, "/")); err == nil {
 		w.dev, _, w.hasDev = fileID(fi)
 	}
@@ -87,6 +122,7 @@ func (w *walker) dir(p string, depth int) uint64 {
 			return total
 		}
 		entries, err := d.ReadDir(dirBatch)
+		w.pace.rest(w.ctx)
 		for _, e := range entries {
 			if w.stop() {
 				return total

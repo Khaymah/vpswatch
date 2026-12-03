@@ -201,3 +201,32 @@ func TestAuditor_Run_StopsOnCancelledContext(t *testing.T) {
 		t.Error("expected cancellation error")
 	}
 }
+
+func TestAuditor_Run_TotalEntryBudget(t *testing.T) {
+	root := t.TempDir()
+	for i := 0; i < 6; i++ {
+		sparse(t, filepath.Join(root, "a", string(rune('a'+i))), 1)
+		sparse(t, filepath.Join(root, "b", string(rune('a'+i))), 1)
+	}
+	limits := DefaultLimits()
+	limits.TotalEntries, limits.CPUShare = 6, 0
+	audit := Auditor{FS: DirFS(root), Limits: limits}.Run(context.Background(), []model.PathOwner{{Path: "/a"}, {Path: "/b"}}, nil, time.Unix(1, 0))
+	if len(audit.Paths) != 1 || len(audit.Errors) != 1 || !strings.Contains(audit.Errors[0], "budget") {
+		t.Errorf("paths %+v errors %v", audit.Paths, audit.Errors)
+	}
+}
+
+func TestPacer_SleepsInProportion(t *testing.T) {
+	p := newPacer(0.25)
+	var slept time.Duration
+	p.since = time.Now().Add(-10 * time.Millisecond)
+	start := time.Now()
+	p.rest(context.Background())
+	slept = time.Since(start)
+	if slept < 25*time.Millisecond || slept > 200*time.Millisecond {
+		t.Errorf("slept %v for 10ms of work at 25%% share", slept)
+	}
+	if newPacer(0) != nil || newPacer(1) != nil {
+		t.Error("pacer should be off at 0 or 1")
+	}
+}

@@ -156,12 +156,15 @@ func (a *agent) diffUnits(now time.Time, units []model.Unit) {
 func (a *agent) runFileAudit(ctx context.Context) {
 	limits := files.DefaultLimits()
 	limits.MaxEntries = a.cfg.Files.MaxEntries
+	limits.TotalEntries = a.cfg.Files.TotalEntries
+	limits.CPUShare = a.cfg.Files.AuditCPUPct / 100
 	fsys := files.DirFS(a.cfg.Agent.ProcRoot)
 	auditor := files.Auditor{FS: fsys, Limits: limits}
 	every(ctx, auditFirst, a.cfg.Files.AuditEvery, func(now time.Time) {
 		snap, inv := a.view.Snapshot(), a.view.Inventory()
 		owners := files.Owners(fsys, snap.Groups, inv.Units, inv.Vhosts, a.layout.FileRoots)
-		actx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		slog.Info("file audit started", "roots", len(owners), "cpu_share_pct", a.cfg.Files.AuditCPUPct, "total_entries", limits.TotalEntries)
+		actx, cancel := context.WithTimeout(ctx, 3*time.Hour)
 		defer cancel()
 		audit := auditor.Run(actx, owners, snap.Groups, now)
 		if a.store != nil {
@@ -175,7 +178,7 @@ func (a *agent) runFileAudit(ctx context.Context) {
 			}
 		}
 		a.view.SetFileAudit(audit)
-		slog.Info("file audit done", "paths", len(audit.Paths), "waste", len(audit.Waste), "reclaimable_bytes", audit.ReclaimableBytes, "duration_ms", audit.Duration.Milliseconds())
+		slog.Info("file audit done", "paths", len(audit.Paths), "waste", len(audit.Waste), "reclaimable_bytes", audit.ReclaimableBytes, "duration_ms", audit.Duration.Milliseconds(), "errors", len(audit.Errors))
 	})
 }
 

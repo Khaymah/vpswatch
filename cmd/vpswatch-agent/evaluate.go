@@ -29,9 +29,19 @@ func (a *agent) runInventory(ctx context.Context) {
 		for _, e := range inv.Errors {
 			slog.Debug("inventory partial", "err", e)
 		}
+		a.grouper.SetAliases(inventory.PM2Aliases(inv.PM2))
 		a.restarts.Observe(now, inv.Units)
 		a.diffUnits(now, inv.Units)
 		a.view.SetInventory(inv)
+	})
+}
+
+const pm2Every = 30 * time.Second
+
+func (a *agent) runPM2Aliases(ctx context.Context) {
+	fsys := inventory.DirFS(a.cfg.Agent.ProcRoot)
+	every(ctx, 5*time.Second, pm2Every, func(time.Time) {
+		a.grouper.SetAliases(inventory.PM2Aliases(inventory.PM2(fsys)))
 	})
 }
 

@@ -209,6 +209,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	go a.runFileAudit(ctx)
 	go a.runWatch(ctx)
 	go a.runInventory(ctx)
+	go a.runPM2Aliases(ctx)
 	go a.runEvaluate(ctx)
 	if err := ipc.NewServer(a.handlers()).Serve(ctx, ln); err != nil {
 		return fmt.Errorf("agent: %w", err)

@@ -42,6 +42,8 @@ type Files struct {
 	ExtraRoots    []string      `yaml:"extra_roots" json:"extra_roots"`
 	AuditEvery    time.Duration `yaml:"audit_every" json:"audit_every_ns"`
 	MaxEntries    int           `yaml:"max_entries" json:"max_entries"`
+	TotalEntries  int           `yaml:"total_entries" json:"total_entries"`
+	AuditCPUPct   float64       `yaml:"audit_cpu_pct" json:"audit_cpu_pct"`
 	WatchPaths    []string      `yaml:"watch_paths" json:"watch_paths"`
 	WatchDebounce time.Duration `yaml:"watch_debounce" json:"watch_debounce_ns"`
 	MaxWatches    int           `yaml:"max_watches" json:"max_watches"`
@@ -290,6 +292,8 @@ func Default() Config {
 		Files: Files{
 			AuditEvery:    6 * time.Hour,
 			MaxEntries:    200_000,
+			TotalEntries:  1_000_000,
+			AuditCPUPct:   10,
 			WatchPaths:    []string{"/etc", "/var/www", "/var/spool/cron"},
 			WatchDebounce: 2 * time.Second,
 			MaxWatches:    4096,
@@ -333,8 +337,10 @@ func (c Config) Validate() error {
 		return errors.New("config: web.token_ttl and session_idle must be positive")
 	case c.Store.RawRetention < time.Hour || c.Store.MinuteRetention < c.Store.RawRetention || c.Store.HourRetention < c.Store.MinuteRetention:
 		return errors.New("config: store retentions must grow raw <= minute <= hour, raw at least 1h")
-	case c.Files.AuditEvery < 10*time.Minute || c.Files.MaxEntries < 1000:
-		return errors.New("config: files.audit_every must be at least 10m and max_entries at least 1000")
+	case c.Files.AuditEvery < 10*time.Minute || c.Files.MaxEntries < 1000 || c.Files.TotalEntries < c.Files.MaxEntries:
+		return errors.New("config: files.audit_every must be at least 10m, max_entries at least 1000 and total_entries at least max_entries")
+	case c.Files.AuditCPUPct <= 0 || c.Files.AuditCPUPct > 100:
+		return errors.New("config: files.audit_cpu_pct must be in (0, 100]")
 	case c.Inventory.Panel != "auto" && c.Inventory.Panel != "none" && c.Inventory.Panel != "aapanel":
 		return errors.New("config: inventory.panel must be auto, none or aapanel")
 	case c.Alerts.MinSeverity != "info" && c.Alerts.MinSeverity != "warning" && c.Alerts.MinSeverity != "critical":
