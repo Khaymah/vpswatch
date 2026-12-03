@@ -312,6 +312,7 @@ export interface VpsEvent {
   group_key?: string;
   path?: string;
   detail: string;
+  text?: LText;
 }
 
 export interface AppConfig {
@@ -377,6 +378,7 @@ export interface App {
   last_active_at: string;
   last_output_at: string;
   last_used_at: string;
+  state_detail?: LText;
   unused: boolean;
   system: boolean;
 }
@@ -427,4 +429,69 @@ export interface Overview {
   };
   app_counts: { running: number; stopped: number; broken: number; unused: number };
   cleanup: { ram_bytes: number; disk_bytes: number; count: number };
+}
+
+export type ChannelType = "telegram" | "discord" | "slack" | "webhook";
+
+export interface ChannelSettings {
+  id: string;
+  type: ChannelType;
+  name: string;
+  enabled: boolean;
+  min_severity: "" | Severity;
+  kinds: string[] | null;
+  language: "" | "ar" | "en";
+  quiet_from: string;
+  quiet_to: string;
+  chat_id: string;
+  secret_set: boolean;
+  secret?: string;
+}
+
+export interface IgnoredInsight {
+  id: string;
+  until: string;
+  note?: string;
+}
+
+export interface ProjectSettings {
+  name: string;
+  apps: string[] | null;
+}
+
+export interface SettingsData {
+  language: "ar" | "en";
+  onboarded: boolean;
+  spike: { threshold_pct: number; min_pct: number; delta_pct: number; hysteresis_pct: number; sustain_ns: number; recover_ns: number };
+  alerts: {
+    min_severity: Severity;
+    cooldown_ns: number;
+    max_per_hour: number;
+    channels: ChannelSettings[] | null;
+    digest: { enabled: boolean; weekday: number; hour: number };
+  };
+  files: { extra_roots: string[] | null; watch_paths: string[] | null; audit_every_ns: number };
+  inventory: { panel: string; nginx_conf_dirs: string[] | null };
+  insights: { unused_after_days: number; ignored: IgnoredInsight[] | null };
+  projects: ProjectSettings[] | null;
+  update: { channel: "auto" | "stable" | "rc" | "off" };
+}
+
+export interface ChannelStatus {
+  id: string;
+  name: string;
+  type: string;
+  last_ok_at?: string;
+  last_error_at?: string;
+  last_error?: string;
+}
+
+export interface SettingsView {
+  settings: SettingsData;
+  locked: { mode: string; listen: string; public_url: string; config_path: string; state_dir: string; store_path: string };
+  channels: ChannelStatus[] | null;
+  insight_kinds: string[] | null;
+  writable: boolean;
+  needs_restart: boolean;
+  restart_command: string;
 }

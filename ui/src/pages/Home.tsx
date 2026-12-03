@@ -1,6 +1,7 @@
 import { Async } from "../components/Async";
 import { EventsTimeline } from "../components/EventsTimeline";
 import { InsightCard } from "../components/InsightCard";
+import { Onboarding } from "../components/Onboarding";
 import { Spark } from "../components/Spark";
 import { Link } from "../lib/router";
 import { dataOf } from "../lib/feed";
@@ -9,7 +10,7 @@ import { attentionInsights, cleanupInsights, infoInsights } from "../lib/insight
 import { activePct, bytes, futureSpan, isZeroTime, pct, rate } from "../lib/format";
 import { netTotal, pointActive, pointNet, xy, xyDefined } from "../lib/metrics";
 import { useHostSeries } from "../lib/ranges";
-import { t, tx, useLang } from "../i18n";
+import { t, tx } from "../i18n";
 import { appLink } from "../lib/nav";
 import { Ltr } from "../components/Ltr";
 import type { Insight, Live, Overview } from "../lib/types";
@@ -189,10 +190,10 @@ export function Home() {
   const overview = useOverview();
   const live = useLive();
   const o = dataOf(overview);
-  const lang = useLang();
   const insights = o?.insights ?? [];
   return (
     <div className="home">
+      <Onboarding />
       <Async state={overview} isEmpty={(x) => isZeroTime(x.at)} emptyTitle={t("home.noOverview")} emptyHint={t("home.noOverviewHint")} skeletonHeight={260}>
         {(x) => (
           <>
@@ -214,7 +215,7 @@ export function Home() {
           </Link>
         </div>
         <div className="plain-card surface-card">
-          <EventsTimeline detail={lang === "en"} exclude={["agent_started"]} />
+          <EventsTimeline exclude={["agent_started"]} />
         </div>
       </section>
       <Fyi all={infoInsights(insights)} />

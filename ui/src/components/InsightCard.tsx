@@ -1,4 +1,5 @@
 import { CopyLine } from "./CopyLine";
+import { IgnoreControl } from "./IgnoreControl";
 import { Ltr } from "./Ltr";
 import { Link } from "../lib/router";
 import { appLink } from "../lib/nav";
@@ -48,17 +49,23 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
           ))}
         </div>
       )}
-      {technical.length > 0 && (
-        <details className="tech-details">
-          <summary>{t("common.details")}</summary>
+      <details className="tech-details">
+        <summary>{t("common.details")}</summary>
+        {technical.length > 0 && (
           <ul dir="ltr" className="tech-list">
             {technical.map((line, i) => (
               <li key={i}>{line}</li>
             ))}
           </ul>
-        </details>
-      )}
-      {!isZeroTime(insight.since) && <footer className="insight-since">{relative(insight.since)}</footer>}
+        )}
+        <p className="insight-id">
+          {t("insight.id")}: <Ltr className="mono">{insight.id}</Ltr>
+        </p>
+      </details>
+      <div className="insight-tools">
+        {!isZeroTime(insight.since) && <footer className="insight-since">{relative(insight.since)}</footer>}
+        <IgnoreControl insightId={insight.id} />
+      </div>
     </article>
   );
 }

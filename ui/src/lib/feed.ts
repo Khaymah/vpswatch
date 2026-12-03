@@ -15,6 +15,7 @@ export interface Feed {
   timer: ReturnType<typeof setInterval> | undefined;
   cleanup: ReturnType<typeof setTimeout> | undefined;
   inflight: boolean;
+  dirty: boolean;
   subscribe: (cb: () => void) => () => void;
   getSnapshot: () => FeedState<unknown>;
 }
@@ -37,7 +38,7 @@ export function resetFeeds(): void {
   expired = false;
 }
 
-function markExpired() {
+export function markExpired() {
   if (expired) return;
   expired = true;
   for (const f of feeds.values()) stop(f);
@@ -90,7 +91,23 @@ async function load(f: Feed) {
     fail(f, "Cannot reach the server");
   } finally {
     f.inflight = false;
+    if (f.dirty) {
+      f.dirty = false;
+      void load(f);
+    }
   }
+}
+
+export function refreshFeeds(match: (url: string) => boolean): void {
+  for (const f of feeds.values()) {
+    if (!match(f.url) || expired) continue;
+    if (f.inflight) f.dirty = true;
+    else void load(f);
+  }
+}
+
+export function setFeedData(match: (url: string) => boolean, data: unknown): void {
+  for (const f of feeds.values()) if (match(f.url)) emit(f, { status: "ok", data, at: Date.now() });
 }
 
 function start(f: Feed) {
@@ -123,6 +140,7 @@ export function getFeed(url: string, everyMs: number, nullAs: unknown = null): F
     timer: undefined,
     cleanup: undefined,
     inflight: false,
+    dirty: false,
     subscribe: (cb) => {
       f.listeners.add(cb);
       start(f);

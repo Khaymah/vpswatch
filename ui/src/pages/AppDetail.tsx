@@ -11,7 +11,7 @@ import { useApp, useOverview, useStatus } from "../lib/hooks";
 import { insightsForApp } from "../lib/insights";
 import { describeCron } from "../lib/cron";
 import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
-import { t, type Key } from "../i18n";
+import { t, tx, type Key } from "../i18n";
 import type { App, AppDomain } from "../lib/types";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -132,6 +132,7 @@ function Detail({ app }: { app: App }) {
       <Section id="a-running" title={t("app.running")}>
         <p className="plain-sentence">
           <StateBadge app={app} /> {reason}
+          {tx(app.state_detail) && <span className="row-meta"> · {tx(app.state_detail)}</span>}
         </p>
         {!isZeroTime(app.state_since) && (
           <p className="plain-sentence">

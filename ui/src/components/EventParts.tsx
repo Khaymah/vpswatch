@@ -1,6 +1,6 @@
 import { Link } from "../lib/router";
 import { groupLink } from "../lib/nav";
-import { t, type Key } from "../i18n";
+import { t, tx, type Key } from "../i18n";
 import { Ltr } from "./Ltr";
 import { clock, dateTime, relative } from "../lib/format";
 import type { Severity, VpsEvent } from "../lib/types";
@@ -28,14 +28,15 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
 
 export function EventDetail({ e }: { e: VpsEvent }) {
   const m = /^incident (\d+)/.exec(e.detail);
+  const text = tx(e.text) || e.detail;
   return (
     <>
       {m ? (
         <Link to={`/cpu?incident=${m[1]}`} className="inline-link" dir="auto">
-          {e.detail}
+          {text}
         </Link>
       ) : (
-        <span dir="auto">{e.detail}</span>
+        <span dir="auto">{text}</span>
       )}
     </>
   );

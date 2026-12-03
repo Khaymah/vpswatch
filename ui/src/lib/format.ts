@@ -169,3 +169,11 @@ export function signedBytes(n: number): string {
   const plain = bytes(Math.abs(n)).replace(/[\u2068\u2069]/g, "");
   return iso(`${n > 0 ? "+" : "−"}${plain}`);
 }
+
+export function weekdayName(n: number): string {
+  return new Intl.DateTimeFormat(locale(), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 7 + n)));
+}
+
+export function hourLabel(h: number): string {
+  return `${String(h).padStart(2, "0")}:00`;
+}

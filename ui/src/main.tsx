@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
 import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/forms.css";
 import { App } from "./App";
 
 const root = document.getElementById("root");

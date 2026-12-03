@@ -3,7 +3,8 @@ import { Async } from "../components/Async";
 import { Ltr } from "../components/Ltr";
 import { Track } from "../components/Parts";
 import { Link } from "../lib/router";
-import { useApps } from "../lib/hooks";
+import { useApps, useSettingsView } from "../lib/hooks";
+import { projectsByApp } from "../lib/settings";
 import { appLink } from "../lib/nav";
 import { count, isZeroTime, pct, relative } from "../lib/format";
 import { dataOf } from "../lib/feed";
@@ -21,7 +22,7 @@ export function StateBadge({ app }: { app: App }) {
   );
 }
 
-function Row({ app }: { app: App }) {
+function Row({ app, projects }: { app: App; projects: string[] }) {
   const used = isZeroTime(app.last_used_at) ? t("apps.never") : relative(app.last_used_at);
   return (
     <li>
@@ -29,6 +30,15 @@ function Row({ app }: { app: App }) {
         <span className="app-name">
           <Ltr className="app-name-text">{app.name}</Ltr>
           {!(app.kind === "site" && app.state === "broken") && <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>}
+          {projects.length > 0 && (
+            <span className="proj-chips" aria-label={t("apps.project")}>
+              {projects.map((p) => (
+                <span key={p} className="proj-chip" dir="auto">
+                  {p}
+                </span>
+              ))}
+            </span>
+          )}
         </span>
         <span className="app-state">
           <StateBadge app={app} />
@@ -44,7 +54,7 @@ function Row({ app }: { app: App }) {
   );
 }
 
-function List({ apps }: { apps: App[] }) {
+function List({ apps, byApp }: { apps: App[]; byApp: Map<string, string[]> }) {
   return (
     <ul className="app-list">
       <li className="app-head" aria-hidden="true">
@@ -54,7 +64,7 @@ function List({ apps }: { apps: App[] }) {
         <span>{t("apps.colMem")}</span>
       </li>
       {apps.map((a) => (
-        <Row key={a.id} app={a} />
+        <Row key={a.id} app={a} projects={byApp.get(a.id) ?? []} />
       ))}
     </ul>
   );
@@ -65,13 +75,18 @@ export function Apps() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const all = dataOf(state) ?? [];
+  const settings = dataOf(useSettingsView());
+  const projectList = settings?.settings.projects ?? [];
+  const byApp = useMemo(() => projectsByApp(projectList), [projectList]);
+  const [project, setProject] = useState<string | null>(null);
+  const activeProject = project !== null && projectList.some((p) => p.name === project) ? project : null;
 
   const shown = useMemo(
     () =>
       all
-        .filter((a) => matchesFilter(a, filter) && matchesQuery(a, query))
+        .filter((a) => matchesFilter(a, filter) && matchesQuery(a, query) && (activeProject === null || (byApp.get(a.id) ?? []).includes(activeProject)))
         .sort((a, b) => RANK[a.state] - RANK[b.state] || a.name.localeCompare(b.name, locale())),
-    [all, filter, query],
+    [all, filter, query, activeProject, byApp],
   );
   const mine = shown.filter((a) => !a.system);
   const system = shown.filter((a) => a.system);
@@ -92,6 +107,19 @@ export function Apps() {
           })}
         </div>
       </div>
+      {projectList.length > 0 && (
+        <div className="project-filter" role="group" aria-label={t("apps.projectFilter")}>
+          <span className="chips-label">{t("apps.project")}</span>
+          <button type="button" className="chip" aria-pressed={activeProject === null} onClick={() => setProject(null)}>
+            {t("apps.allProjects")}
+          </button>
+          {projectList.map((p) => (
+            <button key={p.name} type="button" className="chip" aria-pressed={activeProject === p.name} onClick={() => setProject(p.name)}>
+              <span dir="auto">{p.name}</span> <span className="num">({count((p.apps ?? []).length)})</span>
+            </button>
+          ))}
+        </div>
+      )}
       <Async state={state} isEmpty={(l) => l.length === 0} emptyTitle={t("apps.empty")} emptyHint={t("apps.emptyHint")} skeletonHeight={320}>
         {() =>
           shown.length === 0 ? (
@@ -103,7 +131,7 @@ export function Apps() {
             <>
               {mine.length > 0 && (
                 <div className="plain-card surface-card">
-                  <List apps={mine} />
+                  <List apps={mine} byApp={byApp} />
                 </div>
               )}
               {system.length > 0 && (
@@ -112,7 +140,7 @@ export function Apps() {
                     {t("apps.system")} <span className="row-meta num">({system.length})</span>
                   </summary>
                   <p className="row-meta">{t("apps.systemHint")}</p>
-                  <List apps={system} />
+                  <List apps={system} byApp={byApp} />
                 </details>
               )}
             </>
