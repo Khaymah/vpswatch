@@ -10,6 +10,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func ServeLaunch(ctx context.Context, ln net.Listener, s *Sessions, publicHost string) error {
@@ -31,11 +32,13 @@ func handleLaunch(ctx context.Context, conn net.Conn, s *Sessions, publicHost st
 	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	r := bufio.NewReader(io.LimitReader(conn, 256))
 	line, err := r.ReadString('\n')
 	if err != nil {
 		return
 	}
+	_ = conn.SetReadDeadline(time.Time{})
 	switch strings.TrimSpace(line) {
 	case "login":
 		if publicHost == "" {

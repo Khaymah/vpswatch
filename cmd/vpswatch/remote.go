@@ -47,7 +47,7 @@ func serveRemote(ctx context.Context, cfg config.Config, srv *web.Server) error 
 		return fmt.Errorf("web: listen %s: %w", cfg.Web.Listen, err)
 	}
 	fmt.Fprintf(os.Stderr, "vpswatch web: %s mode on %s for %s\n", cfg.Web.Mode(), cfg.Web.Listen, cfg.Web.PublicURL)
-	return web.ServeHTTP(ctx, ln, srv.RemoteHandler(u, cfg.Web.TrustedPrefixes()), tlsConfig)
+	return web.ServeHTTP(ctx, ln, srv.RemoteHandler(u, cfg.Web.ProxyPrefixes()), tlsConfig)
 }
 
 func remoteTLS(t config.TLS) (*tls.Config, error) {

@@ -9,11 +9,14 @@ import (
 	"time"
 )
 
+const maxTrackedClients = 16384
+
 type attemptLimiter struct {
-	mu     sync.Mutex
-	max    int
-	window time.Duration
-	hits   map[string][]time.Time
+	mu        sync.Mutex
+	max       int
+	window    time.Duration
+	hits      map[string][]time.Time
+	lastSweep time.Time
 }
 
 func newAttemptLimiter(max int, window time.Duration) *attemptLimiter {
@@ -23,14 +26,18 @@ func newAttemptLimiter(max int, window time.Duration) *attemptLimiter {
 func (l *attemptLimiter) allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.hits) > 4096 {
+	if now.Sub(l.lastSweep) >= l.window {
 		for k, ts := range l.hits {
 			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= l.window {
 				delete(l.hits, k)
 			}
 		}
+		l.lastSweep = now
 	}
-	ts := l.hits[key]
+	ts, known := l.hits[key]
+	if !known && len(l.hits) >= maxTrackedClients {
+		return false
+	}
 	cut := 0
 	for cut < len(ts) && now.Sub(ts[cut]) >= l.window {
 		cut++
@@ -73,7 +80,7 @@ func clientIP(r *http.Request, trusted []netip.Prefix) string {
 	if !trustedAddr(peer, trusted) {
 		return peer.String()
 	}
-	hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 	for i := len(hops) - 1; i >= 0; i-- {
 		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
 		if err != nil {

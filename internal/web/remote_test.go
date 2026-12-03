@@ -135,3 +135,27 @@ func TestSessions_RemoteLimits(t *testing.T) {
 		t.Error("revoke all failed")
 	}
 }
+
+func TestAttemptLimiter_CapsTrackedClients(t *testing.T) {
+	l := newAttemptLimiter(10, time.Minute)
+	now := time.Unix(1000, 0)
+	for i := 0; i < maxTrackedClients; i++ {
+		l.allow(netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}).String(), now)
+	}
+	if l.allow("203.0.113.9", now) {
+		t.Error("new client allowed past the tracking cap")
+	}
+	if !l.allow("203.0.113.9", now.Add(2*time.Minute)) {
+		t.Error("cap did not clear after the window")
+	}
+}
+
+func TestClientIP_JoinsRepeatedForwardedHeaders(t *testing.T) {
+	trusted := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
+	r := reqFrom("GET", "/", publicHost, "10.0.0.2:5000")
+	r.Header.Add("X-Forwarded-For", "6.6.6.6")
+	r.Header.Add("X-Forwarded-For", "198.51.100.7")
+	if got := clientIP(r, trusted); got != "198.51.100.7" {
+		t.Errorf("got %s", got)
+	}
+}
