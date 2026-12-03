@@ -202,6 +202,10 @@ func vhostOf(fsys FS, file string, ds []directive, ups map[string][]string) mode
 			if v.AccessLog == "" && len(d.args) > 0 && d.args[0] != "off" {
 				v.AccessLog = d.args[0]
 			}
+		case "error_log":
+			if v.ErrorLog == "" && len(d.args) > 0 && strings.HasPrefix(d.args[0], "/") {
+				v.ErrorLog = d.args[0]
+			}
 		case "proxy_pass", "fastcgi_pass", "uwsgi_pass", "grpc_pass":
 			if len(d.args) == 0 {
 				return

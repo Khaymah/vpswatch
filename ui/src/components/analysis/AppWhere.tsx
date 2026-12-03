@@ -14,7 +14,7 @@ function Body({ a }: { a: AppAnalysis }) {
       <h3 className="section-title">{t("an.procs")}</h3>
       <Processes procs={a.processes ?? []} />
       <h3 className="section-title">{t("an.logs")}</h3>
-      <LogErrors groups={a.log_errors ?? []} />
+      <LogErrors groups={a.log_errors ?? []} hours={a.error_hours ?? []} />
       <h3 className="section-title">{t("an.memory")}</h3>
       <MemoryBlock m={a.memory} />
       <h3 className="section-title">{t("an.disk")}</h3>

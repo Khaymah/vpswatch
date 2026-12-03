@@ -1,8 +1,8 @@
 import { Ltr } from "./Ltr";
-import { bytes } from "../lib/format";
+import { bytes, count } from "../lib/format";
 import { largestShare } from "../lib/heatmap";
-import { t, type Key } from "../i18n";
-import type { Database } from "../lib/types";
+import { iso, t, type Key } from "../i18n";
+import type { Database, SlowQueries } from "../lib/types";
 
 function engineName(e: string): string {
   const key = `db.engine.${e}` as Key;
@@ -48,7 +48,29 @@ function Item({ d }: { d: Database }) {
   );
 }
 
-export function Databases({ databases }: { databases: Database[] }) {
+const secs = (v: number): string => iso(`${v.toFixed(v < 10 ? 1 : 0)}s`);
+
+function Slow({ slow }: { slow: SlowQueries | undefined }) {
+  if (!slow?.known) return <p className="row-meta">{t("db.slowUnknown")}</p>;
+  const rows = slow.databases ?? [];
+  if (slow.count_24h === 0) return <p className="plain-sentence">{t("db.slowNone")}</p>;
+  return (
+    <>
+      <p className="plain-sentence">{t("db.slowSummary", { n: count(slow.count_24h), max: secs(slow.max_seconds) })}</p>
+      <ul className="db-tables">
+        {rows.map((r) => (
+          <li key={r.name}>
+            {r.name ? <Ltr className="mono">{r.name}</Ltr> : <span>{t("db.slowNoName")}</span>}
+            <span className="num">{t("db.slowRow", { n: count(r.count), avg: secs(r.avg_seconds), max: secs(r.max_seconds), rows: count(r.max_rows_examined) })}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="row-meta">{t("db.slowNote")}</p>
+    </>
+  );
+}
+
+export function Databases({ databases, slow }: { databases: Database[]; slow?: SlowQueries }) {
   const user = databases.filter((d) => !d.system).sort((a, b) => b.bytes - a.bytes);
   const system = databases.filter((d) => d.system).sort((a, b) => b.bytes - a.bytes);
   const top = largestShare(user, (d) => d.bytes);
@@ -82,6 +104,8 @@ export function Databases({ databases }: { databases: Database[] }) {
               </ul>
             </details>
           )}
+          <h3 className="section-title">{t("db.slowTitle")}</h3>
+          <Slow slow={slow} />
         </>
       )}
     </section>

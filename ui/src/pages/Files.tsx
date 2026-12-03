@@ -155,7 +155,7 @@ function Body({ audit }: { audit: FileAudit }) {
           <Biggest paths={paths} />
         </div>
       </section>
-      <Databases databases={audit.databases ?? []} />
+      <Databases databases={audit.databases ?? []} slow={audit.slow_queries} />
       <details className="tech-details app-tech surface-card">
         <summary>{t("files.details")}</summary>
         <AllPaths paths={paths} />

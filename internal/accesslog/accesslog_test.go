@@ -227,3 +227,51 @@ func FuzzParseAndAdd(f *testing.F) {
 		_ = s.Summary(now, 20)
 	})
 }
+
+func TestParseLine_RequestTimeWhenTheFormatHasIt(t *testing.T) {
+	base := `203.0.113.9 - - [03/Dec/2026:12:50:47 +0000] "GET /checkout HTTP/1.1" 200 157 "-" "Mozilla/5.0"`
+	cases := []struct {
+		tail  string
+		ms    int
+		timed bool
+	}{
+		{"", 0, false},
+		{" 1.250", 1250, true},
+		{" rt=0.042 uct=0.001", 42, true},
+		{` "198.51.100.7" 0.300 0.290`, 300, true},
+		{" request_time=2.000", 2000, true},
+		{" 2.31", 0, false},
+		{" 12", 0, false},
+		{" rt=-", 0, false},
+		{" 99999.000", 0, false},
+	}
+	for _, c := range cases {
+		h, ok := ParseLine(base + c.tail)
+		if !ok || h.Timed != c.timed || h.Millis != c.ms {
+			t.Errorf("%q: ok=%v %+v", c.tail, ok, h)
+		}
+	}
+}
+
+func TestStats_SlowestPathsNeedEnoughTimedRequests(t *testing.T) {
+	now := time.Date(2026, 12, 3, 13, 0, 0, 0, time.UTC)
+	s := newStats()
+	hit := func(path string, ms int, n int) {
+		for i := 0; i < n; i++ {
+			s.add(Hit{At: now.Add(-time.Minute), Path: path, Status: 200, Millis: ms, Timed: true}, now)
+		}
+	}
+	hit("/report", 4000, 6)
+	hit("/", 20, 50)
+	hit("/once", 9000, 2)
+	s.add(Hit{At: now.Add(-time.Minute), Path: "/untimed", Status: 200}, now)
+	sum := s.Summary(now, 10)
+	if len(sum.SlowPaths) != 2 || sum.SlowPaths[0].Path != "/report" || sum.SlowPaths[0].AvgMillis != 4000 || sum.SlowPaths[0].MaxMillis != 4000 || sum.SlowPaths[0].Timed != 6 || sum.SlowPaths[1].Path != "/" {
+		t.Errorf("slow paths %+v", sum.SlowPaths)
+	}
+	for _, p := range sum.TopPaths {
+		if p.Path == "/untimed" && (p.Timed != 0 || p.AvgMillis != 0) {
+			t.Errorf("untimed path got a time: %+v", p)
+		}
+	}
+}

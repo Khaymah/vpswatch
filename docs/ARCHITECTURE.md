@@ -209,6 +209,8 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 - **سبب الارتفاع** (`analyze.IncidentTrigger`): بالترتيب: مهمة cron في نفس الدقيقة، ثم تغيير في آخر 10 دقايق (نشر، إعادة تشغيل، حزم، ملف إعداد)، ثم زيارات ضعف المعتاد في نفس الساعة، وإلا "من جوه التطبيق".
 - **أحداث التغيير:** `app_restarted` (أقدم process في التطبيق اتغيّر)، و `app_deployed` (‏mtime بتاع `.git/ORIG_HEAD` أو `.git/HEAD` أو `package.json` أو `composer.lock`)، و `packages_changed` (‏mtime بتاع قاعدة الحزم). كله metadata.
 - **`internal/applog`**: آخر 256KiB من سجلات pm2 عند الطلب، وبعد `Mask`. الملف لازم يكون مملوك لصاحب مجلد `.pm2`.
+  وكمان سجل أخطاء nginx الخاص بموقع التطبيق (`SiteErrors`): بيتقطع عند `, client:`، وبيعدّ سطور الخطأ في الساعة.
+- **`internal/files/slowlog.go`**: أرقام مجمّعة من الـ slow-query log بتاع MySQL (العدد والمدة لكل قاعدة). نص الاستعلام ما بيتقريش.
 - **قواعد البيانات** (`files.Databases`): أحجام من ملفات الـ data dir. ‏MySQL بالاسم والجداول، و PostgreSQL بالـ oid.
 - **التقرير** (`analyze.Report`): متوسطات كل group من عينات الساعة، والزيارات اليومية من جدول `traffic_days`، وحصة كل تطبيق ومشروع. الـ CSV بيتبني في الـ agent.
 - **أكتر من سيرفر:** ‏`vpswatch overview` على جهاز المستخدم بيشغّل `vpswatch summary` على كل سيرفر عبر SSH. مفيش listener جديد ولا خدمة مركزية.

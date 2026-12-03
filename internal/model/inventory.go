@@ -72,6 +72,7 @@ type Vhost struct {
 	Upstreams     []string  `json:"upstreams,omitempty"`
 	UpstreamPorts []uint16  `json:"upstream_ports,omitempty"`
 	AccessLog     string    `json:"access_log,omitempty"`
+	ErrorLog      string    `json:"error_log,omitempty"`
 	LastRequestAt time.Time `json:"last_request_at,omitempty"`
 }
 

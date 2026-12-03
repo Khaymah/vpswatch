@@ -312,11 +312,29 @@ export interface FileAudit {
   reclaimable_bytes: number;
   errors?: string[] | null;
   databases?: Database[] | null;
+  slow_queries?: SlowQueries;
 }
 
 export interface DBTable {
   name: string;
   bytes: number;
+}
+
+export interface SlowDatabase {
+  name: string;
+  count: number;
+  avg_seconds: number;
+  max_seconds: number;
+  max_rows_examined: number;
+}
+
+export interface SlowQueries {
+  known: boolean;
+  file?: string;
+  count_24h: number;
+  max_seconds: number;
+  last_at: string;
+  databases: SlowDatabase[] | null;
 }
 
 export interface Database {
@@ -364,6 +382,9 @@ export interface PathHit {
   path: string;
   requests: number;
   errors_5xx: number;
+  timed?: number;
+  avg_millis?: number;
+  max_millis?: number;
 }
 
 export interface AppDomain {
@@ -376,6 +397,7 @@ export interface AppDomain {
   bot_requests_24h: number;
   errors_5xx_24h: number;
   top_paths?: PathHit[] | null;
+  slow_paths?: PathHit[] | null;
   has_traffic: boolean;
   upstream_missing?: number[] | null;
 }
@@ -630,6 +652,7 @@ export interface AppAnalysis {
   error_bursts: HourTraffic[] | null;
   timeline: VpsEvent[] | null;
   log_errors: LogErrorGroup[] | null;
+  error_hours?: { at: string; count: number }[] | null;
 }
 
 export interface TLSCheck {

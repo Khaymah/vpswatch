@@ -38,6 +38,24 @@ type FileAudit struct {
 	ReclaimableBytes uint64        `json:"reclaimable_bytes"`
 	Errors           []string      `json:"errors,omitempty"`
 	Databases        []Database    `json:"databases"`
+	SlowQueries      SlowQueries   `json:"slow_queries"`
+}
+
+type SlowDatabase struct {
+	Name            string  `json:"name"`
+	Count           int     `json:"count"`
+	AvgSeconds      float64 `json:"avg_seconds"`
+	MaxSeconds      float64 `json:"max_seconds"`
+	MaxRowsExamined uint64  `json:"max_rows_examined"`
+}
+
+type SlowQueries struct {
+	Known      bool           `json:"known"`
+	File       string         `json:"file,omitempty"`
+	Count24h   int            `json:"count_24h"`
+	MaxSeconds float64        `json:"max_seconds"`
+	LastAt     time.Time      `json:"last_at"`
+	Databases  []SlowDatabase `json:"databases"`
 }
 
 type DBTable struct {

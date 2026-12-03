@@ -51,6 +51,7 @@ type AppDomain struct {
 	BotRequests24h  int       `json:"bot_requests_24h"`
 	Errors5xx24h    int       `json:"errors_5xx_24h"`
 	TopPaths        []PathHit `json:"top_paths,omitempty"`
+	SlowPaths       []PathHit `json:"slow_paths,omitempty"`
 	HasTraffic      bool      `json:"has_traffic"`
 	UpstreamMissing []uint16  `json:"upstream_missing,omitempty"`
 }
@@ -59,6 +60,9 @@ type PathHit struct {
 	Path      string `json:"path"`
 	Requests  int    `json:"requests"`
 	Errors5xx int    `json:"errors_5xx"`
+	Timed     int    `json:"timed,omitempty"`
+	AvgMillis int    `json:"avg_millis,omitempty"`
+	MaxMillis int    `json:"max_millis,omitempty"`
 }
 
 type App struct {
@@ -158,6 +162,7 @@ type Traffic struct {
 	BotRequests24h int       `json:"bot_requests_24h"`
 	Errors5xx24h   int       `json:"errors_5xx_24h"`
 	TopPaths       []PathHit `json:"top_paths,omitempty"`
+	SlowPaths      []PathHit `json:"slow_paths,omitempty"`
 }
 
 type AppRecord struct {
@@ -252,6 +257,12 @@ type AppAnalysis struct {
 	ErrorBursts    []HourTraffic   `json:"error_bursts"`
 	Timeline       []Event         `json:"timeline"`
 	LogErrors      []LogErrorGroup `json:"log_errors"`
+	ErrorHours     []HourCount     `json:"error_hours"`
+}
+
+type HourCount struct {
+	At    time.Time `json:"at"`
+	Count int       `json:"count"`
 }
 
 type LogErrorGroup struct {

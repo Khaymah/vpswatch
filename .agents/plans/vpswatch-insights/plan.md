@@ -38,7 +38,7 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [x] fixtures copied from the real layout (aaPanel + pm2 two users + bun)
 
 ### B. Last use and "why stopped"
-- [x] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, p50/p95 request_time when logged; no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
+- [x] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, average and longest request_time per path when logged (no p50/p95); no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
 - [x] last_used per app = max(last request, last CPU activity above idle, last cron run)
 - [x] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped or daemon down (pid files; pm2.log is not read); unit failed with systemd's Result and exit status; crash loop
 - [x] stop reasons "not started since boot" and "disabled on purpose": services the admin added under `/etc/systemd/system` that are inactive are listed with the reason (disabled on purpose, enabled but not run since boot, stopped after running); oneshot and timer-driven units are left out; a disabled unit raises no insight; pm2 whose daemon was last seen before the boot says so. Not verified on the real server
@@ -72,11 +72,11 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [x] memory growth MiB/day with R², resets on restart, ETA to the limit or to host pressure (ETA is to the host's free memory; resets on restart are not marked)
 - [x] disk per app: folder, logs, uploads, growth/day, biggest subfolders, logs without rotation (from the file audit paths owned by the app; no deeper subfolder breakdown)
 - [x] databases at file level, no credentials: size and growth per database and biggest tables from the data dir (mysql; postgres by oid, without names)
-- [ ] slow-query log aggregates (not done: needs reading another log)
+- [x] slow-query log aggregates: MySQL only, count and time per database in 24h from the conventional log paths; the query text, user and host are never read (ADR-0004 amendment 2). No insight is raised from it yet. Not verified on the real server
 - [x] nginx per app: most-hit paths, 5xx bursts by hour
-- [ ] nginx slowest paths (not done: needs `$request_time` in the log format)
+- [x] nginx slowest paths: average and longest request time per path when the log format has `$request_time` (bare 3-decimal field or `rt=`); top 5 with at least 5 timed requests
 - [x] app logs (pm2 out/err): the top repeated messages with personal and variable parts masked; nothing stored
-- [ ] app logs for php-fpm and nginx error, and error lines per hour (not done)
+- [x] the site's own nginx error log (PHP messages from php-fpm arrive there), masked like pm2 logs, with error lines per hour for 24h; the shared nginx error log and php-fpm's own global log are not read because they cannot be tied to one site
 
 ### D2. Root cause and change timeline
 - [x] incident → culprit app → trigger (traffic on domain D, cron job J, deploy at T, unknown) with the timeline

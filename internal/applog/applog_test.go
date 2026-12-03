@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMask_RemovesPersonalAndVariableParts(t *testing.T) {
@@ -82,5 +83,74 @@ func TestErrors_OnlyReadsTheOwnersRegularFile(t *testing.T) {
 	}
 	if _, err := Errors(dir, "pm2", uid); err == nil {
 		t.Error("a directory was accepted")
+	}
+}
+
+func TestSiteErrors_NginxLinesWithoutVisitorData(t *testing.T) {
+	now := time.Now()
+	stamp := func(d time.Duration) string { return now.Add(-d).Format(nginxStamp) }
+	php := ` [error] 812#812: *77 FastCGI sent in stderr: "PHP message: PHP Warning:  Undefined variable $total in /www/wwwroot/shop/cart.php on line 42" while reading response header from upstream, client: 203.0.113.9, server: shop.example.com, request: "GET /cart?email=someone@example.com HTTP/1.1", upstream: "fastcgi://unix:/tmp/php-cgi-82.sock:", host: "shop.example.com"`
+	up := ` [error] 812#812: *91 connect() failed (111: Connection refused) while connecting to upstream, client: 198.51.100.7, server: shop.example.com, request: "POST /api/pay HTTP/1.1", upstream: "http://127.0.0.1:3001/api/pay", host: "shop.example.com"`
+	lines := []string{
+		stamp(10*time.Minute) + php, stamp(9*time.Minute) + php, stamp(8*time.Minute) + php,
+		stamp(3*time.Hour) + up, stamp(3*time.Hour) + up,
+		stamp(time.Minute) + ` [notice] 812#812: signal process started`,
+		stamp(30*time.Hour) + up,
+		"not an nginx line with error in it",
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, "shop.error.log")
+	if err := os.WriteFile(file, []byte(strings.Join(lines, "\n")+"\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	groups, hours, err := SiteErrors(file, "nginx error log", now)
+	if err != nil || len(groups) != 2 {
+		t.Fatalf("groups %+v %v", groups, err)
+	}
+	if groups[0].Count != 3 || !strings.HasPrefix(groups[0].Message, "PHP: PHP Warning: Undefined variable $total in /www/wwwroot/shop/cart.php on line N") || groups[0].LastAt.IsZero() {
+		t.Errorf("php group %+v", groups[0])
+	}
+	if groups[1].Count != 3 || !strings.Contains(groups[1].Message, "Connection refused") {
+		t.Errorf("upstream group %+v", groups[1])
+	}
+	all := groups[0].Message + groups[1].Message
+	for _, leak := range []string{"203.0.113.9", "198.51.100.7", "someone@", "/cart?", "/api/pay", "shop.example.com"} {
+		if strings.Contains(all, leak) {
+			t.Errorf("%q reached the output: %s", leak, all)
+		}
+	}
+	total := 0
+	for _, h := range hours {
+		total += h.Count
+	}
+	if total != 5 || len(hours) < 2 {
+		t.Errorf("hours %+v", hours)
+	}
+	if _, _, err := SiteErrors(filepath.Join(dir, "shadow"), "nginx error log", now); err == nil {
+		t.Error("a file that is not a .log was accepted")
+	}
+	link := filepath.Join(dir, "link.log")
+	if err := os.Symlink(file, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := SiteErrors(link, "nginx error log", now); err == nil {
+		t.Error("a symlink was followed")
+	}
+}
+
+func TestMask_KeepsSourceFilePathsButNotTokens(t *testing.T) {
+	cases := map[string]string{
+		"TypeError: x is undefined at /var/www/shop-api/src/orders.js:88:14":           "TypeError: x is undefined at /var/www/shop-api/src/orders.js:N:N",
+		"Error in /srv/app/cache/3f9a8b7c6d5e4f3a2b1c0d9e/compiled.php on line 7":      "Error in /srv/app/cache/<token>/compiled.php on line N",
+		"Error: upload failed for /home/maria/site/storage/app/report.json":            "Error: upload failed for /home/<user>/site/storage/app/report.json",
+		"Error: bad session Zm9vYmFyYmF6cXV4L2FiYy8xMjM0NTY3ODkw rejected":             "Error: bad session <token> rejected",
+		"Error: token=/etc/keys/prod/private.json could not be read":                   "Error: token=<secret> could not be read",
+		`Error: cannot open "/var/www/clients/acme/secret-plan.php" for reading`:       `Error: cannot open "…" for reading`,
+		"Error: fetch https://api.example.com/v1/users/list.json?key=abc failed twice": "Error: fetch <url> failed twice",
+	}
+	for in, want := range cases {
+		if got := Mask(in); got != want {
+			t.Errorf("Mask(%q)\n got %q\nwant %q", in, got, want)
+		}
 	}
 }

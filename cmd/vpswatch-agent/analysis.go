@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	analysisWindow = 7 * 24 * time.Hour
-	timelineLimit  = 60
-	maxWatchedApps = 200
+	analysisWindow   = 7 * 24 * time.Hour
+	timelineLimit    = 60
+	maxSiteErrorLogs = 4
+	maxWatchedApps   = 200
 )
 
 var (
@@ -173,17 +174,54 @@ func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, 
 	}
 	in.Events = a.eventsBetween(ctx, now.Add(-analysisWindow), now, func(e model.Event) bool { return keys[e.GroupKey] }, timelineLimit)
 	out := analyze.AppAnalysis(in)
-	out.LogErrors = a.appLogErrors(app)
+	out.LogErrors, out.ErrorHours = a.appLogErrors(app, now)
 	return out, nil
 }
 
-func (a *agent) appLogErrors(app model.App) []model.LogErrorGroup {
+func (a *agent) siteErrorLogs(app model.App) []string {
+	mine := map[string]bool{}
+	for _, d := range app.Domains {
+		mine[d.File] = true
+	}
+	shared, own := map[string]bool{}, map[string]bool{}
+	for _, v := range a.view.Inventory().Vhosts {
+		if v.ErrorLog == "" {
+			continue
+		}
+		if mine[v.File] {
+			own[v.ErrorLog] = true
+		} else {
+			shared[v.ErrorLog] = true
+		}
+	}
+	out := []string{}
+	for p := range own {
+		if !shared[p] {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	if len(out) > maxSiteErrorLogs {
+		out = out[:maxSiteErrorLogs]
+	}
+	return out
+}
+
+func (a *agent) appLogErrors(app model.App, now time.Time) ([]model.LogErrorGroup, []model.HourCount) {
 	out := []model.LogErrorGroup{}
-	if app.Kind != model.AppKindPM2 {
-		return out
+	hours := map[int64]int{}
+	for _, file := range a.siteErrorLogs(app) {
+		groups, perHour, err := applog.SiteErrors(filepath.Join(a.cfg.Agent.ProcRoot, file), "nginx error log", now)
+		if err != nil {
+			continue
+		}
+		out = append(out, groups...)
+		for _, h := range perHour {
+			hours[h.At.Unix()] += h.Count
+		}
 	}
 	for _, p := range a.view.Inventory().PM2 {
-		if p.Key() != app.ID {
+		if app.Kind != model.AppKindPM2 || p.Key() != app.ID {
 			continue
 		}
 		for source, file := range map[string]string{"pm2 error log": p.ErrLog, "pm2 output log": p.OutLog} {
@@ -197,7 +235,12 @@ func (a *agent) appLogErrors(app model.App) []model.LogErrorGroup {
 		break
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
-	return out
+	perHour := make([]model.HourCount, 0, len(hours))
+	for at, n := range hours {
+		perHour = append(perHour, model.HourCount{At: time.Unix(at, 0), Count: n})
+	}
+	sort.Slice(perHour, func(i, j int) bool { return perHour[i].At.Before(perHour[j].At) })
+	return out, perHour
 }
 
 type incidentView struct {

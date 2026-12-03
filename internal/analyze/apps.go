@@ -271,7 +271,7 @@ func (b *appBuilder) linkDomains() {
 		}
 		d := model.AppDomain{Name: name, File: v.File, UpstreamPorts: v.UpstreamPorts, LinkedBy: by, UpstreamMissing: missing}
 		if t, ok := b.in.Traffic[v.AccessLog]; ok {
-			d.LastRequestAt, d.Requests24h, d.BotRequests24h, d.Errors5xx24h, d.TopPaths = t.LastRequestAt, t.Requests24h, t.BotRequests24h, t.Errors5xx24h, t.TopPaths
+			d.LastRequestAt, d.Requests24h, d.BotRequests24h, d.Errors5xx24h, d.TopPaths, d.SlowPaths = t.LastRequestAt, t.Requests24h, t.BotRequests24h, t.Errors5xx24h, t.TopPaths, t.SlowPaths
 			if !t.LastHumanAt.IsZero() {
 				d.LastRequestAt = t.LastHumanAt
 			}

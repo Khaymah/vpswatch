@@ -8,9 +8,11 @@ import (
 )
 
 const (
-	hours     = 48
-	maxPaths  = 300
-	clockSkew = 5 * time.Minute
+	hours        = 48
+	maxPaths     = 300
+	clockSkew    = 5 * time.Minute
+	slowPaths    = 5
+	minTimedHits = 5
 )
 
 type bucket struct {
@@ -20,7 +22,11 @@ type bucket struct {
 	err5xx   int
 }
 
-type pathCount struct{ requests, err5xx int }
+type pathCount struct {
+	requests, err5xx int
+	timed, maxMs     int
+	totalMs          int64
+}
 
 type Stats struct {
 	LastRequestAt time.Time
@@ -79,6 +85,11 @@ func (s *Stats) add(h Hit, now time.Time) {
 	if h.Status >= 500 {
 		pc.err5xx++
 	}
+	if h.Timed {
+		pc.timed++
+		pc.totalMs += int64(h.Millis)
+		pc.maxMs = max(pc.maxMs, h.Millis)
+	}
 }
 
 func (s *Stats) dropRarePaths() bool {
@@ -105,7 +116,23 @@ func (s *Stats) Summary(now time.Time, top int) Summary {
 		}
 	}
 	for p, c := range s.paths {
-		out.TopPaths = append(out.TopPaths, model.PathHit{Path: p, Requests: c.requests, Errors5xx: c.err5xx})
+		hit := model.PathHit{Path: p, Requests: c.requests, Errors5xx: c.err5xx}
+		if c.timed > 0 {
+			hit.Timed, hit.AvgMillis, hit.MaxMillis = c.timed, int(c.totalMs/int64(c.timed)), c.maxMs
+		}
+		out.TopPaths = append(out.TopPaths, hit)
+		if c.timed >= minTimedHits {
+			out.SlowPaths = append(out.SlowPaths, hit)
+		}
+	}
+	sort.Slice(out.SlowPaths, func(i, j int) bool {
+		if out.SlowPaths[i].AvgMillis != out.SlowPaths[j].AvgMillis {
+			return out.SlowPaths[i].AvgMillis > out.SlowPaths[j].AvgMillis
+		}
+		return out.SlowPaths[i].Path < out.SlowPaths[j].Path
+	})
+	if len(out.SlowPaths) > slowPaths {
+		out.SlowPaths = out.SlowPaths[:slowPaths]
 	}
 	sort.Slice(out.TopPaths, func(i, j int) bool {
 		if out.TopPaths[i].Requests != out.TopPaths[j].Requests {

@@ -12,12 +12,16 @@ import { useApp, useOverview, useStatus } from "../lib/hooks";
 import { insightsForApp } from "../lib/insights";
 import { describeCron } from "../lib/cron";
 import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
-import { t, tx, type Key } from "../i18n";
+import { iso, t, tx, type Key } from "../i18n";
 import type { App, AppDomain } from "../lib/types";
+
+const SLOW_MS = 500;
+const seconds = (ms: number): string => iso(`${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`);
 
 function Domain({ d }: { d: AppDomain }) {
   const human = Math.max(0, d.requests_24h - d.bot_requests_24h);
   const paths = d.top_paths ?? [];
+  const slow = (d.slow_paths ?? []).filter((p) => (p.avg_millis ?? 0) >= SLOW_MS);
   return (
     <div className="domain">
       <div className="domain-head">
@@ -51,6 +55,20 @@ function Domain({ d }: { d: AppDomain }) {
               </li>
             ))}
           </ul>
+        </>
+      )}
+      {slow.length > 0 && (
+        <>
+          <h4 className="section-title">{t("app.slowPaths")}</h4>
+          <ul className="plain-list">
+            {slow.map((p) => (
+              <li key={p.path}>
+                <Ltr className="mono">{p.path}</Ltr>
+                <span className="num">{t("app.slowTime", { avg: seconds(p.avg_millis ?? 0), max: seconds(p.max_millis ?? 0), n: count(p.timed ?? 0) })}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="row-meta">{t("app.slowNote")}</p>
         </>
       )}
     </div>

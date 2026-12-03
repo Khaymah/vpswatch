@@ -15,6 +15,8 @@ type Hit struct {
 	Path   string
 	Status int
 	Bot    bool
+	Millis int
+	Timed  bool
 }
 
 var botMarks = []string{"bot", "crawl", "spider", "slurp", "monitor", "uptime", "curl/", "wget/", "python-requests", "go-http-client", "scan", "zgrab", "masscan", "headless"}
@@ -109,8 +111,43 @@ func ParseLine(line string) (Hit, bool) {
 		path = cleanPath(parts[1])
 	}
 	ua := ""
-	if quoted := strings.Split(tail, `"`); len(quoted) >= 4 {
+	quoted := strings.Split(tail, `"`)
+	if len(quoted) >= 4 {
 		ua = quoted[3]
 	}
-	return Hit{At: at, Path: path, Status: status, Bot: isBot(ua)}, true
+	h = Hit{At: at, Path: path, Status: status, Bot: isBot(ua)}
+	for i := 4; i < len(quoted); i += 2 {
+		if ms, ok := requestMillis(quoted[i]); ok {
+			h.Millis, h.Timed = ms, true
+			break
+		}
+	}
+	return h, true
+}
+
+const maxRequestSeconds = 3600
+
+func requestMillis(fields string) (int, bool) {
+	for _, f := range strings.Fields(fields) {
+		v, named := strings.CutPrefix(f, "rt=")
+		if !named {
+			v, named = strings.CutPrefix(f, "request_time=")
+		}
+		dot := strings.IndexByte(v, '.')
+		if dot < 1 || len(v)-dot-1 != 3 {
+			if named {
+				return 0, false
+			}
+			continue
+		}
+		sec, err := strconv.ParseFloat(v, 64)
+		if err != nil || sec < 0 || sec > maxRequestSeconds {
+			if named {
+				return 0, false
+			}
+			continue
+		}
+		return int(sec*1000 + 0.5), true
+	}
+	return 0, false
 }

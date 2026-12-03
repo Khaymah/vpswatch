@@ -1,6 +1,7 @@
 import { Ltr } from "../Ltr";
 import { TimelineList } from "../EventsTimeline";
-import { bytes, futureSpan, isZeroTime, relative, signedBytes, count } from "../../lib/format";
+import { bytes, futureSpan, hourLabel, isZeroTime, relative, signedBytes, count } from "../../lib/format";
+import { largestShare } from "../../lib/heatmap";
 import { wasteLabel } from "../../lib/waste";
 import { t, tx } from "../../i18n";
 import type { AppDisk, LogErrorGroup, MemoryTrend, VpsEvent } from "../../lib/types";
@@ -70,10 +71,18 @@ export function DiskBlock({ d }: { d: AppDisk }) {
   );
 }
 
-export function LogErrors({ groups }: { groups: LogErrorGroup[] }) {
+function ErrorHours({ hours }: { hours: { at: string; count: number }[] }) {
+  const total = hours.reduce((n, h) => n + h.count, 0);
+  const peak = largestShare(hours, (h) => h.count);
+  if (total === 0 || !peak) return null;
+  return <p className="plain-sentence">{t("an.logHours", { n: count(total), hour: hourLabel(new Date(peak.at).getHours()), m: count(peak.count) })}</p>;
+}
+
+export function LogErrors({ groups, hours }: { groups: LogErrorGroup[]; hours: { at: string; count: number }[] }) {
   if (groups.length === 0) return <p className="row-meta">{t("an.logsNone")}</p>;
   return (
     <>
+      <ErrorHours hours={hours} />
       <ul className="log-errors">
         {groups.map((g, i) => (
           <li key={`${g.source}:${i}`}>

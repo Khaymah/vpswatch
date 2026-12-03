@@ -50,7 +50,7 @@ func TestVhosts_AAPanelLayout(t *testing.T) {
 	if len(shop.ServerNames) == 0 || shop.ServerNames[0] != "shop.example.com" {
 		shop = vs[1]
 	}
-	if shop.Root != "/www/wwwroot/shop.example.com" || shop.AccessLog != "/www/wwwlogs/shop.example.com.log" || shop.LastRequestAt.IsZero() {
+	if shop.Root != "/www/wwwroot/shop.example.com" || shop.AccessLog != "/www/wwwlogs/shop.example.com.log" || shop.ErrorLog != "/www/wwwlogs/shop.example.com.error.log" || shop.LastRequestAt.IsZero() {
 		t.Errorf("shop %+v", shop)
 	}
 	if !reflect.DeepEqual(shop.UpstreamPorts, []uint16{3100}) {
