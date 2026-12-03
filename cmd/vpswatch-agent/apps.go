@@ -67,6 +67,7 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 		Known: a.knownApps(ctx), HostMemTotalBytes: snap.Host.Mem.TotalBytes,
 		UnusedAfter: time.Duration(conf.Insights.UnusedAfterDays) * 24 * time.Hour,
 	})
+	a.detectChanges(now, apps, snap)
 	recs := analyze.AppRecords(apps)
 	if a.store != nil {
 		if err := a.store.SaveAppRecords(ctx, recs, now); err != nil {

@@ -75,6 +75,7 @@ func decode(raw json.RawMessage, dst any) error {
 func (a *agent) handlers() map[string]ipc.Handler {
 	h := a.readHandlers()
 	a.settingsHandlers(h)
+	a.analysisHandlers(h)
 	return h
 }
 
@@ -100,7 +101,7 @@ func (a *agent) readHandlers() map[string]ipc.Handler {
 			}
 			return list, nil
 		},
-		ipc.MethodIncidentGet: func(_ context.Context, raw json.RawMessage) (any, error) {
+		ipc.MethodIncidentGet: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var p idParams
 			if err := decode(raw, &p); err != nil {
 				return nil, err
@@ -109,7 +110,7 @@ func (a *agent) readHandlers() map[string]ipc.Handler {
 			if !ok {
 				return nil, ipc.ErrNotFound
 			}
-			return inc, nil
+			return a.incidentView(ctx, inc), nil
 		},
 		ipc.MethodAgentStatus: func(context.Context, json.RawMessage) (any, error) {
 			return a.status(), nil

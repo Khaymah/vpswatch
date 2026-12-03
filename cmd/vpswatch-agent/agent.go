@@ -64,6 +64,8 @@ type agent struct {
 	groupStats     map[string]analyze.GroupStats
 	diskTrend      []model.HostPoint
 	appRecords     map[string]model.AppRecord
+	appMarks       map[string]appMark
+	packagesAt     time.Time
 }
 
 func newAgent(cfg, base config.Config) (*agent, error) {

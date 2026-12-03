@@ -118,3 +118,15 @@ func (s *Stats) Summary(now time.Time, top int) Summary {
 	}
 	return out
 }
+
+func (s *Stats) Hourly(now time.Time) []model.HourTraffic {
+	cur := now.Unix() / 3600
+	out := []model.HourTraffic{}
+	for _, b := range s.buckets {
+		if b.requests > 0 && b.hour > cur-hours && b.hour <= cur {
+			out = append(out, model.HourTraffic{At: time.Unix(b.hour*3600, 0), Requests: b.requests, Bots: b.bots, Errors5xx: b.err5xx})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
+	return out
+}

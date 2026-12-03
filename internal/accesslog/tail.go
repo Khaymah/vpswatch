@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
 )
 
 const (
@@ -141,3 +143,13 @@ func (t *Tailer) Summary(p string, now time.Time, top int) (Summary, bool) {
 }
 
 type fileID struct{ dev, ino uint64 }
+
+func (t *Tailer) Hourly(p string, now time.Time) []model.HourTraffic {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	st := t.files[p]
+	if st == nil || !st.seen {
+		return nil
+	}
+	return st.stats.Hourly(now)
+}

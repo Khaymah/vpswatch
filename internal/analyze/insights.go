@@ -71,7 +71,7 @@ func Insights(in InsightsInput) []model.Insight {
 	for _, c := range in.Channels {
 		add(notifyFailed(c))
 	}
-	byGroup := appOfGroup(in.Apps)
+	byGroup := AppOfGroup(in.Apps)
 	for _, f := range in.Findings {
 		add(fromFinding(in.Now, f, byGroup[f.GroupKey]))
 	}
@@ -390,7 +390,7 @@ func subjectOf(groupKey string) string {
 	return strings.TrimSuffix(groupKey, ".service")
 }
 
-func appOfGroup(apps []model.App) map[string]string {
+func AppOfGroup(apps []model.App) map[string]string {
 	out := map[string]string{}
 	for _, a := range apps {
 		for _, k := range a.GroupKeys {
