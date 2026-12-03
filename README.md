@@ -90,9 +90,9 @@ sudo systemctl daemon-reload && sudo systemctl restart vpswatch-web
 
 استثناء موثّق للمستخدمين اللي عايزينه. الـ deployment الموصى بيه هو الـ binary مع systemd.
 
-الـ agent محتاج يشوف الـ host كله، فالـ compose بيشغّله بـ `pid: host` ويعمل mount لـ `/` على `/host` بـ `ro`، و `proc_root: /host` في الـ config. الـ web بيشتغل في container تاني بـ mode `proxy`: بيسمع على `127.0.0.1:8787` في الـ host، وانت اللي بتحط قدامه reverse proxy بـ TLS.
+الـ agent محتاج يشوف الـ host كله، فالـ compose بيشغّله بـ `pid: host` ويعمل mount لـ `/` على `/host` بـ `ro`، و `proc_root: /host` في الـ config. وبيشتغل بـ `network_mode: none`، يعني من غير أي network. لو عايز Telegram alerts امسح السطر ده. الـ web بيشتغل في container تاني بـ `network_mode: host` و mode `proxy`: بيسمع على `127.0.0.1:8787` في الـ host، وإنت اللي بتحط قدامه reverse proxy بـ TLS.
 
-الـ `compose.yaml` و `config.yaml` موجودين في `deploy/docker/` جوه الـ tarball (أو الـ repo). حطهم جنب بعض، وعدّل `web.public_url` و `web.trusted_proxies` في `config.yaml`، وبعدين:
+الـ `compose.yaml` و `config.yaml` موجودين في `deploy/docker/` جوه الـ tarball (أو الـ repo). حطهم جنب بعض، وعدّل `web.public_url` في `config.yaml` (لازم يبقى `https`)، وبعدين:
 
 ```bash
 docker compose up -d
@@ -140,13 +140,14 @@ sudo sh vpswatch_<ver>_linux_<arch>/deploy/install.sh
 الـ web process **يرفض يبدأ** لو:
 
 - `web.listen` متحدد و `web.public_url` ناقص أو مش `http(s)://host[:port]` من غير path. الـ host بتاعه هو الـ Host الوحيد المسموح (حماية من DNS rebinding).
-- الـ listen على عنوان غير loopback من غير TLS، إلا لو كتبت `web.allow_plain_http: true` صراحة (لـ Tailscale مثلاً).
+- الـ listen على عنوان غير loopback من غير TLS، إلا لو كتبت `web.allow_plain_http: true` صراحة **و** الـ listen على عنوان private (`100.64.0.0/10` بتاع Tailscale، أو `10/8` أو `172.16/12` أو `192.168/16` أو `fc00::/7`). يعني `0.0.0.0` و `[::]` وأي IP عام مرفوضين.
+- `public_url` بـ `http` من غير `allow_plain_http`. يعني في mode `proxy` لازم يبقى `https`.
 - `web.tls` فيه `acme_domain` مع `cert_file`/`key_file` مع بعض، أو `cert_file` من غير `key_file`.
 - `web.tls` متحدد و `public_url` مش `https`.
 - `acme_domain` مع `listen` على غير port 443، أو host الـ `public_url` مش نفس `acme_domain`.
 - `login_ttl` برّه من 30s لـ 1h، أو `session_max` أصغر من `session_idle` أو `remote_session_idle`.
 
-وفيه: ‏`X-Forwarded-*` بيتقري بس لو الـ peer في `web.trusted_proxies` (IPs أو CIDRs). الـ exchange endpoint عليه rate limit.
+وفيه: ‏`X-Forwarded-For` بيتقري بس لو الـ peer في `web.trusted_proxies` (IPs أو CIDRs). في mode `proxy`، لو القايمة فاضية، الـ loopback بيبقى trusted تلقائياً. الـ exchange endpoint عليه rate limit: 10 محاولات في الدقيقة لكل client.
 
 ### الـ login في الـ remote modes
 
@@ -239,7 +240,7 @@ curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.
 
 ## التحقق من الـ releases
 
-كل release فيها `checksums.txt` موقّع بـ cosign keyless (`checksums.txt.sigstore.json`). اتأكد من التوقيع، وبعدين من الـ checksum للملف اللي نزّلته:
+كل release فيها `checksums.txt` موقّع بـ cosign keyless (`checksums.txt.sigstore.json`). الـ `install.sh` بيتأكد من التوقيع لوحده لو `cosign` متثبّت، وإلا بيتأكد من الـ sha256 بس وبيقولك كده. للتأكد يدوياً:
 
 ```bash
 cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/Khaymah/vpswatch/.github/workflows/release.yml@refs/tags/v.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt

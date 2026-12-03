@@ -89,9 +89,9 @@ Packages support systemd only. On OpenRC use the script.
 
 A documented exception for people who want it. The recommended deployment is the binary under systemd.
 
-The agent must see the whole host, so the compose file runs it with `pid: host`, mounts `/` read-only at `/host`, and sets `proc_root: /host`. The web process runs in a second container in `proxy` mode, listening on `127.0.0.1:8787` of the host. You put a TLS reverse proxy in front of it.
+The agent must see the whole host, so the compose file runs it with `pid: host`, mounts `/` read-only at `/host`, and sets `proc_root: /host`. It runs with `network_mode: none`; remove that line if you want Telegram alerts. The web process runs in a second container with `network_mode: host` in `proxy` mode, listening on `127.0.0.1:8787` of the host. You put a TLS reverse proxy in front of it.
 
-`compose.yaml` and `config.yaml` are in `deploy/docker/` (in the tarball or the repo). Put them side by side, edit `web.public_url` and `web.trusted_proxies` in `config.yaml`, then:
+`compose.yaml` and `config.yaml` are in `deploy/docker/` (in the tarball or the repo). Put them side by side, edit `web.public_url` in `config.yaml` (it must be `https`), then:
 
 ```bash
 docker compose up -d
@@ -139,13 +139,14 @@ There are no passwords and no login form. Entry is always a one-time token.
 The web process **refuses to start** when:
 
 - `web.listen` is set and `web.public_url` is missing or is not `http(s)://host[:port]` without a path. Its host is the only allowed Host (DNS rebinding protection).
-- it listens on a non-loopback address without TLS, unless `web.allow_plain_http: true` is set explicitly (for Tailscale, for example).
+- it listens on a non-loopback address without TLS, unless `web.allow_plain_http: true` is set **and** the listen address is private (`100.64.0.0/10` for Tailscale, `10/8`, `172.16/12`, `192.168/16` or `fc00::/7`). `0.0.0.0`, `[::]` and public IPs are refused.
+- `public_url` is `http` without `allow_plain_http`, so `proxy` mode needs `https`.
 - `web.tls` has both `acme_domain` and `cert_file`/`key_file`, or `cert_file` without `key_file`.
 - `web.tls` is set and `public_url` is not `https`.
 - `acme_domain` is set and `listen` is not on port 443, or the `public_url` host differs from `acme_domain`.
 - `login_ttl` is outside 30s to 1h, or `session_max` is smaller than `session_idle` or `remote_session_idle`.
 
-Also: `X-Forwarded-*` is trusted only from peers in `web.trusted_proxies` (IPs or CIDRs). The token exchange endpoint is rate limited.
+Also: `X-Forwarded-For` is trusted only from peers in `web.trusted_proxies` (IPs or CIDRs); in `proxy` mode an empty list trusts loopback. The token exchange endpoint allows 10 attempts per minute per client.
 
 ### Logging in with the remote modes
 
@@ -238,7 +239,7 @@ For `.deb` or `.rpm` installs, upgrade with apt or dnf from the new package. For
 
 ## Verifying releases
 
-Each release has a `checksums.txt` signed with cosign keyless (`checksums.txt.sigstore.json`). Verify the signature, then the checksum of what you downloaded:
+Each release has a `checksums.txt` signed with cosign keyless (`checksums.txt.sigstore.json`). `install.sh` verifies the signature itself when `cosign` is installed, and otherwise checks sha256 only and says so. To verify by hand:
 
 ```bash
 cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/Khaymah/vpswatch/.github/workflows/release.yml@refs/tags/v.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt

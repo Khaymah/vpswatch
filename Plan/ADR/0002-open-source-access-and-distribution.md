@@ -62,6 +62,13 @@
 - ⚠️ الأرقام جوه container ممكن تكون أقل دقة (الـ cgroup paths والـ mount namespace)، والـ docs لازم تقول كده.
 - ⚠️ مسؤولية الأمان بتكبر: issues من ناس غريبة، وCVEs في الـ dependencies، ولازم الـ releases تبقى موقّعة.
 
+## Accepted risks
+
+- **‏`allow_plain_http` على VPN:** الـ token والـ cookie بيعدّوا من غير TLS جوه الـ VPN. العلاج المكمّل: الـ listen لازم يكون على عنوان private (‏`100.64/10` أو RFC1918 أو `fc00::/7`)، و `0.0.0.0` و `[::]` مرفوضين.
+- **OpenRC أضعف من systemd:** مفيش sandbox زي `ProtectSystem` و `PrivateNetwork`. الـ capability بتاعة `cap_net_bind_service` بتتحط في mode ‏`direct` بس.
+- **Docker:** الـ web container بيشتغل كـ root من غير capabilities (`cap_drop: ALL` و `read_only` و `no-new-privileges`). والـ agent بـ `network_mode: none` by default.
+- **Link previews:** أي bot بيفتح رابط الـ login هيستهلك الـ token. الحل إنك تبعت الرابط لنفسك بس، ولو اتستهلك تطلّع واحد جديد.
+
 ## Alternatives
 
 | البديل | ليه اترفض |
