@@ -1,20 +1,21 @@
 # vpswatch: تعليمات الـ agents
 
-> **English summary:** report-only Go monitor for one Linux VPS (systemd agent + web UI over SSH). No Docker,
-> no cgo, no code comments, signed commits with no AI attribution. Read `docs/ARCHITECTURE.md` and
+> **English summary:** open-source (Apache-2.0), report-only Go monitor for one Linux VPS (agent + web UI over SSH, or a
+> token-protected listener per ADR-0002). Docker image is for users only, never our own deployment. No cgo, no code comments,
+> signed commits with no AI attribution. Read `docs/ARCHITECTURE.md` and
 > `docs/CONVENTIONS.md` before changing code.
 
-أداة مراقبة لـ VPS واحد مكتوبة بـ Go، وفيها: agent (systemd daemon)، و web process من غير صلاحيات بيعمل serve لـ React UI على unix socket، و `vpswatch open` على اللابتوب بيفتحه عبر SSH (ADR-0001).
+أداة مراقبة open source (Apache-2.0) لـ VPS واحد مكتوبة بـ Go، وفيها: agent (systemd أو OpenRC daemon)، و web process من غير صلاحيات بيعمل serve لـ React UI على unix socket، و `vpswatch open` على اللابتوب بيفتحه عبر SSH (ADR-0001). وفيه modes اختيارية (proxy و private و direct) بـ login token لمرة واحدة من `vpswatch login` (ADR-0002).
 اقرا `docs/ARCHITECTURE.md` و `docs/CONVENTIONS.md` قبل أي تعديل.
 
 ## قواعد ثابتة
 
 - **Report فقط.** ممنوع أي كود بيعمل kill أو renice أو restart أو limit أو delete لأي حاجة على السيرفر.
-- **ممنوع Docker.** الـ deployment عبارة عن static binary + systemd unit (`deploy/`).
+- **Docker للمستخدمين بس** (`Dockerfile` و `deploy/docker/`، ADR-0002). الـ deployment بتاعنا والموصى بيه هو static binary + systemd/OpenRC (`deploy/`).
 - الـ release builds بـ `CGO_ENABLED=0`، وممنوع أي dependency محتاجة cgo.
 - `internal/model` مش بيعمل import لأي package من الـ repo ومش بيعمل I/O.
 - `internal/web` بيتكلم مع الـ agent عن طريق `internal/ipc` بس.
-- **مفيش TCP port على السيرفر**، والـ API read-only، وأي cmdline لازم يعدّي على `redact` قبل ما يخرج من الـ agent.
+- **مفيش TCP port على السيرفر إلا لو `web.listen` اتحدد** (ADR-0002)، وساعتها الـ guardrails بتاعة `config.Web.validate` لازم تفضل شغالة: TLS أو loopback أو `allow_plain_http` صريح، و `public_url` هو الـ Host الوحيد المسموح. الـ API read-only، وأي cmdline لازم يعدّي على `redact` قبل ما يخرج من الـ agent.
 - `internal/analyze` لازم يكون pure، ويتختبر بـ fixtures.
 - أي رقم خام لازم وحدته في اسمه: `RSSBytes`، `CPUPct`، `UsageUsec`.
 - استخدم أسماء الـ glossary (`Group` مش `Service`، و `Incident` مش `Spike`).
