@@ -76,7 +76,9 @@ func TestEvaluate_CPUSpin(t *testing.T) {
 }
 
 func TestEvaluate_IdleHog(t *testing.T) {
-	pts := series(24*60, time.Minute, func(int) model.GroupPoint { return model.GroupPoint{CPUPct: 0.01, Mem: model.MemBreakdown{AnonBytes: 512 * mib}} })
+	pts := series(24*60, time.Minute, func(int) model.GroupPoint {
+		return model.GroupPoint{CPUPct: 0.01, Mem: model.MemBreakdown{AnonBytes: 512 * mib}}
+	})
 	fs := rulesOf(Evaluate(RuleInput{Group: model.Group{Key: "old.service"}, Stats: Stats(pts), CPUCount: 2, Now: t0}))
 	if _, ok := fs[RuleIdleHog]; !ok {
 		t.Errorf("got %+v", fs)
@@ -101,7 +103,9 @@ func TestEvaluate_OverProvisionedFDLeakStarvedCrashLoop(t *testing.T) {
 }
 
 func TestEvaluate_ShortHistoryNoFindings(t *testing.T) {
-	pts := series(10, time.Minute, func(i int) model.GroupPoint { return model.GroupPoint{CPUPct: 50, Mem: model.MemBreakdown{AnonBytes: uint64(i * 100 * mib)}} })
+	pts := series(10, time.Minute, func(i int) model.GroupPoint {
+		return model.GroupPoint{CPUPct: 50, Mem: model.MemBreakdown{AnonBytes: uint64(i * 100 * mib)}}
+	})
 	if fs := Evaluate(RuleInput{Stats: Stats(pts), CPUCount: 1, Now: t0}); len(fs) != 0 {
 		t.Errorf("got %+v", fs)
 	}
