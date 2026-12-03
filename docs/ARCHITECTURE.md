@@ -113,7 +113,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | Goroutine | Tick | الشغل |
 |---|---|---|
 | collector (fast) | 1s | ‏host stat و cgroup stats و process stat |
-| collector (slow) | 10s | ‏PSS و sockets و cmdline للـ processes الجديدة |
+| collector (slow) | 10s | ‏PSS و sockets و cmdline للـ processes الجديدة، و `statfs` لكل mount حقيقي (من غير pseudo fs و NFS و overlay، ومن غير تكرار لنفس الـ device) |
 | analyzer | كل snapshot | ‏spike detection ← incidents |
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
 | inventory | أول مرة بعد 15s، وبعدين كل 5m | ‏units و timers و cron و pm2 و vhosts، وبيطلّع event ‏`unit_failed` |
@@ -125,6 +125,13 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | ipc server | لكل connection | بيقرا من `live` تحت RWMutex |
 
 الـ UI بيعمل poll على `/api/live` كل 2s. مفيش WebSocket في v1، لأن الـ poll كفاية لمستخدم واحد.
+
+### الـ disk والـ network
+
+- **Network:** ‏rx/tx bytes/s من `/proc/net/dev` لكل الـ interfaces ما عدا `lo` والـ virtual (veth و docker و br- و cni). الـ status بتاعه دايماً `unknown`، لأن سعة الـ link مش معروفة.
+- **Disk I/O:** ‏read/write bytes/s من `/proc/diskstats` للـ disks الكاملة اللي في `/sys/block` بس، ومن غير loop و dm و md علشان ما يتحسبش نفس الـ I/O مرتين.
+- **Host status:** ‏`analyze.HostStatus` بيدّي level لكل إشارة (cpu و memory و disk و network و load و steal) بـ thresholds ثابتة. الـ CPU والـ steal بيتحسبوا كمتوسط آخر دقيقة. مفيش health score مركّب.
+- **Findings:** ‏`disk_full` عند 90% و `disk_critical` عند 95% (bytes أو inodes)، والـ group key بتاعهم `host:<mount>`.
 
 ### نسبة الـ CPU
 
