@@ -13,7 +13,10 @@ var version = "dev"
 const usage = `usage: vpswatch <command> [flags]
 
 laptop:
-  open [user@]host [-- ssh-args]   open the dashboard over SSH
+  setup                            connect a server: asks its address, installs vpswatch there, saves it
+  (no command)                     open the dashboard of the default server
+  open [name | user@host]          open a saved server, or any server over SSH
+  servers [remove|default NAME]    list, remove or pick the default saved server
 
 server:
   web                              serve the dashboard (unix socket, plus web.listen if set)
@@ -28,12 +31,17 @@ server:
 `
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+	args := os.Args[1:]
+	if len(args) == 0 {
+		if _, ok := savedServer(""); !ok {
+			fmt.Fprint(os.Stderr, usage)
+			fmt.Fprintln(os.Stderr, "\nFirst time? Run: vpswatch setup")
+			os.Exit(2)
+		}
+		args = []string{"open"}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := dispatch(ctx, os.Args[1], os.Args[2:])
+	err := dispatch(ctx, args[0], args[1:])
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "vpswatch:", err)
@@ -45,6 +53,10 @@ func dispatch(ctx context.Context, cmd string, args []string) error {
 	switch cmd {
 	case "open":
 		return cmdOpen(ctx, args)
+	case "setup":
+		return cmdSetup(ctx, args)
+	case "servers":
+		return cmdServers(ctx, args)
 	case "web":
 		return cmdWeb(ctx, args)
 	case "status":

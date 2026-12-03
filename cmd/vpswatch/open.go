@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/Khaymah/vpswatch/internal/opener"
+	"github.com/Khaymah/vpswatch/internal/profile"
 )
 
 func cmdOpen(ctx context.Context, args []string) error {
@@ -20,20 +21,40 @@ func cmdOpen(ctx context.Context, args []string) error {
 		return err
 	}
 	rest := fs.Args()
-	if len(rest) == 0 {
-		return errors.New("open: missing [user@]host")
+	target := ""
+	if len(rest) > 0 {
+		target = rest[0]
+		rest = rest[1:]
 	}
-	sshArgs := rest[1:]
-	if len(sshArgs) > 0 && sshArgs[0] == "--" {
-		sshArgs = sshArgs[1:]
+	if len(rest) > 0 && rest[0] == "--" {
+		rest = rest[1:]
 	}
-	return opener.Open(ctx, opener.Options{
-		Target:       rest[0],
-		SSH:          *sshBin,
-		SSHArgs:      sshArgs,
-		RemoteCmd:    *remoteCmd,
-		RemoteSocket: *socket,
-		Stdio:        *stdio,
-		NoBrowser:    *noBrowser,
-	})
+	opts := opener.Options{SSH: *sshBin, SSHArgs: rest, RemoteCmd: *remoteCmd, RemoteSocket: *socket, Stdio: *stdio, NoBrowser: *noBrowser}
+	if s, ok := savedServer(target); ok {
+		opts.Target = s.Target()
+		opts.SSHArgs = append(s.SSHArgs(), rest...)
+		opts.Stdio = opts.Stdio || s.Stdio
+		return opener.Open(ctx, opts)
+	}
+	if target == "" {
+		return errors.New("open: no server saved yet. Run: vpswatch setup")
+	}
+	opts.Target = target
+	return opener.Open(ctx, opts)
+}
+
+func savedServer(arg string) (profile.Server, bool) {
+	path, err := profile.DefaultPath()
+	if err != nil {
+		return profile.Server{}, false
+	}
+	book, err := profile.Load(path)
+	if err != nil {
+		return profile.Server{}, false
+	}
+	return book.Resolve(arg)
+}
+
+func openServer(ctx context.Context, s profile.Server, extra []string, noBrowser bool) error {
+	return opener.Open(ctx, opener.Options{Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: s.Stdio || runtime.GOOS == "windows", NoBrowser: noBrowser})
 }
