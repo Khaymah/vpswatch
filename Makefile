@@ -5,12 +5,19 @@ BIN     := bin
 
 export CGO_ENABLED := 0
 
-.PHONY: all build build-linux test lint fmt vet clean
+.PHONY: all build build-linux ui ui-dev test lint fmt vet clean
 
 all: lint test build
 
 build:
 	go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $(BIN)/ ./cmd/...
+
+# Builds the SPA into internal/web/dist, which Go embeds; run it before `make build` to ship the UI.
+ui:
+	cd ui && if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi && bun run build
+
+ui-dev:
+	cd ui && bun run dev
 
 # The agent only runs on Linux; this is the artifact to scp to a server.
 build-linux:

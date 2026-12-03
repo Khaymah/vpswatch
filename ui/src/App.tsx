@@ -1,0 +1,38 @@
+import { Shell } from "./components/Shell";
+import { Router, useNav } from "./lib/router";
+import { useSessionExpired } from "./lib/feed";
+import { NAV, normalize } from "./lib/nav";
+import { Dashboard } from "./pages/Dashboard";
+import { CpuForensics } from "./pages/CpuForensics";
+import { Memory } from "./pages/Memory";
+import { Soon } from "./pages/Soon";
+import { SessionEnded } from "./pages/SessionEnded";
+
+function Routes() {
+  const { loc } = useNav();
+  const path = normalize(loc.path);
+  switch (path) {
+    case "/":
+      return <Dashboard />;
+    case "/cpu":
+      return <CpuForensics />;
+    case "/memory":
+      return <Memory />;
+    default: {
+      const item = NAV.find((n) => n.to === path);
+      return <Soon label={item?.label ?? null} />;
+    }
+  }
+}
+
+export function App() {
+  const expired = useSessionExpired();
+  if (expired) return <SessionEnded />;
+  return (
+    <Router>
+      <Shell>
+        <Routes />
+      </Shell>
+    </Router>
+  );
+}
