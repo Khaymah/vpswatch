@@ -19,6 +19,7 @@ const (
 	analysisWindow   = 7 * 24 * time.Hour
 	timelineLimit    = 60
 	maxSiteErrorLogs = 4
+	maxPHPSlowLogs   = 8
 	maxFDKindProcs   = 32
 	maxFDKindEntries = 4096
 	maxWatchedApps   = 200
@@ -178,6 +179,7 @@ func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, 
 	in.Events = a.eventsBetween(ctx, now.Add(-analysisWindow), now, func(e model.Event) bool { return keys[e.GroupKey] }, timelineLimit)
 	out := analyze.AppAnalysis(in)
 	out.LogErrors, out.ErrorHours = a.appLogErrors(app, now)
+	out.PHPSlow = a.appPHPSlow(app, now)
 	for n := range out.Processes {
 		if n == maxFDKindProcs {
 			break
@@ -188,6 +190,37 @@ func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, 
 		}
 	}
 	return out, nil
+}
+
+func (a *agent) appPHPSlow(app model.App, now time.Time) model.PHPSlow {
+	out := model.PHPSlow{Top: []model.PHPSlowFunc{}}
+	mine := map[string]bool{}
+	for _, d := range app.Domains {
+		mine[d.File] = true
+	}
+	var roots []string
+	for _, v := range a.view.Inventory().Vhosts {
+		if mine[v.File] && filepath.IsAbs(v.Root) {
+			roots = append(roots, v.Root)
+		}
+	}
+	if len(roots) == 0 {
+		return out
+	}
+	files := 0
+	for _, pattern := range applog.PHPSlowLogs {
+		matches, _ := filepath.Glob(filepath.Join(a.cfg.Agent.ProcRoot, pattern))
+		for _, file := range matches {
+			if files == maxPHPSlowLogs {
+				break
+			}
+			files++
+			if got, err := applog.PHPSlowLog(file, roots, now); err == nil {
+				out = applog.MergePHPSlow(out, got)
+			}
+		}
+	}
+	return out
 }
 
 func (a *agent) siteErrorLogs(app model.App) []string {

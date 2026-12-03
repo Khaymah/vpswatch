@@ -4,7 +4,7 @@ import { bytes, futureSpan, hourLabel, isZeroTime, relative, signedBytes, count 
 import { largestShare } from "../../lib/heatmap";
 import { wasteLabel } from "../../lib/waste";
 import { t, tx } from "../../i18n";
-import type { AppDisk, LogErrorGroup, MemoryTrend, VpsEvent } from "../../lib/types";
+import type { AppAnalysis, AppDisk, LogErrorGroup, MemoryTrend, VpsEvent } from "../../lib/types";
 
 export function MemoryBlock({ m }: { m: MemoryTrend }) {
   const days = m.days_until_pressure;
@@ -96,6 +96,26 @@ export function LogErrors({ groups, hours }: { groups: LogErrorGroup[]; hours: {
         ))}
       </ul>
       <p className="note">{t("an.logsNote")}</p>
+    </>
+  );
+}
+
+export function PHPSlow({ slow }: { slow: NonNullable<AppAnalysis["php_slow"]> }) {
+  const top = slow.top ?? [];
+  return (
+    <>
+      <p className="plain-sentence">{t("an.phpSlow", { n: count(slow.count_24h) })}</p>
+      {top.length > 0 && (
+        <ul className="plain-list">
+          {top.map((f) => (
+            <li key={f.function}>
+              <Ltr className="mono">{f.function}</Ltr>
+              <span className="num">{t("an.logCount", { n: count(f.count) })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="row-meta">{t("an.phpSlowNote")}</p>
     </>
   );
 }

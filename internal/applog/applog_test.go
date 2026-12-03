@@ -177,3 +177,36 @@ func TestSiteLogPath_OnlyPerSiteLogsUnderKnownFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestParsePHPSlow_CountsThisSitesRequestsAndTheFunctionTheyWaitedIn(t *testing.T) {
+	now := time.Now()
+	entry := func(ago time.Duration, script, top string) string {
+		return "\n[" + now.Add(-ago).Format(phpSlowStamp) + "]  [pool www] pid 4411\n" +
+			"script_filename = " + script + "\n" +
+			"[0x00007f1e3c2145a0] " + top + " /www/wwwroot/shop.example.com/vendor/lib/Client.php:44\n" +
+			"[0x00007f1e3c214500] handle() /www/wwwroot/shop.example.com/app/Http/Kernel.php:120\n"
+	}
+	log := entry(time.Hour, "/www/wwwroot/shop.example.com/index.php", "curl_exec()") +
+		entry(2*time.Hour, "/www/wwwroot/shop.example.com/public/index.php", "curl_exec()") +
+		entry(3*time.Hour, "/www/wwwroot/shop.example.com/index.php", "PDOStatement->execute()") +
+		entry(4*time.Hour, "/www/wwwroot/other.example.org/index.php", "sleep()") +
+		entry(40*time.Hour, "/www/wwwroot/shop.example.com/index.php", "old_call()") +
+		entry(5*time.Hour, "/www/wwwroot/shop.example.com/index.php", "weird name with user@example.com()") +
+		entry(6*time.Hour, "/www/wwwroot/shop.example.com-evil/index.php", "evil()")
+	got := ParsePHPSlow(strings.NewReader(log), now, []string{"/www/wwwroot/shop.example.com/"})
+	if !got.Known || got.Count24h != 4 || len(got.Top) != 2 || got.Top[0].Function != "curl_exec()" || got.Top[0].Count != 2 || got.Top[1].Function != "PDOStatement->execute()" {
+		t.Errorf("got %+v", got)
+	}
+	for _, f := range got.Top {
+		if strings.ContainsAny(f.Function, " @/") {
+			t.Errorf("an unsafe function name reached the output: %q", f.Function)
+		}
+	}
+	if none := ParsePHPSlow(strings.NewReader(log), now, nil); none.Count24h != 0 {
+		t.Errorf("no site roots must match nothing: %+v", none)
+	}
+	merged := MergePHPSlow(got, got)
+	if merged.Count24h != 8 || merged.Top[0].Count != 4 {
+		t.Errorf("merge %+v", merged)
+	}
+}

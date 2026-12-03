@@ -269,6 +269,19 @@ type AppAnalysis struct {
 	Timeline       []Event         `json:"timeline"`
 	LogErrors      []LogErrorGroup `json:"log_errors"`
 	ErrorHours     []HourCount     `json:"error_hours"`
+	PHPSlow        PHPSlow         `json:"php_slow"`
+}
+
+type PHPSlowFunc struct {
+	Function string `json:"function"`
+	Count    int    `json:"count"`
+}
+
+type PHPSlow struct {
+	Known    bool          `json:"known"`
+	Count24h int           `json:"count_24h"`
+	LastAt   time.Time     `json:"last_at"`
+	Top      []PHPSlowFunc `json:"top"`
 }
 
 type HourCount struct {

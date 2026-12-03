@@ -1,7 +1,7 @@
 import { Async } from "../Async";
 import { Section } from "../Section";
 import { Heatmap } from "./Heatmap";
-import { AppTimeline, DiskBlock, LogErrors, MemoryBlock } from "./Blocks";
+import { AppTimeline, DiskBlock, LogErrors, MemoryBlock, PHPSlow } from "./Blocks";
 import { Processes } from "./Processes";
 import { Traffic } from "./Traffic";
 import { useAnalysis } from "../../lib/hooks";
@@ -15,6 +15,12 @@ function Body({ a }: { a: AppAnalysis }) {
       <Processes procs={a.processes ?? []} />
       <h3 className="section-title">{t("an.logs")}</h3>
       <LogErrors groups={a.log_errors ?? []} hours={a.error_hours ?? []} />
+      {a.php_slow && a.php_slow.count_24h > 0 && (
+        <>
+          <h3 className="section-title">{t("an.phpSlowTitle")}</h3>
+          <PHPSlow slow={a.php_slow} />
+        </>
+      )}
       <h3 className="section-title">{t("an.memory")}</h3>
       <MemoryBlock m={a.memory} />
       <h3 className="section-title">{t("an.disk")}</h3>

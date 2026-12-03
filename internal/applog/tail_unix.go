@@ -62,3 +62,17 @@ func SiteErrors(path, source string, now time.Time) ([]model.LogErrorGroup, []mo
 	groups, hours := group(io.LimitReader(f, tailBytes), source, nginxLine, now)
 	return groups, hours, nil
 }
+
+func PHPSlowLog(path string, roots []string, now time.Time) (model.PHPSlow, error) {
+	f, fi, err := tail(path, func(*syscall.Stat_t) bool { return true })
+	if err != nil {
+		return model.PHPSlow{}, err
+	}
+	defer func() { _ = f.Close() }()
+	if fi.Size() > phpSlowTail {
+		if _, err := f.Seek(fi.Size()-phpSlowTail, io.SeekStart); err != nil {
+			return model.PHPSlow{}, err
+		}
+	}
+	return ParsePHPSlow(io.LimitReader(f, phpSlowTail), now, roots), nil
+}

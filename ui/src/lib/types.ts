@@ -662,6 +662,7 @@ export interface AppAnalysis {
   timeline: VpsEvent[] | null;
   log_errors: LogErrorGroup[] | null;
   error_hours?: { at: string; count: number }[] | null;
+  php_slow?: { known: boolean; count_24h: number; last_at: string; top: { function: string; count: number }[] | null };
 }
 
 export interface TLSCheck {

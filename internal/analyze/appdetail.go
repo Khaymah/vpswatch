@@ -222,7 +222,7 @@ func errorBursts(traffic []model.HourTraffic) []model.HourTraffic {
 }
 
 func AppAnalysis(in AppAnalysisInput) model.AppAnalysis {
-	out := model.AppAnalysis{AppID: in.App.ID, At: in.Now, Processes: appProcesses(in.App, in.Procs, in.Groups), Traffic: in.Traffic, Timeline: in.Events, LogErrors: []model.LogErrorGroup{}, ErrorHours: []model.HourCount{}}
+	out := model.AppAnalysis{AppID: in.App.ID, At: in.Now, Processes: appProcesses(in.App, in.Procs, in.Groups), Traffic: in.Traffic, Timeline: in.Events, LogErrors: []model.LogErrorGroup{}, ErrorHours: []model.HourCount{}, PHPSlow: model.PHPSlow{Top: []model.PHPSlowFunc{}}}
 	out.Heatmap, out.HeatmapSamples = heatmap(in.History)
 	out.Pattern, out.PeakHour, out.PatternText = pattern(in.History)
 	out.Memory = memoryTrend(in.Stats, in.HostMemAvailBytes)

@@ -1201,4 +1201,7 @@ export const en: Record<Key, string> = {
   "db.slowNotePg": "From the PostgreSQL log we read only the duration and the database name; the statement text is never read or stored.",
   "db.slowRowShort": "{n} statements · average {avg} · longest {max}",
   "app.speed": "Response speed today: half of the requests are faster than {p50}, and 95% are faster than {p95}.",
+  "an.phpSlowTitle": "Slow PHP requests",
+  "an.phpSlow": "PHP logged {n} slow requests for this site in the last 24 hours. Most of them were waiting in:",
+  "an.phpSlowNote": "From the php-fpm slow log we take only the name of the function the request was waiting in and how often.",
 };
