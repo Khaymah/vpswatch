@@ -95,7 +95,14 @@ export function until(iso: string | undefined, now = Date.now()): string {
 
 export function uptime(iso: string): string {
   if (isZeroTime(iso)) return "unknown";
-  return durationSec((Date.now() - new Date(iso).getTime()) / 1000);
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  const d = Math.floor(s / 86400);
+  if (d >= 1) return `${d}d ${Math.floor((s % 86400) / 3600)}h`;
+  return durationSec(s);
+}
+
+export function rate(n: number): string {
+  return `${bytes(n)}/s`;
 }
 
 export function durNs(ns: number): string {

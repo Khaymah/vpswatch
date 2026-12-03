@@ -6,8 +6,9 @@ import { SeriesChart } from "../components/SeriesChart";
 import { Track } from "../components/Parts";
 import { useInventory, useLive, useStatus } from "../lib/hooks";
 import { RANGE_MS, resolutionNote, useHostSeries, type Range } from "../lib/ranges";
-import { bytes, pct, relative, until, uptime, isZeroTime } from "../lib/format";
-import type { AgentStatus, HostSeries, Inventory, Live } from "../lib/types";
+import { bytes, pct, rate, relative, until, uptime, isZeroTime } from "../lib/format";
+import { diskPct, inodePct } from "../lib/metrics";
+import type { AgentStatus, DiskUsage, HostSeries, Inventory, Live } from "../lib/types";
 
 const STEAL_FLAG_PCT = 5;
 const RSS_BUDGET_BYTES = 30 * 1024 * 1024;
@@ -88,6 +89,48 @@ function AgentCard({ st }: { st: AgentStatus }) {
   );
 }
 
+function DisksTable({ disks }: { disks: DiskUsage[] }) {
+  const rows = [...disks].sort((a, b) => diskPct(b) - diskPct(a));
+  return (
+    <div className="table-wrap">
+      <table className="table" style={{ minWidth: 720 }}>
+        <thead>
+          <tr>
+            <th>Mount</th>
+            <th>Device</th>
+            <th>Filesystem</th>
+            <th className="r">Used / total</th>
+            <th>Used</th>
+            <th className="r">Inodes used</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => {
+            const p = diskPct(d);
+            const ip = inodePct(d);
+            const hot = p >= 90;
+            return (
+              <tr key={`${d.mount}:${d.device}`}>
+                <td className="cell-key mono" title={d.mount}>{d.mount}</td>
+                <td className="cell-cmd">{d.device}</td>
+                <td>{d.fs_type}</td>
+                <td className="r num">{bytes(d.used_bytes)} / {bytes(d.used_bytes + d.avail_bytes)}</td>
+                <td style={{ minWidth: 150 }}>
+                  <div className="share">
+                    <Track value={p} color={hot ? "var(--accent-coral)" : "var(--accent-amber)"} label={`${d.mount} used ${pct(p)}`} />
+                    <output className="num">{pct(p)}</output>
+                  </div>
+                </td>
+                <td className="r num">{d.inodes_total > 0 ? pct(ip) : "–"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Charts({ series, range }: { series: HostSeries; range: Range }) {
   const pts = series.points ?? [];
   const to = pts.length > 0 ? new Date(pts[pts.length - 1]!.at).getTime() : Date.now();
@@ -133,6 +176,32 @@ function Charts({ series, range }: { series: HostSeries; range: Range }) {
           format={(v) => pct(v)}
           minMax={1}
           label="I/O wait history"
+        />
+      </Card>
+      <Card title="Disk I/O" icon="disk">
+        <SeriesChart
+          lines={[
+            { key: "read", label: "Read", color: "var(--accent-amber)", data: pts.map((p) => ({ t: t(p), v: p.disk_read_bytes_per_sec ?? 0 })) },
+            { key: "write", label: "Write", color: "var(--accent-coral)", data: pts.map((p) => ({ t: t(p), v: p.disk_write_bytes_per_sec ?? 0 })) },
+          ]}
+          windowMs={w}
+          to={to}
+          format={rate}
+          minMax={1024}
+          label="Disk I/O history in bytes per second"
+        />
+      </Card>
+      <Card title="Network" icon="network">
+        <SeriesChart
+          lines={[
+            { key: "rx", label: "Rx", color: "var(--accent-green)", data: pts.map((p) => ({ t: t(p), v: p.net_rx_bytes_per_sec ?? 0 })) },
+            { key: "tx", label: "Tx", color: "var(--accent-blue)", data: pts.map((p) => ({ t: t(p), v: p.net_tx_bytes_per_sec ?? 0 })) },
+          ]}
+          windowMs={w}
+          to={to}
+          format={rate}
+          minMax={1024}
+          label="Network history in bytes per second"
         />
       </Card>
       <Card title="Swap used" icon="memory">
@@ -230,6 +299,11 @@ export function Health() {
           </Async>
         </Card>
       </div>
+      <Card title="Disks" icon="disk" sub="per mount">
+        <Async state={live} isEmpty={(l) => isZeroTime(l.at) || (l.host.disks ?? []).length === 0} emptyTitle="No disk data yet" emptyHint="Mounts are reported once the agent has run its slow collection tick." skeletonHeight={140}>
+          {(l) => <DisksTable disks={l.host.disks ?? []} />}
+        </Async>
+      </Card>
       <div className="toolbar">
         <h2 className="section-title" style={{ margin: 0 }}>History</h2>
         <RangeSelect value={range} onChange={setRange} label="Health history range" />

@@ -27,7 +27,32 @@ export interface Pressure {
   full_avg10_pct: number;
 }
 
+export interface DiskUsage {
+  mount: string;
+  device: string;
+  fs_type: string;
+  total_bytes: number;
+  used_bytes: number;
+  avail_bytes: number;
+  inodes_total: number;
+  inodes_used: number;
+}
+
+export type SignalName = "cpu" | "memory" | "disk" | "network" | "load" | "steal";
+export type SignalLevel = "unknown" | "normal" | "warning" | "critical";
+
+export interface SignalStatus {
+  signal: SignalName;
+  level: SignalLevel;
+  value: number;
+  unit: "%" | "B/s" | "";
+  detail: string;
+}
+
 export interface Host {
+  disks?: DiskUsage[] | null;
+  net?: { rx_bytes_per_sec: number; tx_bytes_per_sec: number };
+  disk_io?: { read_bytes_per_sec: number; write_bytes_per_sec: number };
   at: string;
   boot_time: string;
   cpu_count: number;
@@ -106,6 +131,7 @@ export interface Live {
   procs: Proc[] | null;
   proc_count: number;
   open_incident?: Incident;
+  status?: SignalStatus[] | null;
 }
 
 export interface HostPoint {
@@ -118,6 +144,11 @@ export interface HostPoint {
   cpu_pressure_pct?: number;
   memory_pressure_pct?: number;
   io_pressure_pct?: number;
+  disk_used_pct?: number;
+  net_rx_bytes_per_sec?: number;
+  net_tx_bytes_per_sec?: number;
+  disk_read_bytes_per_sec?: number;
+  disk_write_bytes_per_sec?: number;
 }
 
 export interface HostSeries {
@@ -201,6 +232,10 @@ export interface Inventory {
 }
 
 export interface AgentStatus {
+  hostname?: string;
+  os_name?: string;
+  kernel?: string;
+  boot_time?: string;
   version: string;
   started_at: string;
   pid: number;

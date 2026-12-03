@@ -1,4 +1,5 @@
 import { Link } from "../lib/router";
+import { groupLink } from "../lib/nav";
 import { clock, dateTime, relative } from "../lib/format";
 import type { Severity, VpsEvent } from "../lib/types";
 
@@ -44,7 +45,7 @@ export function EventTarget({ e }: { e: VpsEvent }) {
   return (
     <>
       {e.group_key && (
-        <Link to={`/services?key=${encodeURIComponent(e.group_key)}`} className="inline-link" title={e.group_key}>
+        <Link to={groupLink(e.group_key)} className="inline-link" title={e.group_key}>
           {e.group_key}
         </Link>
       )}

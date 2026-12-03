@@ -1,40 +1,27 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Header } from "./Header";
+import { Palette } from "./Palette";
 import { Icon } from "./Icon";
 import { Link, useNav } from "../lib/router";
-import { FEEDS, useFeed } from "../lib/feed";
 import { NAV, normalize } from "../lib/nav";
-import { isZeroTime, relative } from "../lib/format";
-import type { Live } from "../lib/types";
-
-function LivePill() {
-  const live = useFeed<Live>(FEEDS.live.url, FEEDS.live.everyMs);
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => tick((n) => n + 1), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  let tone: "ok" | "bad" | "idle" = "idle";
-  let text = "Connecting";
-  if (live.status === "ok") {
-    tone = "ok";
-    text = isZeroTime(live.data.at) ? "Waiting for first sample" : `Updated ${relative(live.data.at)}`;
-  } else if (live.status === "error") {
-    tone = "bad";
-    text = live.message;
-  }
-  return (
-    <div className="live-pill edge-light" role="status">
-      <i className={`dot ${tone}`} />
-      <span className="live-text">{text}</span>
-    </div>
-  );
-}
 
 export function Shell({ children }: { children: ReactNode }) {
   const { loc } = useNav();
   const path = normalize(loc.path);
   const [open, setOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
   const active = NAV.find((n) => n.to === path);
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
 
   useEffect(() => {
     setOpen(false);
@@ -74,14 +61,8 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
       <div className="scrim" onClick={() => setOpen(false)} />
       <div className="main">
-        <header className="topbar">
-          <button type="button" className="menu-btn" aria-label="Open navigation" aria-expanded={open} aria-controls="sidebar" onClick={() => setOpen((v) => !v)}>
-            <Icon name="menu" />
-          </button>
-          <h1>{active?.label ?? "Not found"}</h1>
-          <span className="topbar-spacer" />
-          <LivePill />
-        </header>
+        <Header title={active?.label ?? "Not found"} open={open} onMenu={() => setOpen((v) => !v)} onSearch={() => setPalette(true)} />
+        {palette && <Palette onClose={() => setPalette(false)} />}
         <main className="content">{children}</main>
       </div>
     </div>

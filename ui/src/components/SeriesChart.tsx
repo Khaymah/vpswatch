@@ -3,14 +3,19 @@ import { bucketXY, niceCeil, timeTicks, type XY } from "../lib/series";
 import { useWidth } from "../lib/useWidth";
 import { clock, dateTime } from "../lib/format";
 
-const M = { l: 44, r: 8, t: 8, b: 22 };
-
 export interface Line {
   key: string;
   label: string;
   color: string;
   data: XY[];
   area?: boolean;
+  axis?: "left" | "right";
+}
+
+export interface Win {
+  id: number;
+  start: number;
+  end: number;
 }
 
 interface Props {
@@ -18,30 +23,42 @@ interface Props {
   windowMs: number;
   to: number;
   format: (v: number) => string;
+  formatRight?: (v: number) => string;
   height?: number;
   fixedMax?: number;
   minMax?: number;
+  minMaxRight?: number;
   label: string;
   guide?: { value: number; label: string };
+  windows?: Win[];
 }
 
-export function SeriesChart({ lines, windowMs, to, format, height = 170, fixedMax, minMax = 0, label, guide }: Props) {
+export function SeriesChart({ lines, windowMs, to, format, formatRight, height = 170, fixedMax, minMax = 0, minMaxRight = 0, label, guide, windows = [] }: Props) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
+  const hasRight = lines.some((l) => l.axis === "right");
+  const hasLeft = lines.some((l) => l.axis !== "right");
+  const M = { l: hasLeft ? 58 : 8, r: hasRight ? 56 : 8, t: 8, b: 22 };
   const from = to - windowMs;
   const plotW = Math.max(0, width - M.l - M.r);
   const plotH = height - M.t - M.b;
 
   const series = useMemo(() => lines.map((l) => ({ ...l, b: bucketXY(l.data, from, to, Math.max(1, Math.floor(plotW / 3))) })), [lines, from, to, plotW]);
-  const peak = series.reduce((m, s) => Math.max(m, ...s.b.map((p) => p.v)), guide?.value ?? 0);
-  const yMax = fixedMax ?? Math.max(minMax, niceCeil(peak * 1.05));
-  const x = (t: number) => M.l + ((t - from) / windowMs) * plotW;
-  const y = (v: number) => M.t + plotH - (Math.min(v, yMax) / yMax) * plotH;
+  const peakOf = (side: "left" | "right") => series.filter((s) => (s.axis === "right") === (side === "right")).reduce((m, s) => Math.max(m, ...s.b.map((p) => p.v)), side === "left" ? (guide?.value ?? 0) : 0);
+  const peakL = peakOf("left");
+  const peakR = peakOf("right");
+  const maxL = fixedMax ?? Math.max(minMax, niceCeil(peakL * 1.05));
+  const maxR = Math.max(minMaxRight, niceCeil(peakR * 1.05));
+  const fmtR = formatRight ?? format;
+  const x = (tm: number) => M.l + ((tm - from) / windowMs) * plotW;
+  const yL = (v: number) => M.t + plotH - (Math.min(v, maxL) / maxL) * plotH;
+  const yR = (v: number) => M.t + plotH - (Math.min(v, maxR) / maxR) * plotH;
+  const yFor = (axis?: "left" | "right") => (axis === "right" ? yR : yL);
   const ticks = timeTicks(from, to, plotW);
   const ref0 = series[0]?.b ?? [];
-  const fmtT = (t: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(t).toISOString()) : clock(new Date(t).toISOString()));
+  const fmtT = (tm: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(tm).toISOString()) : clock(new Date(tm).toISOString()));
 
-  const nearest = (b: XY[], t: number) => b.reduce<XY | undefined>((best, p) => (!best || Math.abs(p.t - t) < Math.abs(best.t - t) ? p : best), undefined);
+  const nearest = (b: XY[], tm: number) => b.reduce<XY | undefined>((best, p) => (!best || Math.abs(p.t - tm) < Math.abs(best.t - tm) ? p : best), undefined);
   const ht = hover !== null ? ref0[hover]?.t : ref0[ref0.length - 1]?.t;
 
   const onMove = (e: PointerEvent<SVGRectElement>) => {
@@ -59,6 +76,8 @@ export function SeriesChart({ lines, windowMs, to, format, height = 170, fixedMa
     setHover(best);
   };
 
+  const peakText = [hasLeft ? format(peakL) : null, hasRight ? fmtR(peakR) : null].filter(Boolean).join(" and ");
+
   return (
     <>
       <div className="chart-readout">
@@ -67,49 +86,67 @@ export function SeriesChart({ lines, windowMs, to, format, height = 170, fixedMa
             <b className="num">{fmtT(ht)}</b>
             {series.map((s) => {
               const p = nearest(s.b, ht);
+              const f = s.axis === "right" ? fmtR : format;
               return (
                 <span key={s.key} className="num" style={{ color: s.color }}>
-                  <em className="legend-text">{s.label}</em> <b>{p ? format(p.v) : "–"}</b>
+                  <em className="legend-text">{s.label}</em> <b>{p ? f(p.v) : "–"}</b>
                 </span>
               );
             })}
           </>
         ) : (
-          <span>No data in this range</span>
+          <span>{lines.length === 0 ? "No series selected" : "No data in this range"}</span>
         )}
       </div>
       <div className="chart-wrap" ref={ref} style={{ minHeight: height }}>
         {width > 0 && (
-          <svg viewBox={`0 0 ${width} ${height}`} style={{ height }} role="img" aria-label={`${label}, peak ${format(peak)}`}>
+          <svg viewBox={`0 0 ${width} ${height}`} style={{ height }} role="img" aria-label={`${label}, peak ${peakText}`}>
             <g className="chart-grid">
-              {[0, yMax / 2, yMax].map((v) => (
-                <line key={v} x1={M.l} x2={M.l + plotW} y1={y(v)} y2={y(v)} />
+              {[0, 0.5, 1].map((f) => (
+                <line key={f} x1={M.l} x2={M.l + plotW} y1={yL(maxL * f)} y2={yL(maxL * f)} />
               ))}
             </g>
-            {guide && (
+            {windows.map((w) => {
+              const x1 = Math.max(M.l, x(w.start));
+              const x2 = Math.min(M.l + plotW, x(w.end));
+              if (x2 < M.l || x1 > M.l + plotW) return null;
+              return (
+                <g key={w.id}>
+                  <rect x={x1} y={M.t} width={Math.max(2, x2 - x1)} height={plotH} fill="var(--accent-coral)" opacity={0.14} />
+                  <rect x={x1} y={M.t} width={Math.max(2, x2 - x1)} height={2} fill="var(--accent-coral)" />
+                </g>
+              );
+            })}
+            {guide && hasLeft && (
               <g>
-                <line x1={M.l} x2={M.l + plotW} y1={y(guide.value)} y2={y(guide.value)} stroke="var(--accent-coral)" strokeDasharray="4 4" opacity={0.7} />
-                <text x={M.l + plotW} y={y(guide.value) - 4} textAnchor="end" fill="var(--accent-coral)" fontSize={10}>{guide.label}</text>
+                <line x1={M.l} x2={M.l + plotW} y1={yL(guide.value)} y2={yL(guide.value)} stroke="var(--accent-coral)" strokeDasharray="4 4" opacity={0.7} />
+                <text x={M.l + plotW} y={yL(guide.value) - 4} textAnchor="end" fill="var(--accent-coral)" fontSize={10}>{guide.label}</text>
               </g>
             )}
             {series.map((s) => {
               if (s.b.length < 1) return null;
+              const y = yFor(s.axis);
               const pts = s.b.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`);
               const first = s.b[0]!;
               const lastP = s.b[s.b.length - 1]!;
               return (
                 <g key={s.key}>
-                  {s.area && s.b.length > 1 && <path d={`M${pts.join("L")}L${x(lastP.t).toFixed(1)},${y(0)}L${x(first.t).toFixed(1)},${y(0)}Z`} fill={s.color} opacity={0.25} />}
+                  {s.area && s.b.length > 1 && <path d={`M${pts.join("L")}L${x(lastP.t).toFixed(1)},${y(0)}L${x(first.t).toFixed(1)},${y(0)}Z`} fill={s.color} opacity={0.2} />}
                   {s.b.length > 1 ? <path d={`M${pts.join("L")}`} fill="none" stroke={s.color} strokeWidth={1.6} /> : <circle cx={x(first.t)} cy={y(first.v)} r={2.5} fill={s.color} />}
                 </g>
               );
             })}
             <g className="chart-axis">
-              {[0, yMax / 2, yMax].map((v) => (
-                <text key={v} x={M.l - 6} y={y(v) + 3} textAnchor="end">{format(v)}</text>
-              ))}
-              {ticks.map((t) => (
-                <text key={t.t} x={x(t.t)} y={height - 6} textAnchor="middle">{t.label}</text>
+              {hasLeft &&
+                [0, 0.5, 1].map((f) => (
+                  <text key={`l${f}`} x={M.l - 6} y={yL(maxL * f) + 3} textAnchor="end">{format(maxL * f)}</text>
+                ))}
+              {hasRight &&
+                [0, 0.5, 1].map((f) => (
+                  <text key={`r${f}`} x={M.l + plotW + 6} y={yR(maxR * f) + 3} textAnchor="start">{fmtR(maxR * f)}</text>
+                ))}
+              {ticks.map((tk) => (
+                <text key={tk.t} x={x(tk.t)} y={height - 6} textAnchor="middle">{tk.label}</text>
               ))}
             </g>
             {hover !== null && ht !== undefined && <line x1={x(ht)} x2={x(ht)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}

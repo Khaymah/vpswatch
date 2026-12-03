@@ -22,3 +22,7 @@ export function normalize(path: string): string {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
   return p === "" ? "/" : p;
 }
+
+export function groupLink(key: string): string {
+  return key.startsWith("host:") ? "/health" : `/services?key=${encodeURIComponent(key)}`;
+}

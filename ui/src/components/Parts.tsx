@@ -1,4 +1,4 @@
-import type { Cause, Usage, Verdict } from "../lib/types";
+import type { Cause, SignalLevel, Usage, Verdict } from "../lib/types";
 import { clamp, pct } from "../lib/format";
 
 export function Track({ value, color, label }: { value: number; color: string; label?: string }) {
@@ -62,3 +62,13 @@ export function VerdictBadge({ verdict }: { verdict: Verdict }) {
 }
 
 export const VERDICT_RANK: Record<Verdict, number> = { leaking: 0, unstable: 1, starved: 2, wasteful: 3, unknown: 4, ok: 5 };
+
+const LEVEL_TONE: Record<SignalLevel, string> = { normal: "ok", warning: "idle", critical: "bad", unknown: "plain" };
+
+export function LevelBadge({ level }: { level: SignalLevel }) {
+  return (
+    <span className="badge" data-tone={LEVEL_TONE[level] ?? "plain"}>
+      {level}
+    </span>
+  );
+}

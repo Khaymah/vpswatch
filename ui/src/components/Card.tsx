@@ -39,7 +39,7 @@ export function Card({ title, icon, linkTo, linkLabel, sub, children, className 
 interface KpiProps {
   title: string;
   icon: IconName;
-  accent: "blue" | "violet" | "amber" | "coral";
+  accent: "blue" | "violet" | "amber" | "coral" | "green";
   children: ReactNode;
 }
 
