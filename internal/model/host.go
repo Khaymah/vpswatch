@@ -62,3 +62,10 @@ type Pressure struct {
 	FullAvg300Pct float64 `json:"full_avg300_pct"`
 	FullTotalUsec uint64  `json:"full_total_usec"`
 }
+
+type HostPoint struct {
+	At           time.Time    `json:"at"`
+	CPU          CPUBreakdown `json:"cpu"`
+	MemUsedBytes uint64       `json:"mem_used_bytes"`
+	Load1        float64      `json:"load1"`
+}

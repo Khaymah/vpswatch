@@ -19,7 +19,7 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] classify: signatures.yaml loader, matcher scoring, grouper by cgroup/unit/exe
 - [x] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
 - [x] analyze: host and per-group memory breakdown
-- [ ] ring + live: generic ring buffer and latest view
+- [x] ring + live: generic ring buffer and latest view
 - [ ] ipc: protocol, server on agent.sock, client
 - [ ] cmd/vpswatch-agent: wiring, config defaults, signal handling
 - [ ] web: unix socket server, launch token mint/exchange, session, Host allowlist, CSP, read-only API (/api/live, /api/incidents, /api/groups)
