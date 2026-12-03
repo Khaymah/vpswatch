@@ -51,7 +51,7 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [x] capacity: days until each mount is full, RAM headroom at peak hour
 
 ### E. Arabic-first UI
-- [ ] glossary in simplified MSA agreed with the owner (written in `ui/src/i18n/ar.ts` and shown in screenshots; the owner has not confirmed it yet) (تطبيق، موقع، مشروع، الذاكرة المستخدمة فعلاً، متوقف، غير مستخدم، يحتاج انتباهك …)
+- [x] glossary in simplified MSA agreed with the owner (written in `ui/src/i18n/ar.ts` and shown in screenshots; approved by the owner on 2026-12-03) (تطبيق، موقع، مشروع، الذاكرة المستخدمة فعلاً، متوقف، غير مستخدم، يحتاج انتباهك …)
 - [x] i18n ar (default, RTL) + en (LTR), two string files, logical CSS, numbers/paths LTR-isolated, Arabic UI font
 - [x] pages: الرئيسية (جملة الحالة، المشاكل مرتبة، ما يمكن حذفه، السعة) · التطبيقات (الاسم، الحالة، آخر استخدام، حصته) · صفحة التطبيق (ما هو، هل يُستخدم، أين استهلاكه، ما المشكلة، ماذا أفعل، السجل الزمني) · الإعدادات
 - [x] RTL designed from scratch; every number has a plain sentence; jargon under "تفاصيل تقنية"; reviewed at 1440 and 390

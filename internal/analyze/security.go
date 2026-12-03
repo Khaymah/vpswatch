@@ -241,6 +241,18 @@ func sshInsights(p model.Posture) []model.Insight {
 	return out
 }
 
+func updateCommand(manager string) string {
+	switch manager {
+	case "dnf":
+		return "sudo dnf upgrade --security"
+	case "yum":
+		return "sudo yum update --security"
+	case "apk":
+		return "sudo apk upgrade"
+	}
+	return "sudo apt update && sudo apt upgrade"
+}
+
 func updateInsights(now time.Time, p model.Posture) []model.Insight {
 	var out []model.Insight
 	u := p.Updates
@@ -252,7 +264,7 @@ func updateInsights(now time.Time, p model.Posture) []model.Insight {
 			i.Title = model.Text{AR: arCount(u.Security, "تحديث أمني واحد ينتظر", "تحديثان أمنيان ينتظران", "تحديثات أمنية تنتظر", "تحديثاً أمنياً ينتظر") + " التثبيت", EN: fmt.Sprintf("%d security update(s) are waiting", u.Security)}
 			i.Why = model.Text{AR: "هذه التحديثات تسدّ ثغرات معروفة في برامج النظام.", EN: "These updates close known holes in system software."}
 			i.Action = model.Text{AR: "ثبّت التحديثات في وقت هادئ، بعد أخذ نسخة احتياطية.", EN: "Install the updates at a quiet time, after taking a backup."}
-			i.Commands = []string{"sudo apt update && sudo apt upgrade"}
+			i.Commands = []string{updateCommand(u.Manager)}
 		default:
 			i.Title = model.Text{AR: "السيرفر يحتاج إعادة تشغيل ليكتمل تحديث سابق", EN: "The server needs a reboot to finish an earlier update"}
 			i.Why = model.Text{AR: "تم تثبيت نسخة أحدث من نواة النظام أو مكتباته، ولن تعمل إلا بعد إعادة التشغيل.", EN: "A newer kernel or core library was installed and takes effect only after a reboot."}

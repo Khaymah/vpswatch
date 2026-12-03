@@ -31,6 +31,7 @@ export function Processes({ procs }: { procs: AppProc[] }) {
               <span>{t("an.col.mem")} <b className="num">{bytes(p.rss_bytes)}</b></span>
               <span>{t("an.col.threads")} <b className="num">{count(p.threads)}</b></span>
               <span>{t("an.col.files")} <b className="num">{count(p.fds)}</b></span>
+              {p.fd_kinds && <span>{t("an.fdKinds", { sockets: count(p.sockets ?? 0), files: count(p.files ?? 0), pipes: count(p.pipes ?? 0) })}</span>}
             </span>
           </li>
         ))}

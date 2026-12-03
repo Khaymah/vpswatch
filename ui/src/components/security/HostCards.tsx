@@ -133,13 +133,13 @@ export function AccessCard({ p }: { p: Posture }) {
 export function UpdatesCard({ p }: { p: Posture }) {
   const u = p.updates;
   const nothingKnown = !u.known && !u.eol_known && !u.reboot_required && !u.kernel_newer;
-  const sentence = nothingKnown ? t("sec.upd.unknown") : u.known && u.security > 0 ? t("sec.upd.sec", { n: u.security }) : u.reboot_required || u.kernel_newer ? t("sec.upd.reboot") : u.eol_known && new Date(u.eol).getTime() - Date.now() < 90 * 86400000 ? t("sec.upd.eol") : u.known ? t("sec.upd.ok") : t("sec.upd.unknown");
+  const sentence = nothingKnown ? t("sec.upd.unknown") : u.known && u.security > 0 ? t("sec.upd.sec", { n: u.security }) : u.known && u.security_known === false && u.pending > 0 ? t("sec.upd.pendingOnly", { n: u.pending }) : u.reboot_required || u.kernel_newer ? t("sec.upd.reboot") : u.eol_known && new Date(u.eol).getTime() - Date.now() < 90 * 86400000 ? t("sec.upd.eol") : u.known ? t("sec.upd.ok") : t("sec.upd.unknown");
   const eolPast = u.eol_known && new Date(u.eol).getTime() <= Date.now();
   return (
     <PostureCard id="sec-updates" title={t("sec.q.updates")} state={updatesCard(p)} sentence={sentence}>
       <dl className="facts">
         {u.known && <Fact label={t("sec.upd.pending")}><span className="num">{count(u.pending)}</span></Fact>}
-        {u.known && <Fact label={t("sec.upd.security")}><span className="num">{count(u.security)}</span></Fact>}
+        {u.known && <Fact label={t("sec.upd.security")}>{u.security_known === false ? t("sec.upd.securityUnknown") : <span className="num">{count(u.security)}</span>}</Fact>}
         <Fact label={t("sec.upd.rebootLabel")}>{t(u.reboot_required ? "sec.upd.yes" : "sec.upd.no")}</Fact>
         {u.kernel_newer && <Fact label={t("sec.upd.kernel")}>{t("sec.upd.yes")}</Fact>}
         {u.os && <Fact label={t("sec.upd.os")}><Ltr>{u.os}</Ltr></Fact>}

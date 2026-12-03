@@ -10,6 +10,7 @@ import (
 
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/applog"
+	"github.com/Khaymah/vpswatch/internal/collect"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/model"
 )
@@ -18,6 +19,8 @@ const (
 	analysisWindow   = 7 * 24 * time.Hour
 	timelineLimit    = 60
 	maxSiteErrorLogs = 4
+	maxFDKindProcs   = 32
+	maxFDKindEntries = 4096
 	maxWatchedApps   = 200
 )
 
@@ -175,6 +178,15 @@ func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, 
 	in.Events = a.eventsBetween(ctx, now.Add(-analysisWindow), now, func(e model.Event) bool { return keys[e.GroupKey] }, timelineLimit)
 	out := analyze.AppAnalysis(in)
 	out.LogErrors, out.ErrorHours = a.appLogErrors(app, now)
+	for n := range out.Processes {
+		if n == maxFDKindProcs {
+			break
+		}
+		p := &out.Processes[n]
+		if k, ok := collect.ReadFDKinds(a.cfg.Agent.ProcRoot, p.PID, maxFDKindEntries); ok {
+			p.Sockets, p.Files, p.Pipes, p.FDKinds = k.Sockets, k.Files, k.Pipes, true
+		}
+	}
 	return out, nil
 }
 

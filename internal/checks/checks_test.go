@@ -275,3 +275,59 @@ func TestHygiene_FindsOnlyMetadataProblems(t *testing.T) {
 		}
 	}
 }
+
+type exitError int
+
+func (e exitError) Error() string { return "exit status" }
+
+func (e exitError) ExitCode() int { return int(e) }
+
+type argsRunner struct {
+	out  map[string]string
+	code map[string]int
+	seen []string
+}
+
+func (r *argsRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	key := name + " " + strings.Join(args, " ")
+	r.seen = append(r.seen, key)
+	for prefix, out := range r.out {
+		if strings.HasPrefix(key, prefix) {
+			if c := r.code[prefix]; c != 0 {
+				return []byte(out), exitError(c)
+			}
+			return []byte(out), nil
+		}
+	}
+	return nil, errors.New("not installed")
+}
+
+func TestUpdates_RPMAndAlpineSystems(t *testing.T) {
+	check := "\nkernel.x86_64                 5.14.0-362.24.1.el9_3      baseos\nopenssl-libs.x86_64           1:3.0.7-25.el9_3           baseos\nnginx.x86_64                  1:1.20.1-14.el9_2.1        appstream\nObsoleting Packages\ngrub2-tools.x86_64            1:2.06-70.el9_3.2          baseos\n"
+	sec := "RLSA-2026:1001 Important/Sec. kernel-5.14.0-362.24.1.el9_3.x86_64\nRLSA-2026:1002 Moderate/Sec.  openssl-libs-1:3.0.7-25.el9_3.x86_64\nRLSA-2026:1003 Low/Sec.       openssl-libs-1:3.0.7-25.el9_3.x86_64\nRLBA-2026:2000 bugfix         nginx-1:1.20.1-14.el9_2.1.x86_64\n"
+	rocky, _ := tree(t, map[string]string{"etc/os-release": "ID=rocky\nVERSION_ID=\"9.3\"\nPRETTY_NAME=\"Rocky Linux 9.3\"\n", "usr/bin/dnf": "", "usr/bin/yum": ""})
+	r := &argsRunner{out: map[string]string{"dnf -q -C check-update": check, "dnf -q -C updateinfo list security": sec}, code: map[string]int{"dnf -q -C check-update": 100}}
+	st := Updates(context.Background(), rocky, r)
+	if !st.Known || st.Manager != "dnf" || st.Pending != 3 || st.Security != 2 || !st.SecurityKnown {
+		t.Errorf("rocky %+v", st)
+	}
+	for _, cmd := range r.seen {
+		if !strings.Contains(cmd, " -C ") {
+			t.Errorf("%q would refresh the package cache", cmd)
+		}
+	}
+	r = &argsRunner{out: map[string]string{"dnf -q -C check-update": "Error: Cache-only enabled but no cache"}, code: map[string]int{"dnf -q -C check-update": 1}}
+	if st := Updates(context.Background(), rocky, r); st.Known {
+		t.Errorf("a failed check was reported as known: %+v", st)
+	}
+	centos, _ := tree(t, map[string]string{"etc/os-release": "ID=centos\nVERSION_ID=\"7\"\n", "usr/bin/yum": ""})
+	r = &argsRunner{out: map[string]string{"yum -q -C check-update": check, "yum -q -C updateinfo list security": ""}, code: map[string]int{"yum -q -C check-update": 100}}
+	if st := Updates(context.Background(), centos, r); !st.Known || st.Manager != "yum" || st.Pending != 3 || st.SecurityKnown {
+		t.Errorf("centos %+v", st)
+	}
+	alpine, _ := tree(t, map[string]string{"etc/os-release": "ID=alpine\nVERSION_ID=3.20.1\n", "sbin/apk": ""})
+	r = &argsRunner{out: map[string]string{"apk version -l <": "Installed:                                Available:\nbusybox-1.36.1-r28                      < 1.36.1-r29\nopenssl-3.3.1-r0                        < 3.3.2-r0\n"}}
+	if st := Updates(context.Background(), alpine, r); !st.Known || st.Manager != "apk" || st.Pending != 2 || st.SecurityKnown {
+		t.Errorf("alpine %+v", st)
+	}
+}

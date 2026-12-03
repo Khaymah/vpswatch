@@ -197,6 +197,10 @@ type AppProc struct {
 	RSSBytes  uint64    `json:"rss_bytes"`
 	Threads   int       `json:"threads"`
 	FDs       int       `json:"fds"`
+	Sockets   int       `json:"sockets"`
+	Files     int       `json:"files"`
+	Pipes     int       `json:"pipes"`
+	FDKinds   bool      `json:"fd_kinds"`
 	StartedAt time.Time `json:"started_at"`
 }
 
@@ -325,8 +329,10 @@ type SSHState struct {
 
 type UpdateState struct {
 	Known          bool      `json:"known"`
+	Manager        string    `json:"manager,omitempty"`
 	Pending        int       `json:"pending"`
 	Security       int       `json:"security"`
+	SecurityKnown  bool      `json:"security_known"`
 	RebootRequired bool      `json:"reboot_required"`
 	KernelNewer    bool      `json:"kernel_newer"`
 	OS             string    `json:"os"`

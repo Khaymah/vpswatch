@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"path"
 	"regexp"
@@ -284,15 +285,92 @@ func Updates(ctx context.Context, fsys inventory.FS, r inventory.Runner) model.U
 			st.RebootRequired = true
 		}
 	}
-	if _, err := fsys.Stat("usr/bin/apt"); err == nil {
-		cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-		defer cancel()
+	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	has := func(paths ...string) bool {
+		for _, p := range paths {
+			if _, err := fsys.Stat(p); err == nil {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("usr/bin/apt"):
 		if b, err := r.Run(cctx, "apt", "list", "--upgradable"); err == nil {
-			st.Known = true
+			st.Known, st.Manager, st.SecurityKnown = true, "apt", true
 			st.Pending, st.Security = ParseApt(string(b))
+		}
+	case has("usr/bin/dnf"):
+		rpmUpdates(cctx, r, "dnf", &st)
+	case has("usr/bin/yum"):
+		rpmUpdates(cctx, r, "yum", &st)
+		if id == "centos" {
+			st.SecurityKnown = false
+		}
+	case has("sbin/apk", "usr/sbin/apk"):
+		if b, err := r.Run(cctx, "apk", "version", "-l", "<"); err == nil {
+			st.Known, st.Manager = true, "apk"
+			st.Pending = ParseApk(string(b))
 		}
 	}
 	return st
+}
+
+const rpmUpdatesExit = 100
+
+func exitCode(err error) int {
+	var ec interface{ ExitCode() int }
+	if errors.As(err, &ec) {
+		return ec.ExitCode()
+	}
+	return -1
+}
+
+func rpmUpdates(ctx context.Context, r inventory.Runner, bin string, st *model.UpdateState) {
+	b, err := r.Run(ctx, bin, "-q", "-C", "check-update")
+	if err != nil && exitCode(err) != rpmUpdatesExit {
+		return
+	}
+	st.Known, st.Manager, st.Pending = true, bin, ParseRPMUpdates(string(b))
+	if b, err := r.Run(ctx, bin, "-q", "-C", "updateinfo", "list", "security"); err == nil {
+		st.Security, st.SecurityKnown = ParseRPMSecurity(string(b)), true
+	}
+}
+
+func ParseRPMUpdates(out string) int {
+	n := 0
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "Obsoleting") {
+			break
+		}
+		f := strings.Fields(line)
+		if len(f) == 3 && strings.Contains(f[0], ".") && !strings.HasSuffix(f[0], ":") && line[0] != ' ' {
+			n++
+		}
+	}
+	return n
+}
+
+func ParseRPMSecurity(out string) int {
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 && strings.Contains(f[1], "Sec") {
+			seen[f[2]] = true
+		}
+	}
+	return len(seen)
+}
+
+func ParseApk(out string) int {
+	n := 0
+	for _, line := range strings.Split(out, "\n") {
+		if f := strings.Fields(line); len(f) == 3 && f[1] == "<" {
+			n++
+		}
+	}
+	return n
 }
 
 var (

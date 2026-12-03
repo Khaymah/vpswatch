@@ -852,7 +852,7 @@ export const ar = {
   "an.col.cpu": "المعالج",
   "an.col.mem": "الذاكرة",
   "an.col.threads": "الخيوط",
-  "an.col.files": "الملفات المفتوحة",
+  "an.col.files": "المفتوح من ملفات واتصالات",
   "an.showAll": "عرض كل العمليات ({n})",
   "an.showLess": "عرض أقل",
   "an.pattern": "نمط استهلاكه خلال الأسبوع",
@@ -1191,4 +1191,7 @@ export const ar = {
   "db.slowRow": "{n} استعلاماً · المتوسط {avg} · الأطول {max} · أكثر ما فُحص {rows} صفاً",
   "db.slowNoName": "بلا قاعدة محددة",
   "db.slowNote": "نقرأ من السجل الأرقام فقط (المدة وعدد الصفوف واسم القاعدة)، ولا نقرأ نص الاستعلام ولا نخزّنه.",
+  "sec.upd.pendingOnly": "بانتظارك {n} من التحديثات، ولا نعرف كم منها أمني على هذا النظام.",
+  "sec.upd.securityUnknown": "غير معروف على هذا النظام",
+  "an.fdKinds": "منها اتصالات {sockets} · ملفات {files} · قنوات داخلية {pipes}",
 } as const;

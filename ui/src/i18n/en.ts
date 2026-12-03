@@ -854,7 +854,7 @@ export const en: Record<Key, string> = {
   "an.col.cpu": "CPU",
   "an.col.mem": "Memory",
   "an.col.threads": "Threads",
-  "an.col.files": "Open files",
+  "an.col.files": "Open files and connections",
   "an.showAll": "Show all processes ({n})",
   "an.showLess": "Show fewer",
   "an.pattern": "Usage pattern over the week",
@@ -1193,4 +1193,7 @@ export const en: Record<Key, string> = {
   "db.slowRow": "{n} queries · average {avg} · longest {max} · most rows examined {rows}",
   "db.slowNoName": "No database selected",
   "db.slowNote": "We read only numbers from the log (duration, row counts and the database name); the query text is never read or stored.",
+  "sec.upd.pendingOnly": "{n} updates are waiting; on this system we cannot tell how many are security updates.",
+  "sec.upd.securityUnknown": "Not known on this system",
+  "an.fdKinds": "of which connections {sockets} · files {files} · pipes {pipes}",
 };

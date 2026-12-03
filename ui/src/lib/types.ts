@@ -602,6 +602,10 @@ export interface AppProc {
   rss_bytes: number;
   threads: number;
   fds: number;
+  sockets?: number;
+  files?: number;
+  pipes?: number;
+  fd_kinds?: boolean;
   started_at: string;
 }
 
@@ -722,7 +726,7 @@ export interface Posture {
     accepted_24h: number;
     accepted_password_24h: number;
   };
-  updates: { known: boolean; pending: number; security: number; reboot_required: boolean; kernel_newer: boolean; os: string; eol: string; eol_known: boolean };
+  updates: { known: boolean; manager?: string; pending: number; security: number; security_known?: boolean; reboot_required: boolean; kernel_newer: boolean; os: string; eol: string; eol_known: boolean };
   backups: { dirs: string[] | null; files: number; targets: BackupTarget[] | null; tools: string[] | null };
   hygiene: HygieneFinding[] | null;
   cert_renewal_found: boolean;
