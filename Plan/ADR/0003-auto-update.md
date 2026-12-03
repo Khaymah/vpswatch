@@ -25,17 +25,26 @@
    4. يبدّل بـ `rename` (الـ binary القديم بيتحفظ باسم `.prev`).
    5. يعمل restart، وبعدين health check: الـ `agent.status` لازم يرجّع الـ version الجديد، والـ `web.sock` لازم يرد، والاتنين خلال 60 ثانية.
    6. لو حاجة فشلت، بيرجّع الـ `.prev` ويعمل restart تاني.
-5. **حالات مستثناة:** مش بيحدّث لو مثبت من package manager (`/usr/bin`)، أو جوه container، أو build تطوير.
-6. **رؤية:** الـ agent بيطلّع event ‏`agent_updated` (warning، فبيوصل Telegram) لما الـ version يتغيّر بين تشغيلين.
-7. **Default:** شغّال. والـ installer فيه `--no-auto-update` بيقفله.
+5. **حالات مستثناة:** مش بيحدّث لو مثبت من package manager (`/usr/bin`)، أو جوه container، أو build تطوير، أو لو الـ binary أو المجلد بتاعه مش ملك root أو group/others يقدروا يكتبوا فيه.
+6. **فشل متكرر:** النسخة اللي فشلت في الـ health check بتتسجّل في `/var/lib/vpswatch-update/failed`، فالـ updater ما بيرجعلهاش تاني، وبيستنى release أحدث.
+7. **التبديل نفسه:** الـ updater بيعمل hard link للنسخة القديمة باسم `.prev` الأول، وبعدين `rename` واحد بس، وبعدين fsync. فلو السيرفر وقع في النص، الـ binary عمره ما يختفي.
+8. **رؤية:** الـ agent بيطلّع event ‏`agent_updated` (warning، فبيوصل Telegram) لما الـ version يتغيّر بين تشغيلين.
+9. **Default:** شغّال. والـ installer فيه `--no-auto-update` بيقفله.
 
 ## Consequences
 
 - ✅ مفيش خطوات يدوي بعد أول تثبيت.
-- ✅ الـ repo أو الـ workflow لو اتخرقوا مش كفاية: لازم كمان المفتاح الخاص بتاع الـ owner.
+- ✅ نسخة اتعدّلت على GitHub بعد النشر، أو mirror مزيّف، أو release اتعمل يدوي من غير الـ workflow، ما ينفعش يتثبّت أي واحد فيهم.
+- ⚠️ **التوقيع بيثبت إن الـ release اتبنى في الـ CI بتاعنا، مش إنه آمن.** المفتاح متخزّن GitHub secret، فلو حد خرق الـ publish job أو حط dependency مسمومة في الـ build، هيطلع release متوقّع. وعلشان نقلّل الخطر ده:
+  - الـ environment ‏`release` عليه required reviewers من الـ owner.
+  - فيه tag protection على `v*`.
+  - الـ actions متثبّتة على SHA.
+  - Dependabot بيحدّث الـ dependencies.
+  - على المدى البعيد: التوقيع يبقى offline أو بـ hardware key.
 - ⚠️ لو المفتاح الخاص ضاع أو اتسرّب، لازم release جديد فيه key جديد يتثبّت يدوي على كل السيرفرات. فالمفتاح لازم يتحفظ offline.
 - ⚠️ السيرفرات اللي عليها rc.1 لحد rc.3 مفيهاش updater، فلازم تتثبّت يدوي مرة واحدة.
-- ⚠️ الـ updater بيشتغل كـ root، علشان كده عليه sandbox بتاع systemd، بس ده أخف من الـ agent.
+- ⚠️ الـ updater بيشتغل كـ root، وعليه sandbox بتاع systemd: ‏`ProtectSystem=strict`، والكتابة مسموحة في مجلد الـ binaries والـ state بتاعه بس.
+- ⚠️ **Accepted risk:** الـ user ‏`vpswatch` يقدر يتحكم في `/run/vpswatch`. ده معناه إنه يقدر يرد على الـ health check بكدب، فيجبر الـ updater يعمل rollback (ويوقف التحديثات)، أو يخلّيه يعدّي نسخة مش سليمة. بس ده مش escalation: هو أصلاً الـ user اللي بيشغّل الـ agent.
 
 ## Alternatives
 
