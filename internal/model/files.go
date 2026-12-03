@@ -37,6 +37,23 @@ type FileAudit struct {
 	Waste            []Waste       `json:"waste"`
 	ReclaimableBytes uint64        `json:"reclaimable_bytes"`
 	Errors           []string      `json:"errors,omitempty"`
+	Databases        []Database    `json:"databases"`
+}
+
+type DBTable struct {
+	Name  string `json:"name"`
+	Bytes uint64 `json:"bytes"`
+}
+
+type Database struct {
+	Engine        string    `json:"engine"`
+	Name          string    `json:"name"`
+	Path          string    `json:"path"`
+	Bytes         uint64    `json:"bytes"`
+	System        bool      `json:"system"`
+	Tables        []DBTable `json:"tables"`
+	GrowthBytes7d int64     `json:"growth_bytes_7d"`
+	HasGrowth     bool      `json:"has_growth"`
 }
 
 type Event struct {

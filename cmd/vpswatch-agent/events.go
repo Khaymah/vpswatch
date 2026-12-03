@@ -154,13 +154,19 @@ func (a *agent) runFileAudit(ctx context.Context) {
 		actx, cancel := context.WithTimeout(ctx, 3*time.Hour)
 		defer cancel()
 		audit := auditor.Run(actx, owners, snap.Groups, now)
+		audit.Databases = files.Databases(actx, fsys)
 		if a.store != nil {
 			if old, err := a.store.PathSizesBetween(ctx, now.Add(-8*day), now.Add(-6*day)); err == nil {
 				files.ApplyGrowth(audit.Paths, old)
+				files.ApplyDatabaseGrowth(audit.Databases, old)
 			} else {
 				slog.Warn("path size history", "err", err)
 			}
-			if err := a.store.SavePathSizes(ctx, now, audit.Paths); err != nil {
+			sizes := append([]model.PathUsage{}, audit.Paths...)
+			for _, d := range audit.Databases {
+				sizes = append(sizes, model.PathUsage{Path: d.Path, Bytes: d.Bytes})
+			}
+			if err := a.store.SavePathSizes(ctx, now, sizes); err != nil {
 				slog.Warn("save path sizes", "err", err)
 			}
 		}
