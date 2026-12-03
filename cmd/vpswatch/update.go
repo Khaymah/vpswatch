@@ -2,93 +2,156 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
-	"io"
+	"log/slog"
+	"net"
 	"net/http"
-	"strconv"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
+
+	"github.com/Khaymah/vpswatch/internal/config"
+	"github.com/Khaymah/vpswatch/internal/ipc"
+	"github.com/Khaymah/vpswatch/internal/update"
 )
 
-const (
-	releaseAPI = "https://api.github.com/repos/Khaymah/vpswatch/releases/latest"
-	installURL = "https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh"
-)
-
-func cmdUpdate(ctx context.Context, _ []string) error {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	latest, err := latestRelease(ctx, http.DefaultClient, releaseAPI)
+func cmdUpdate(ctx context.Context, args []string) error {
+	var apply bool
+	cfg, err := parseWithConfig("update", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&apply, "apply", false, "install the update and restart vpswatch (root; run by vpswatch-update.timer)")
+	})
 	if err != nil {
-		return fmt.Errorf("update: %w", err)
+		return err
 	}
-	if !newerVersion(latest, version) {
-		fmt.Printf("vpswatch %s is up to date\n", version)
+	current, ok := update.ParseVersion(version)
+	if !ok {
+		fmt.Printf("vpswatch %s is a development build; updates are skipped\n", version)
 		return nil
 	}
-	fmt.Printf("vpswatch %s is available (you have %s).\n\nUpgrade in place, keeping /etc/vpswatch/config.yaml:\n\n  curl -fsSL %s | sudo sh\n\nPackage installs: upgrade with apt or dnf from the release .deb/.rpm. Docker: pull the new image.\n", latest, version, installURL)
+	channel := update.ResolveChannel(cfg.Update.Channel, current)
+	if channel == update.ChannelOff {
+		fmt.Println("updates are off (update.channel: off)")
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	client := &http.Client{Timeout: 2 * time.Minute}
+	releases, err := update.FetchReleases(ctx, client, update.DefaultAPI)
+	if err != nil {
+		return err
+	}
+	rel, next, found := update.Pick(releases, current, channel)
+	if !found {
+		fmt.Printf("vpswatch %s is up to date on the %s channel\n", current, channel)
+		return nil
+	}
+	if !apply {
+		fmt.Printf("vpswatch %s is available on the %s channel (you have %s).\nInstall it with: sudo vpswatch update --apply\n", next, channel, current)
+		return nil
+	}
+	return applyUpdate(ctx, cfg, client, rel, next)
+}
+
+func applyUpdate(ctx context.Context, cfg config.Config, client *http.Client, rel update.Release, next update.Version) error {
+	if reason := updateBlocked(); reason != "" {
+		fmt.Printf("not updating: %s\n", reason)
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		return err
+	}
+	keys, err := update.ParseTrustedKeys(update.TrustedKeys)
+	if err != nil {
+		return err
+	}
+	u := update.Updater{
+		Client:  client,
+		BinDir:  filepath.Dir(exe),
+		Arch:    runtime.GOARCH,
+		Trusted: keys,
+		Restart: restartServices,
+		Healthy: func(ctx context.Context, want string) error { return waitHealthy(ctx, cfg, want) },
+		Log:     func(msg string) { slog.Info(msg) },
+	}
+	slog.Info("updating vpswatch", "from", version, "to", next.String())
+	if err := u.Apply(ctx, rel, next); err != nil {
+		return err
+	}
+	slog.Info("vpswatch updated", "version", next.String())
 	return nil
 }
 
-func latestRelease(ctx context.Context, c *http.Client, url string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return "", err
+func updateBlocked() string {
+	switch {
+	case runtime.GOOS != "linux":
+		return "auto-update runs on the Linux server only"
+	case os.Geteuid() != 0:
+		return "run as root (the vpswatch-update timer does)"
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := c.Do(req)
-	if err != nil {
-		return "", err
+	if _, err := os.Stat("/.dockerenv"); err == nil {
+		return "running in a container; pull the new image instead"
 	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("release lookup: HTTP %d", resp.StatusCode)
+	exe, err := os.Executable()
+	if err == nil && strings.HasPrefix(exe, "/usr/bin/") {
+		return "installed by a package manager; upgrade with apt or dnf"
 	}
-	var r struct {
-		TagName string `json:"tag_name"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&r); err != nil {
-		return "", err
-	}
-	if r.TagName == "" {
-		return "", errors.New("release lookup: no tag")
-	}
-	return r.TagName, nil
+	return ""
 }
 
-func parseSemver(v string) ([3]int, bool) {
-	var out [3]int
-	v = strings.TrimPrefix(v, "v")
-	v, _, _ = strings.Cut(v, "-")
-	parts := strings.Split(v, ".")
-	if len(parts) != 3 {
-		return out, false
+func restartServices(ctx context.Context) error {
+	var cmds [][]string
+	if _, err := os.Stat("/run/systemd/system"); err == nil {
+		cmds = [][]string{{"systemctl", "restart", "vpswatch-agent.service", "vpswatch-web.service"}}
+	} else {
+		cmds = [][]string{{"rc-service", "vpswatch-agent", "restart"}, {"rc-service", "vpswatch-web", "restart"}}
 	}
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 {
-			return out, false
+	for _, c := range cmds {
+		cctx, cancel := context.WithTimeout(ctx, time.Minute)
+		out, err := exec.CommandContext(cctx, c[0], c[1:]...).CombinedOutput()
+		cancel()
+		if err != nil {
+			return fmt.Errorf("%s: %w: %s", strings.Join(c, " "), err, strings.TrimSpace(string(out)))
 		}
-		out[i] = n
 	}
-	return out, true
+	return nil
 }
 
-func newerVersion(latest, current string) bool {
-	l, ok := parseSemver(latest)
-	if !ok {
-		return false
-	}
-	c, ok := parseSemver(current)
-	if !ok {
-		return true
-	}
-	for i := range l {
-		if l[i] != c[i] {
-			return l[i] > c[i]
+func waitHealthy(ctx context.Context, cfg config.Config, want string) error {
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	client := ipc.NewClient(cfg.Agent.SocketPath)
+	var last error
+	for {
+		var st struct {
+			Version string `json:"version"`
+		}
+		last = client.Call(ctx, ipc.MethodAgentStatus, nil, &st)
+		if last == nil && st.Version != want {
+			last = fmt.Errorf("agent reports %s", st.Version)
+		}
+		if last == nil {
+			var d net.Dialer
+			conn, err := d.DialContext(ctx, "unix", cfg.Web.SocketPath)
+			if err == nil {
+				_ = conn.Close()
+				return nil
+			}
+			last = fmt.Errorf("web socket: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(errors.New("health check timed out"), last)
+		case <-time.After(2 * time.Second):
 		}
 	}
-	return false
 }

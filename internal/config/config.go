@@ -30,7 +30,12 @@ type Config struct {
 	Store     Store     `yaml:"store" json:"store"`
 	Files     Files     `yaml:"files" json:"files"`
 	Inventory Inventory `yaml:"inventory" json:"inventory"`
+	Update    Update    `yaml:"update" json:"update"`
 	Alerts    Alerts    `yaml:"alerts" json:"alerts"`
+}
+
+type Update struct {
+	Channel string `yaml:"channel" json:"channel"`
 }
 
 type Inventory struct {
@@ -299,6 +304,7 @@ func Default() Config {
 			MaxWatches:    4096,
 		},
 		Inventory: Inventory{Panel: "auto"},
+		Update:    Update{Channel: "auto"},
 		Alerts: Alerts{
 			MinSeverity: "warning",
 			Cooldown:    30 * time.Minute,
@@ -341,6 +347,8 @@ func (c Config) Validate() error {
 		return errors.New("config: files.audit_every must be at least 10m, max_entries at least 1000 and total_entries at least max_entries")
 	case c.Files.AuditCPUPct <= 0 || c.Files.AuditCPUPct > 100:
 		return errors.New("config: files.audit_cpu_pct must be in (0, 100]")
+	case c.Update.Channel != "auto" && c.Update.Channel != "stable" && c.Update.Channel != "rc" && c.Update.Channel != "off":
+		return errors.New("config: update.channel must be auto, stable, rc or off")
 	case c.Inventory.Panel != "auto" && c.Inventory.Panel != "none" && c.Inventory.Panel != "aapanel":
 		return errors.New("config: inventory.panel must be auto, none or aapanel")
 	case c.Alerts.MinSeverity != "info" && c.Alerts.MinSeverity != "warning" && c.Alerts.MinSeverity != "critical":

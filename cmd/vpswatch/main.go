@@ -23,7 +23,7 @@ server:
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
 
-  update                           check for a newer release and print the upgrade command
+  update [--apply]                 check the release channel; --apply installs and restarts (root)
   version                          print version
 `
 
