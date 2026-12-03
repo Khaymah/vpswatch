@@ -32,6 +32,10 @@ type Config struct {
 	Inventory Inventory `yaml:"inventory" json:"inventory"`
 	Update    Update    `yaml:"update" json:"update"`
 	Alerts    Alerts    `yaml:"alerts" json:"alerts"`
+	Language  string    `yaml:"language" json:"language"`
+	Onboarded bool      `yaml:"onboarded" json:"onboarded"`
+	Insights  Insights  `yaml:"insights" json:"insights"`
+	Projects  []Project `yaml:"projects" json:"projects"`
 }
 
 type Update struct {
@@ -59,6 +63,8 @@ type Alerts struct {
 	Cooldown    time.Duration `yaml:"cooldown" json:"cooldown_ns"`
 	MaxPerHour  int           `yaml:"max_per_hour" json:"max_per_hour"`
 	Telegram    Telegram      `yaml:"telegram" json:"telegram"`
+	Channels    []Channel     `yaml:"channels" json:"channels"`
+	Digest      Digest        `yaml:"digest" json:"digest"`
 }
 
 type Telegram struct {
@@ -78,6 +84,7 @@ type Store struct {
 type Agent struct {
 	SocketPath     string        `yaml:"socket_path" json:"socket_path"`
 	SocketGroup    string        `yaml:"socket_group" json:"socket_group"`
+	StateDir       string        `yaml:"state_dir" json:"state_dir"`
 	ProcRoot       string        `yaml:"proc_root" json:"proc_root"`
 	FastInterval   time.Duration `yaml:"fast_interval" json:"fast_interval_ns"`
 	SlowInterval   time.Duration `yaml:"slow_interval" json:"slow_interval_ns"`
@@ -262,6 +269,7 @@ func Default() Config {
 		Agent: Agent{
 			SocketPath:     "/run/vpswatch/agent.sock",
 			SocketGroup:    "vpswatch",
+			StateDir:       "/var/lib/vpswatch",
 			ProcRoot:       "/",
 			FastInterval:   time.Second,
 			SlowInterval:   10 * time.Second,
@@ -305,11 +313,14 @@ func Default() Config {
 		},
 		Inventory: Inventory{Panel: "auto"},
 		Update:    Update{Channel: "auto"},
+		Language:  "ar",
+		Insights:  Insights{UnusedAfterDays: 14},
 		Alerts: Alerts{
 			MinSeverity: "warning",
 			Cooldown:    30 * time.Minute,
 			MaxPerHour:  20,
 			Telegram:    Telegram{CredentialFile: "/etc/vpswatch/telegram.secret", APIURL: "https://api.telegram.org"},
+			Digest:      Digest{Weekday: 0, Hour: 9},
 		},
 	}
 }
@@ -357,6 +368,9 @@ func (c Config) Validate() error {
 		return errors.New("config: alerts.telegram needs chat_id and credential_file when enabled")
 	case c.Alerts.Telegram.Enabled && !strings.HasPrefix(c.Alerts.Telegram.APIURL, "https://"):
 		return errors.New("config: alerts.telegram.api_url must use https")
+	}
+	if err := c.validateSettings(); err != nil {
+		return err
 	}
 	return c.Web.validate()
 }
