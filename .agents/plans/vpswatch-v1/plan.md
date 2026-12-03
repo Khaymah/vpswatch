@@ -29,7 +29,7 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] ui: CPU Forensics page
 - [x] ui: Memory Analysis page
 - [x] deploy: systemd units (agent, web), users, socket dirs, install.sh
-- [ ] verify on a real VPS: CPU burn → incident with correct culprit; agent RAM/CPU budget
+- [ ] verify on a real VPS: CPU burn → incident with correct culprit; agent RAM/CPU budget (owner runs `Plan/vps-verification.md`; local container evidence only so far)
 
 ## Phase 2: Phase 2 Services intelligence
 Acceptance: History survives restarts, 6h-7d ranges work, every group has a usage verdict and findings with evidence and advice, Services and System Health pages done
