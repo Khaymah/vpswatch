@@ -1,0 +1,108 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+const DefaultPath = "/etc/vpswatch/config.yaml"
+
+type Config struct {
+	Agent Agent `yaml:"agent" json:"agent"`
+	Spike Spike `yaml:"spike" json:"spike"`
+	Web   Web   `yaml:"web" json:"web"`
+}
+
+type Agent struct {
+	SocketPath     string        `yaml:"socket_path" json:"socket_path"`
+	SocketGroup    string        `yaml:"socket_group" json:"socket_group"`
+	ProcRoot       string        `yaml:"proc_root" json:"proc_root"`
+	FastInterval   time.Duration `yaml:"fast_interval" json:"fast_interval_ns"`
+	SlowInterval   time.Duration `yaml:"slow_interval" json:"slow_interval_ns"`
+	SignaturesPath string        `yaml:"signatures_path" json:"signatures_path"`
+	HistoryPoints  int           `yaml:"history_points" json:"history_points"`
+	MaxIncidents   int           `yaml:"max_incidents" json:"max_incidents"`
+}
+
+type Spike struct {
+	ThresholdPct  float64       `yaml:"threshold_pct" json:"threshold_pct"`
+	MinPct        float64       `yaml:"min_pct" json:"min_pct"`
+	DeltaPct      float64       `yaml:"delta_pct" json:"delta_pct"`
+	HysteresisPct float64       `yaml:"hysteresis_pct" json:"hysteresis_pct"`
+	Sustain       time.Duration `yaml:"sustain" json:"sustain_ns"`
+	Recover       time.Duration `yaml:"recover" json:"recover_ns"`
+}
+
+type Web struct {
+	SocketPath       string        `yaml:"socket_path" json:"socket_path"`
+	LaunchSocketPath string        `yaml:"launch_socket_path" json:"launch_socket_path"`
+	SocketGroup      string        `yaml:"socket_group" json:"socket_group"`
+	SessionIdle      time.Duration `yaml:"session_idle" json:"session_idle_ns"`
+	TokenTTL         time.Duration `yaml:"token_ttl" json:"token_ttl_ns"`
+}
+
+func Default() Config {
+	return Config{
+		Agent: Agent{
+			SocketPath:     "/run/vpswatch/agent.sock",
+			SocketGroup:    "vpswatch",
+			ProcRoot:       "/",
+			FastInterval:   time.Second,
+			SlowInterval:   10 * time.Second,
+			SignaturesPath: "/etc/vpswatch/signatures.yaml",
+			HistoryPoints:  3600,
+			MaxIncidents:   200,
+		},
+		Spike: Spike{
+			ThresholdPct:  80,
+			MinPct:        50,
+			DeltaPct:      30,
+			HysteresisPct: 10,
+			Sustain:       5 * time.Second,
+			Recover:       10 * time.Second,
+		},
+		Web: Web{
+			SocketPath:       "/run/vpswatch/web.sock",
+			LaunchSocketPath: "/run/vpswatch/launch.sock",
+			SocketGroup:      "vpswatch",
+			SessionIdle:      15 * time.Minute,
+			TokenTTL:         60 * time.Second,
+		},
+	}
+}
+
+func Load(path string) (Config, error) {
+	cfg := Default()
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, fmt.Errorf("config: read %s: %w", path, err)
+	}
+	if err := yaml.Unmarshal(b, &cfg); err != nil {
+		return cfg, fmt.Errorf("config: parse %s: %w", path, err)
+	}
+	return cfg, cfg.Validate()
+}
+
+func (c Config) Validate() error {
+	switch {
+	case c.Agent.FastInterval < 100*time.Millisecond:
+		return errors.New("config: agent.fast_interval must be at least 100ms")
+	case c.Agent.SlowInterval < c.Agent.FastInterval:
+		return errors.New("config: agent.slow_interval must be >= fast_interval")
+	case c.Spike.ThresholdPct <= 0 || c.Spike.ThresholdPct > 100:
+		return errors.New("config: spike.threshold_pct must be in (0, 100]")
+	case c.Agent.HistoryPoints < 1 || c.Agent.MaxIncidents < 1:
+		return errors.New("config: agent.history_points and max_incidents must be positive")
+	case c.Web.TokenTTL <= 0 || c.Web.SessionIdle <= 0:
+		return errors.New("config: web.token_ttl and session_idle must be positive")
+	}
+	return nil
+}
