@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/config"
+	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/model"
 )
 
@@ -45,7 +47,7 @@ func TestSaveSettings_StoresSecretsApartAndAppliesLive(t *testing.T) {
 	s.Spike.ThresholdPct = 91
 	s.Files.WatchPaths = []string{"/etc", "/www/wwwroot"}
 	s.Alerts.Channels = []config.Channel{{ID: "team", Type: config.ChannelDiscord, Name: "Team", Enabled: true, Secret: fakeHook}}
-	view, err := a.saveSettings(s, "sess-ab12")
+	view, err := a.saveSettings(s, "", "sess-ab12")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +76,7 @@ func TestSaveSettings_StoresSecretsApartAndAppliesLive(t *testing.T) {
 	again := a.conf().Settings()
 	again.Alerts.Channels = append([]config.Channel{}, again.Alerts.Channels...)
 	again.Alerts.Channels[0].Name = "Renamed"
-	if _, err := a.saveSettings(again, "local"); err != nil {
+	if _, err := a.saveSettings(again, "", "local"); err != nil {
 		t.Fatal(err)
 	}
 	if got := a.secrets()["team"]; got != fakeHook {
@@ -82,7 +84,7 @@ func TestSaveSettings_StoresSecretsApartAndAppliesLive(t *testing.T) {
 	}
 	lastEvent(t, a)
 	again.Alerts.Channels = nil
-	if _, err := a.saveSettings(again, "local"); err != nil {
+	if _, err := a.saveSettings(again, "", "local"); err != nil {
 		t.Fatal(err)
 	}
 	if len(a.secrets()) != 0 {
@@ -94,12 +96,12 @@ func TestSaveSettings_RejectsBadInputWithoutWriting(t *testing.T) {
 	a, dir := settingsAgent(t)
 	bad := a.conf().Settings()
 	bad.Alerts.Channels = []config.Channel{{ID: "x", Type: config.ChannelDiscord, Enabled: true, Secret: "https://169.254.169.254/latest"}}
-	if _, err := a.saveSettings(bad, "local"); err == nil {
+	if _, err := a.saveSettings(bad, "", "local"); err == nil {
 		t.Fatal("a discord channel pointing at another host was saved")
 	}
 	bad = a.conf().Settings()
 	bad.Files.WatchPaths = []string{"../etc"}
-	if _, err := a.saveSettings(bad, "local"); err == nil {
+	if _, err := a.saveSettings(bad, "", "local"); err == nil {
 		t.Fatal("a relative watch path was saved")
 	}
 	if _, err := os.Stat(filepath.Join(dir, config.SettingsFile)); err == nil {
@@ -129,7 +131,7 @@ func TestIgnoreAndReset(t *testing.T) {
 	}
 	s := a.conf().Settings()
 	s.Language = "en"
-	if _, err := a.saveSettings(s, "local"); err != nil {
+	if _, err := a.saveSettings(s, "", "local"); err != nil {
 		t.Fatal(err)
 	}
 	view, err := a.resetSettings("local")
@@ -147,7 +149,7 @@ func TestSaveSettings_RefusesSensitivePathsAndWarnsOldChannels(t *testing.T) {
 		s := a.conf().Settings()
 		s.Files.WatchPaths = append([]string{}, s.Files.WatchPaths...)
 		s.Files.WatchPaths = append(s.Files.WatchPaths, bad)
-		if _, err := a.saveSettings(s, "local"); err == nil {
+		if _, err := a.saveSettings(s, "", "local"); err == nil {
 			t.Errorf("%s was accepted as a watch path", bad)
 		}
 	}
@@ -163,15 +165,41 @@ func TestSaveSettings_RefusesSensitivePathsAndWarnsOldChannels(t *testing.T) {
 	}
 	s := a.conf().Settings()
 	s.Checks.BackupDirs = []string{"/srv/innocent"}
-	if _, err := a.saveSettings(s, "local"); err == nil || !strings.Contains(err.Error(), "link") {
+	if _, err := a.saveSettings(s, "", "local"); err == nil || !strings.Contains(err.Error(), "link") {
 		t.Errorf("a link into /root was accepted: %v", err)
 	}
 	s = a.conf().Settings()
 	s.Files.ExtraRoots = []string{"/www/wwwroot/shop"}
-	if _, err := a.saveSettings(s, "local"); err != nil {
+	if _, err := a.saveSettings(s, "", "local"); err != nil {
 		t.Errorf("an ordinary path was refused: %v", err)
 	}
 	if e := lastEvent(t, a); e.Severity != model.SeverityWarning || !strings.Contains(e.Text.AR, "الجلسات") {
 		t.Errorf("settings event %+v", e)
+	}
+}
+
+func TestSaveSettings_RefusesAStaleRevision(t *testing.T) {
+	a, _ := settingsAgent(t)
+	first := a.settingsView()
+	s := a.conf().Settings()
+	s.Language = "en"
+	view, err := a.saveSettings(s, first.Revision, "tab-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastEvent(t, a)
+	if view.Revision == first.Revision {
+		t.Fatal("a save did not move the revision")
+	}
+	stale := a.conf().Settings()
+	stale.Spike.ThresholdPct = 77
+	if _, err := a.saveSettings(stale, first.Revision, "tab-b"); !errors.Is(err, ipc.ErrConflict) {
+		t.Fatalf("a save built on old settings was accepted: %v", err)
+	}
+	if a.conf().Spike.ThresholdPct == 77 {
+		t.Error("the stale save was applied")
+	}
+	if _, err := a.saveSettings(stale, view.Revision, "tab-b"); err != nil {
+		t.Errorf("a save on the current revision failed: %v", err)
 	}
 }

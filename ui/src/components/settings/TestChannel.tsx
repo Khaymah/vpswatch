@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { WriteNotice } from "./WriteNotice";
 import { testChannel } from "../../lib/write";
+import { deliveryHint } from "../../lib/delivery";
 import { useWrite } from "../../lib/useWrite";
 import { t } from "../../i18n";
 
@@ -20,8 +21,8 @@ export function TestChannel({ id, disabled }: { id: string; disabled?: boolean }
       <span aria-live="polite">
         {res?.ok && <output className="save-ok">{t("channel.testOk")}</output>}
         {res && !res.ok && (
-          <span className="field-error" dir="auto">
-            {t("channel.testFail", { error: res.error ?? "" })}
+          <span className="field-error">
+            {t("channel.testFail")} {t(deliveryHint(res.error))}
           </span>
         )}
       </span>

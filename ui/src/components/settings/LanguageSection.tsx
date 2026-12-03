@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
 import { buildLanguage } from "../../lib/settingsBuild";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { setLang, t, useLang, type Lang } from "../../i18n";
 import type { SettingsView } from "../../lib/types";
@@ -24,9 +24,8 @@ export function Seg({ value, onChange, label, disabled }: { value: Lang; onChang
 export function LanguageSection({ view, readOnly }: { view: SettingsView; readOnly: boolean }) {
   const ui = useLang();
   const latest = view.settings;
-  const [lang, setL] = useState<Lang>(latest.language);
+  const [lang, setL, dirty] = useDraft<Lang>(latest.language);
   const w = useWrite();
-  const dirty = lang !== latest.language;
   return (
     <SetCard title={t("settings.language")} icon="eye" help={t("settings.languageIntro")}>
       <div className="field">
@@ -47,7 +46,7 @@ export function LanguageSection({ view, readOnly }: { view: SettingsView; readOn
         />
         <span className="field-help">{t("settings.reportLanguageHelp")}</span>
       </div>
-      {!readOnly && <SaveBar w={w} dirty={dirty} onSave={() => void w.run(saveSettings(buildLanguage(latest, lang)))} />}
+      {!readOnly && <SaveBar w={w} dirty={dirty} onSave={() => void w.run(saveSettings(buildLanguage(latest, lang), view.revision))} />}
     </SetCard>
   );
 }

@@ -76,6 +76,8 @@ func (s *Server) dispatch(ctx context.Context, req Request) Response {
 			resp.Code = "not_found"
 		case errors.Is(err, ErrInvalid):
 			resp.Code = "invalid"
+		case errors.Is(err, ErrConflict):
+			resp.Code = "conflict"
 		}
 		return resp
 	}

@@ -21,6 +21,7 @@ import type { ChannelSettings, SettingsData, SettingsView } from "./types";
 
 const SLACK_HOOK = "https://hooks.slack.com/services/example";
 const DISCORD_HOOK = "https://discord.com/api/webhooks/1/example";
+const FAKE_AI_KEY = `${["sk", "ant"].join("-")}-example-not-a-real-key-000000`;
 
 const channel = (over: Partial<ChannelSettings> = {}): ChannelSettings => ({ id: "discord", type: "discord", name: "Team", enabled: true, min_severity: "", kinds: null, language: "", quiet_from: "", quiet_to: "", chat_id: "", secret_set: true, ...over });
 
@@ -204,14 +205,56 @@ describe("import and export", () => {
   it("exports settings without secret values", () => {
     const s = base();
     s.alerts.channels = [channel({ secret: DISCORD_HOOK })];
+    s.ai = { ...s.ai, key_set: true, key: FAKE_AI_KEY };
     const text = exportText(s);
     expect(text).not.toContain("webhooks");
+    expect(text).not.toContain("not-a-real-key");
     expect(JSON.parse(text).alerts.channels[0].secret_set).toBe(true);
+  });
+
+  it("keeps current channels and nested values that a partial file leaves out", () => {
+    const s = base();
+    s.alerts.channels = [channel(), channel({ id: "slack", type: "slack", name: "Ops" })];
+    const r = parseImport('{"alerts":{"max_per_hour":5,"digest":{"enabled":true}}}', s);
+    expect(r.ok && r.settings.alerts.channels?.map((c) => c.id)).toEqual(["discord", "slack"]);
+    expect(r.ok && r.settings.alerts.max_per_hour).toBe(5);
+    expect(r.ok && r.settings.alerts.cooldown_ns).toBe(30 * 60e9);
+    expect(r.ok && r.settings.alerts.digest).toEqual({ enabled: true, weekday: 0, hour: 9 });
+    expect(r.ok && r.changed).toEqual(["alerts"]);
+  });
+
+  it("merges channels by id and never trusts secret_set from the file", () => {
+    const s = base();
+    s.alerts.channels = [channel(), channel({ id: "slack", type: "slack", name: "Ops" })];
+    const file = { alerts: { channels: [{ id: "discord", type: "discord", name: "Renamed", enabled: false, secret_set: false }, { id: "tg", type: "telegram", name: "New", enabled: true, chat_id: "-100123", secret_set: true }] } };
+    const r = parseImport(JSON.stringify(file), s);
+    const list = r.ok ? (r.settings.alerts.channels ?? []) : [];
+    expect(list.map((c) => c.id)).toEqual(["discord", "slack", "tg"]);
+    expect(list[0]).toMatchObject({ name: "Renamed", enabled: false, secret_set: true });
+    expect(list[1]).toMatchObject({ name: "Ops", secret_set: true });
+    expect(list[2]).toMatchObject({ name: "New", secret_set: false });
+  });
+
+  it("reports nothing to change for the file it just exported", () => {
+    const s = base();
+    const r = parseImport(exportText(s), s);
+    expect(r.ok && r.changed).toEqual([]);
+  });
+
+  it("rejects wrong shapes and ignores keys it does not know", () => {
+    expect(parseImport('{"alerts":[]}', base())).toEqual({ ok: false, reason: "shape" });
+    expect(parseImport('{"language":3}', base())).toEqual({ ok: false, reason: "shape" });
+    expect(parseImport('{"alerts":{"channels":[{"name":"no id"}]}}', base())).toEqual({ ok: false, reason: "shape" });
+    expect(parseImport('{"projects":{}}', base())).toEqual({ ok: false, reason: "shape" });
+    const r = parseImport('{"onboarded":true,"web":{"listen":":80"},"ai":{"key_set":true,"enabled":true}}', base());
+    expect(r.ok && r.settings.onboarded).toBe(false);
+    expect(r.ok && "web" in r.settings).toBe(false);
+    expect(r.ok && r.settings.ai).toMatchObject({ enabled: true, key_set: false });
   });
 });
 
 describe("onboarding trigger", () => {
-  const view = (writable: boolean, onboarded: boolean): SettingsView => ({ settings: { ...base(), onboarded }, locked: { mode: "", listen: "", public_url: "", config_path: "", state_dir: "", store_path: "" }, channels: null, insight_kinds: null, writable, needs_restart: false, restart_command: "" });
+  const view = (writable: boolean, onboarded: boolean): SettingsView => ({ settings: { ...base(), onboarded }, locked: { mode: "", listen: "", public_url: "", config_path: "", state_dir: "", store_path: "" }, channels: null, insight_kinds: null, writable, needs_restart: false, restart_command: "", revision: "r1" });
   it("shows only for writable, not yet onboarded installs", () => {
     expect(needsOnboarding(view(true, false))).toBe(true);
     expect(needsOnboarding(view(true, true))).toBe(false);
@@ -230,5 +273,20 @@ describe("checks section", () => {
     if (ok.ok) expect(ok.settings.checks).toEqual({ sites: false, backup_dirs: ["/www/backup", "/srv/dumps"] });
     expect(buildChecks(s, { sites: true, backupDirs: "relative/dir" })).toEqual({ ok: false, error: "settings.err.path" });
     expect(buildChecks(s, { sites: true, backupDirs: Array.from({ length: 33 }, (_, i) => `/d${i}`).join("\n") })).toEqual({ ok: false, error: "settings.err.pathsCount" });
+  });
+});
+
+describe("durations that the form rounds", () => {
+  it("are sent back unchanged unless the shown number was edited", async () => {
+    const { buildNotify, buildProblems, notifyDraft, problemsDraft } = await import("./settingsBuild");
+    const s = base();
+    s.alerts.cooldown_ns = 90e9;
+    s.spike.sustain_ns = 1.5e9;
+    const n = buildNotify(s, { ...notifyDraft(s), maxPerHour: "7" });
+    expect(n.ok && n.settings.alerts.cooldown_ns).toBe(90e9);
+    const p = buildProblems(s, { ...problemsDraft(s), unusedDays: "30" });
+    expect(p.ok && p.settings.spike.sustain_ns).toBe(1.5e9);
+    const edited = buildNotify(s, { ...notifyDraft(s), cooldownMin: "5" });
+    expect(edited.ok && edited.settings.alerts.cooldown_ns).toBe(5 * 60e9);
   });
 });

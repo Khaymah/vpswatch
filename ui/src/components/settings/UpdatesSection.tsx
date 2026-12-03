@@ -1,17 +1,17 @@
-import { useState } from "react";
 import { Field } from "./Field";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
 import { buildUpdate } from "../../lib/settingsBuild";
 import { DEFAULTS, UPDATE_CHANNELS } from "../../lib/settings";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { t, type Key } from "../../i18n";
 import type { SettingsData, SettingsView } from "../../lib/types";
 
 export function UpdatesSection({ view }: { view: SettingsView }) {
   const latest = view.settings;
-  const [ch, setCh] = useState<SettingsData["update"]["channel"]>(latest.update.channel);
+  const [ch, setCh, dirty] = useDraft<SettingsData["update"]["channel"]>(latest.update.channel);
   const w = useWrite();
   return (
     <SetCard title={t("settings.updates")} icon="load" help={t("settings.updatesHelp")}>
@@ -36,7 +36,7 @@ export function UpdatesSection({ view }: { view: SettingsView }) {
           )}
         </Field>
       </div>
-      <SaveBar w={w} dirty={ch !== latest.update.channel} onSave={() => void w.run(saveSettings(buildUpdate(latest, ch)))} />
+      <SaveBar w={w} dirty={dirty} onSave={() => void w.run(saveSettings(buildUpdate(latest, ch), view.revision))} />
     </SetCard>
   );
 }

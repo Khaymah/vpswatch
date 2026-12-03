@@ -22,7 +22,7 @@ func TestExplainInsight_OffByDefaultRedactedCachedAndLimited(t *testing.T) {
 	}
 	s := a.conf().Settings()
 	s.AI.Enabled, s.AI.PrivatePaths = true, []string{"/www/wwwroot/client-x"}
-	if _, err := a.saveSettings(s, "local"); err != nil {
+	if _, err := a.saveSettings(s, "", "local"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.explainInsight(context.Background(), "disk_waste", "ar"); err == nil || !strings.Contains(err.Error(), "API key") {
@@ -30,12 +30,12 @@ func TestExplainInsight_OffByDefaultRedactedCachedAndLimited(t *testing.T) {
 	}
 	s = a.conf().Settings()
 	s.AI.Key = "sk-ant-" + strings.Repeat("x", 30)
-	view, err := a.saveSettings(s, "local")
+	view, err := a.saveSettings(s, "", "local")
 	if err != nil || !view.Settings.AI.KeySet || view.Settings.AI.Key != "" {
 		t.Fatalf("saving the key: %v %+v", err, view.Settings.AI)
 	}
 	s.AI.Key = "not a key"
-	if _, err := a.saveSettings(s, "local"); err == nil {
+	if _, err := a.saveSettings(s, "", "local"); err == nil {
 		t.Error("a malformed key was accepted")
 	}
 	calls := 0

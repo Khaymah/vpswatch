@@ -562,6 +562,7 @@ export interface ChannelStatus {
 
 export interface SettingsView {
   settings: SettingsData;
+  revision: string;
   locked: { mode: string; listen: string; public_url: string; config_path: string; state_dir: string; store_path: string };
   channels: ChannelStatus[] | null;
   insight_kinds: string[] | null;

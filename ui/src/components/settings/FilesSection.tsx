@@ -1,30 +1,29 @@
-import { useState } from "react";
 import { Field } from "./Field";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
 import { buildFiles, filesDraft, type FilesDraft } from "../../lib/settingsBuild";
 import { DEFAULTS } from "../../lib/settings";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { t } from "../../i18n";
 import type { SettingsView } from "../../lib/types";
 
 export function FilesSection({ view }: { view: SettingsView }) {
   const latest = view.settings;
-  const [d, setD] = useState<FilesDraft>(() => filesDraft(latest));
+  const [d, setD, dirty] = useDraft<FilesDraft>(filesDraft(latest));
   const w = useWrite();
-  const dirty = JSON.stringify(d) !== JSON.stringify(filesDraft(latest));
   const set = (p: Partial<FilesDraft>) => {
     w.reset();
-    setD({ ...d, ...p });
+    setD((cur) => ({ ...cur, ...p }));
   };
   const save = async () => {
     const b = buildFiles(latest, d);
     if (!b.ok) return w.reject(t(b.error));
-    await w.run(saveSettings(b.settings));
+    await w.run(saveSettings(b.settings, view.revision));
   };
   return (
-    <SetCard title={t("settings.filesTitle")} icon="files" help={t("settings.filesHelp")}>
+    <SetCard title={t("settings.filesTitle")} icon="files" help={t("settings.filesHelp")} note={t("settings.needsRestart")}>
       <div className="form-grid">
         <Field label={t("settings.extraRoots")} help={t("settings.extraRootsHelp")}>
           {(p) => <textarea {...p} className="input" dir="ltr" rows={4} spellCheck={false} value={d.extraRoots} onChange={(e) => set({ extraRoots: e.target.value })} />}

@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { Field } from "./Field";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
 import { buildProblems, problemsDraft, type ProblemsDraft } from "../../lib/settingsBuild";
 import { DEFAULTS } from "../../lib/settings";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { t, type Key } from "../../i18n";
 import type { SettingsView } from "../../lib/types";
@@ -29,13 +29,12 @@ const SPECS: Spec[] = [
 
 export function ProblemsSection({ view }: { view: SettingsView }) {
   const latest = view.settings;
-  const [d, setD] = useState<ProblemsDraft>(() => problemsDraft(latest));
+  const [d, setD, dirty] = useDraft<ProblemsDraft>(problemsDraft(latest));
   const w = useWrite();
-  const dirty = JSON.stringify(d) !== JSON.stringify(problemsDraft(latest));
   const save = async () => {
     const b = buildProblems(latest, d);
     if (!b.ok) return w.reject(t(b.error));
-    await w.run(saveSettings(b.settings));
+    await w.run(saveSettings(b.settings, view.revision));
   };
   return (
     <SetCard title={t("settings.problems")} icon="incident" help={t("settings.problemsHelp")}>
@@ -54,7 +53,7 @@ export function ProblemsSection({ view }: { view: SettingsView }) {
                 value={d[s.key]}
                 onChange={(e) => {
                   w.reset();
-                  setD({ ...d, [s.key]: e.target.value });
+                  setD((cur) => ({ ...cur, [s.key]: e.target.value }));
                 }}
               />
             )}

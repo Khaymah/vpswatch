@@ -4,6 +4,7 @@ import { SetCard } from "./SetCard";
 import { TestChannel } from "./TestChannel";
 import { WriteNotice } from "./WriteNotice";
 import { Ltr } from "../Ltr";
+import { deliveryHint } from "../../lib/delivery";
 import { relative, isZeroTime } from "../../lib/format";
 import { CHANNEL_TYPES, emptyChannel, formFromChannel, removeChannel, type ChannelForm } from "../../lib/settings";
 import { saveSettings } from "../../lib/write";
@@ -20,8 +21,8 @@ export function Delivery({ status }: { status: ChannelStatus | undefined }) {
     <div className="channel-state">
       {ok && <span>{t("channel.lastOk", { when: relative(ok) })}</span>}
       {failedLast && (
-        <span className="bad" dir="auto">
-          {t("channel.lastFail", { error: status?.last_error ?? "" })}
+        <span className="bad">
+          <b>{t("channel.lastFail")}</b> {t(deliveryHint(status?.last_error))}
         </span>
       )}
     </div>
@@ -67,7 +68,7 @@ function Row({ c, view, onEdit }: { c: ChannelSettings; view: SettingsView; onEd
         <div className="notice" data-tone="warn" role="alertdialog" aria-label={t("channel.deleteTitle")}>
           <p>{t("channel.deleteBody")}</p>
           <div className="btn-row">
-            <button type="button" className="btn btn-danger edge-light btn-sm" disabled={w.busy} onClick={() => void w.run(saveSettings(removeChannel(view.settings, c.id)))}>
+            <button type="button" className="btn btn-danger edge-light btn-sm" disabled={w.busy} onClick={() => void w.run(saveSettings(removeChannel(view.settings, c.id), view.revision))}>
               {t("channel.deleteYes")}
             </button>
             <button type="button" className="btn btn-ghost edge-light btn-sm" onClick={() => setConfirm(false)}>

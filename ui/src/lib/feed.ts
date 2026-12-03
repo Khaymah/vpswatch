@@ -16,6 +16,7 @@ export interface Feed {
   cleanup: ReturnType<typeof setTimeout> | undefined;
   inflight: boolean;
   dirty: boolean;
+  gen: number;
   subscribe: (cb: () => void) => () => void;
   getSnapshot: () => FeedState<unknown>;
 }
@@ -61,6 +62,8 @@ function fail(f: Feed, message: string) {
 async function load(f: Feed) {
   if (f.inflight || expired) return;
   f.inflight = true;
+  const gen = f.gen;
+  const stale = () => gen !== f.gen;
   try {
     const res = await fetch(f.url, {
       credentials: "same-origin",
@@ -71,6 +74,7 @@ async function load(f: Feed) {
       markExpired();
       return;
     }
+    if (stale()) return;
     if (res.status === 404) {
       fail(f, "Not found");
       return;
@@ -83,12 +87,12 @@ async function load(f: Feed) {
     try {
       parsed = await res.json();
     } catch {
-      fail(f, "Invalid response from the server");
+      if (!stale()) fail(f, "Invalid response from the server");
       return;
     }
-    emit(f, { status: "ok", data: parsed ?? f.nullAs, at: Date.now() });
+    if (!stale()) emit(f, { status: "ok", data: parsed ?? f.nullAs, at: Date.now() });
   } catch {
-    fail(f, "Cannot reach the server");
+    if (!stale()) fail(f, "Cannot reach the server");
   } finally {
     f.inflight = false;
     if (f.dirty) {
@@ -107,7 +111,11 @@ export function refreshFeeds(match: (url: string) => boolean): void {
 }
 
 export function setFeedData(match: (url: string) => boolean, data: unknown): void {
-  for (const f of feeds.values()) if (match(f.url)) emit(f, { status: "ok", data, at: Date.now() });
+  for (const f of feeds.values()) {
+    if (!match(f.url)) continue;
+    f.gen += 1;
+    emit(f, { status: "ok", data, at: Date.now() });
+  }
 }
 
 function start(f: Feed) {
@@ -141,6 +149,7 @@ export function getFeed(url: string, everyMs: number, nullAs: unknown = null): F
     cleanup: undefined,
     inflight: false,
     dirty: false,
+    gen: 0,
     subscribe: (cb) => {
       f.listeners.add(cb);
       start(f);

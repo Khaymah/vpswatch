@@ -41,6 +41,7 @@ var (
 	ErrUnknownMethod = errors.New("ipc: unknown method")
 	ErrNotFound      = errors.New("ipc: not found")
 	ErrInvalid       = errors.New("ipc: invalid request")
+	ErrConflict      = errors.New("ipc: conflict")
 )
 
 type invalidError struct{ err error }
@@ -50,6 +51,14 @@ func (e invalidError) Error() string { return e.err.Error() }
 func (e invalidError) Is(target error) bool { return target == ErrInvalid }
 
 func Invalid(err error) error { return invalidError{err} }
+
+type conflictError struct{ err error }
+
+func (e conflictError) Error() string { return e.err.Error() }
+
+func (e conflictError) Is(target error) bool { return target == ErrConflict }
+
+func Conflict(err error) error { return conflictError{err} }
 
 type Request struct {
 	ID     uint64          `json:"id"`
@@ -72,5 +81,5 @@ type RemoteError struct {
 func (e *RemoteError) Error() string { return e.Message }
 
 func (e *RemoteError) Is(target error) bool {
-	return (target == ErrNotFound && e.Code == "not_found") || (target == ErrUnknownMethod && e.Code == "unknown_method") || (target == ErrInvalid && e.Code == "invalid")
+	return (target == ErrNotFound && e.Code == "not_found") || (target == ErrUnknownMethod && e.Code == "unknown_method") || (target == ErrInvalid && e.Code == "invalid") || (target == ErrConflict && e.Code == "conflict")
 }

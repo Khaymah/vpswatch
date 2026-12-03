@@ -20,9 +20,24 @@ func NewClient(socketPath string) *Client {
 	return &Client{path: socketPath, timeout: 5 * time.Second}
 }
 
+type timeoutKey struct{}
+
+func WithTimeout(ctx context.Context, d time.Duration) context.Context {
+	return context.WithValue(ctx, timeoutKey{}, d)
+}
+
+func Timeout(ctx context.Context) (time.Duration, bool) {
+	d, ok := ctx.Value(timeoutKey{}).(time.Duration)
+	return d, ok && d > 0
+}
+
 func (c *Client) Call(ctx context.Context, method string, params, out any) error {
 	var d net.Dialer
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	timeout := c.timeout
+	if d, ok := Timeout(ctx); ok {
+		timeout = d
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	conn, err := d.DialContext(ctx, "unix", c.path)
 	if err != nil {

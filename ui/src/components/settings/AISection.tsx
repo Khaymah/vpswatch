@@ -1,9 +1,9 @@
-import { useState } from "react";
 import { Check, Field } from "./Field";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
 import { aiDraft, buildAI, clearKey, AI_DEFAULT_MODEL, type AIDraft } from "../../lib/settingsBuild";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { t, type Key } from "../../i18n";
 import type { SettingsView } from "../../lib/types";
@@ -12,18 +12,17 @@ const SENT: Key[] = ["ai.sent1", "ai.sent2", "ai.sent3", "ai.sent4", "ai.sent5"]
 
 export function AISection({ view }: { view: SettingsView }) {
   const latest = view.settings;
-  const [d, setD] = useState<AIDraft>(() => aiDraft(latest));
+  const [d, setD, dirty] = useDraft<AIDraft>(aiDraft(latest));
   const w = useWrite();
-  const dirty = JSON.stringify(d) !== JSON.stringify(aiDraft(latest));
   const set = (p: Partial<AIDraft>) => {
     w.reset();
-    setD({ ...d, ...p });
+    setD((cur) => ({ ...cur, ...p }));
   };
   const save = async () => {
     const b = buildAI(latest, d);
     if (!b.ok) return w.reject(t(b.error));
-    const r = await w.run(saveSettings(b.settings));
-    if (r.kind === "ok") setD(clearKey(d));
+    const r = await w.run(saveSettings(b.settings, view.revision));
+    if (r.kind === "ok") setD(clearKey);
   };
   const keySet = latest.ai.key_set;
   return (

@@ -47,6 +47,15 @@ describe("postJSON", () => {
     expect(await postJSON("/api/x", {})).toEqual({ kind: "down" });
   });
 
+  it("maps 409 to conflict, 401 to expired and a timeout to unsure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "settings_changed" }, 409)));
+    expect(await postJSON("/api/x", {})).toEqual({ kind: "conflict" });
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "unauthorized" }, 401)));
+    expect(await postJSON("/api/x", {})).toEqual({ kind: "expired" });
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new DOMException("timed out", "TimeoutError"))));
+    expect(await postJSON("/api/x", {})).toEqual({ kind: "unsure" });
+  });
+
   it("treats an unreadable success body as down", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 200 })));
     expect(await postJSON("/api/x", {})).toEqual({ kind: "down" });
@@ -68,7 +77,7 @@ describe("settings writes", () => {
     const feed = getFeed("/api/settings", 30_000);
     feed.subscribe(() => undefined);
     await new Promise((r) => setTimeout(r, 10));
-    const r = await saveSettings({ language: "en" } as SettingsData);
+    const r = await saveSettings({ language: "en" } as SettingsData, "r7");
     expect(r.kind).toBe("ok");
     expect(feed.getSnapshot()).toMatchObject({ status: "ok", data: { settings: { language: "en" } } });
   });
@@ -92,9 +101,33 @@ describe("settings writes", () => {
     expect(overviewLoads).toBe(2);
   });
 
+  it("sends the revision the settings were built on and reloads them after a conflict", async () => {
+    let loads = 0;
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          bodies.push(String(init.body));
+          return reply({ error: "settings_changed" }, 409);
+        }
+        loads += 1;
+        return reply({ settings: { language: "ar" }, revision: "r8" });
+      }),
+    );
+    const feed = getFeed("/api/settings", 30_000);
+    feed.subscribe(() => undefined);
+    await new Promise((r) => setTimeout(r, 10));
+    const r = await saveSettings({ language: "en" } as SettingsData, "r7");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(r.kind).toBe("conflict");
+    expect(JSON.parse(bodies[0] ?? "{}")).toEqual({ settings: { language: "en" }, revision: "r7" });
+    expect(loads).toBe(2);
+  });
+
   it("does not publish anything when a write fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "reauth_required" }, 403)));
     expect((await testChannel("x")).kind).toBe("reauth");
-    expect((await saveSettings({} as SettingsData)).kind).toBe("reauth");
+    expect((await saveSettings({} as SettingsData, "")).kind).toBe("reauth");
   });
 });

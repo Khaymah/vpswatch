@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ProjectsEditor } from "./ProjectsEditor";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
@@ -6,21 +5,21 @@ import { Async } from "../Async";
 import { buildProjects } from "../../lib/settingsBuild";
 import { useApps } from "../../lib/hooks";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { t } from "../../i18n";
 import type { ProjectSettings, SettingsView } from "../../lib/types";
 
-const same = (a: ProjectSettings[], b: ProjectSettings[]) => JSON.stringify(a) === JSON.stringify(b);
 const fromView = (v: SettingsView): ProjectSettings[] => (v.settings.projects ?? []).map((p) => ({ name: p.name, apps: p.apps ?? [] }));
 
 export function ProjectsSection({ view }: { view: SettingsView }) {
   const apps = useApps();
-  const [list, setList] = useState<ProjectSettings[]>(() => fromView(view));
+  const [list, setList, dirty] = useDraft<ProjectSettings[]>(fromView(view));
   const w = useWrite();
   const save = async () => {
     const b = buildProjects(view.settings, list);
     if (!b.ok) return w.reject(t(b.error));
-    await w.run(saveSettings(b.settings));
+    await w.run(saveSettings(b.settings, view.revision));
   };
   return (
     <SetCard title={t("settings.projects")} icon="dashboard" help={t("settings.projectsHelp")}>
@@ -36,7 +35,7 @@ export function ProjectsSection({ view }: { view: SettingsView }) {
           />
         )}
       </Async>
-      <SaveBar w={w} dirty={!same(list, fromView(view))} onSave={() => void save()} />
+      <SaveBar w={w} dirty={dirty} onSave={() => void save()} />
     </SetCard>
   );
 }

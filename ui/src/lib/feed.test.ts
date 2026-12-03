@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getFeed, isExpired, resetFeeds } from "./feed";
+import { getFeed, isExpired, resetFeeds, setFeedData } from "./feed";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -90,5 +90,17 @@ describe("feed", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(61_000);
     expect(getFeed("/api/x", 1000)).not.toBe(f);
+  });
+
+  it("drops a response that started before newer data was published", async () => {
+    let release: (r: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (release = resolve))));
+    const f = getFeed("/api/settings", 30_000);
+    f.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(1);
+    setFeedData((u) => u === "/api/settings", { revision: "new" });
+    release(json({ revision: "old" }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.getSnapshot()).toMatchObject({ status: "ok", data: { revision: "new" } });
   });
 });

@@ -106,6 +106,7 @@ type lockedView struct {
 
 type settingsView struct {
 	Settings       config.Settings       `json:"settings"`
+	Revision       string                `json:"revision"`
 	Locked         lockedView            `json:"locked"`
 	Channels       []model.ChannelStatus `json:"channels"`
 	InsightKinds   []string              `json:"insight_kinds"`
@@ -133,7 +134,7 @@ func (a *agent) settingsView() settingsView {
 	}
 	s.AI.KeySet, s.AI.Key = secrets[config.AISecretID] != "", ""
 	return settingsView{
-		Settings: s, Channels: a.dispatch.Status(), InsightKinds: insightKinds,
+		Settings: s, Revision: a.revision(), Channels: a.dispatch.Status(), InsightKinds: insightKinds,
 		Locked:         lockedView{Mode: c.Web.Mode(), Listen: c.Web.Listen, PublicURL: c.Web.PublicURL, ConfigPath: config.Path(), StateDir: c.Agent.StateDir, StorePath: c.Store.Path},
 		Writable:       a.stateFile(config.SettingsFile) != "",
 		NeedsRestart:   a.cfg.NeedsRestart(c),
@@ -160,9 +161,18 @@ func changedKeys(old, next config.Settings, secretsChanged []string) []string {
 	return out
 }
 
-func (a *agent) saveSettings(next config.Settings, actor string) (settingsView, error) {
+var errStaleSettings = errors.New("settings: changed since they were loaded")
+
+func (a *agent) revision() string {
+	return fmt.Sprintf("%x-%d", a.startedAt.Unix(), a.settingsRev.Load())
+}
+
+func (a *agent) saveSettings(next config.Settings, revision, actor string) (settingsView, error) {
 	a.settingsMu.Lock()
 	defer a.settingsMu.Unlock()
+	if revision != "" && revision != a.revision() {
+		return settingsView{}, ipc.Conflict(errStaleSettings)
+	}
 	return a.saveLocked(next, actor)
 }
 
@@ -261,6 +271,7 @@ func (a *agent) saveLocked(next config.Settings, actor string) (settingsView, er
 	if err := config.SaveSettings(file, merged.Settings()); err != nil {
 		return settingsView{}, err
 	}
+	a.settingsRev.Add(1)
 	a.emitSettingsChanged(actor, keys)
 	a.applySettings(merged, keep)
 	return a.settingsView(), nil
@@ -294,6 +305,7 @@ func (a *agent) resetSettings(actor string) (settingsView, error) {
 			return settingsView{}, fmt.Errorf("settings: %w", err)
 		}
 	}
+	a.settingsRev.Add(1)
 	a.emitSettingsChanged(actor, []string{"reset"})
 	a.applySettings(a.base, config.Secrets{})
 	return a.settingsView(), nil
@@ -301,6 +313,7 @@ func (a *agent) resetSettings(actor string) (settingsView, error) {
 
 type settingsParams struct {
 	Settings config.Settings `json:"settings"`
+	Revision string          `json:"revision"`
 	Actor    string          `json:"actor"`
 }
 
@@ -355,7 +368,7 @@ func (a *agent) settingsHandlers(h map[string]ipc.Handler) {
 		if err := decode(raw, &p); err != nil {
 			return nil, ipc.Invalid(err)
 		}
-		return a.saveSettings(p.Settings, actorOf(p.Actor))
+		return a.saveSettings(p.Settings, p.Revision, actorOf(p.Actor))
 	}
 	h[ipc.MethodSettingsReset] = func(_ context.Context, raw json.RawMessage) (any, error) {
 		var p settingsParams

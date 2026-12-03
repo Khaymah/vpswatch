@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Field } from "./Field";
 import { SaveBar } from "./SaveBar";
 import { SetCard } from "./SetCard";
@@ -6,23 +5,23 @@ import { DigestFields } from "./DigestFields";
 import { buildNotify, notifyDraft, type NotifyDraft } from "../../lib/settingsBuild";
 import { DEFAULTS, SEVERITY_LIST } from "../../lib/settings";
 import { saveSettings } from "../../lib/write";
+import { useDraft } from "../../lib/useDraft";
 import { useWrite } from "../../lib/useWrite";
 import { t, type Key } from "../../i18n";
 import type { SettingsView, Severity } from "../../lib/types";
 
 export function NotificationsSection({ view }: { view: SettingsView }) {
   const latest = view.settings;
-  const [d, setD] = useState<NotifyDraft>(() => notifyDraft(latest));
+  const [d, setD, dirty] = useDraft<NotifyDraft>(notifyDraft(latest));
   const w = useWrite();
-  const dirty = JSON.stringify(d) !== JSON.stringify(notifyDraft(latest));
   const set = (p: Partial<NotifyDraft>) => {
     w.reset();
-    setD({ ...d, ...p });
+    setD((cur) => ({ ...cur, ...p }));
   };
   const save = async () => {
     const b = buildNotify(latest, d);
     if (!b.ok) return w.reject(t(b.error));
-    await w.run(saveSettings(b.settings));
+    await w.run(saveSettings(b.settings, view.revision));
   };
   return (
     <SetCard title={t("settings.notify")} icon="events" help={t("settings.notifyHelp")}>

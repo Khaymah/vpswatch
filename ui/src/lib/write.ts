@@ -6,6 +6,9 @@ export type WriteResult<T> =
   | { kind: "invalid"; message: string }
   | { kind: "reauth" }
   | { kind: "limited" }
+  | { kind: "conflict" }
+  | { kind: "unsure" }
+  | { kind: "expired" }
   | { kind: "down" };
 
 export type WriteFailure = Exclude<WriteResult<never>, { kind: "ok" }>;
@@ -32,14 +35,15 @@ export async function postJSON<T>(path: string, body: unknown, timeoutMs = 20_00
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
-    return { kind: "down" };
+  } catch (e) {
+    return { kind: e instanceof DOMException && e.name === "TimeoutError" ? "unsure" : "down" };
   }
   if (res.status === 401) {
     markExpired();
-    return { kind: "down" };
+    return { kind: "expired" };
   }
   if (res.status === 429) return { kind: "limited" };
+  if (res.status === 409) return { kind: "conflict" };
   if (res.status === 403) {
     const message = await errorText(res);
     return message === "reauth_required" ? { kind: "reauth" } : { kind: "invalid", message };
@@ -64,10 +68,11 @@ export function publishView(view: SettingsView): void {
 async function viewWrite(path: string, body: unknown): Promise<WriteResult<SettingsView>> {
   const r = await postJSON<SettingsView>(path, body);
   if (r.kind === "ok") publishView(r.data);
+  else if (r.kind === "conflict" || r.kind === "unsure") refreshFeeds(isSettingsUrl);
   return r;
 }
 
-export const saveSettings = (settings: SettingsData) => viewWrite("/api/settings", { settings });
+export const saveSettings = (settings: SettingsData, revision: string) => viewWrite("/api/settings", { settings, revision });
 export const resetSettings = () => viewWrite("/api/settings/reset", {});
 export const ignoreInsight = (id: string, days: number, note: string) => viewWrite("/api/insights/ignore", { id, days, note, remove: false });
 export const unignoreInsight = (id: string) => viewWrite("/api/insights/ignore", { id, days: 0, note: "", remove: true });
@@ -77,5 +82,5 @@ export async function testChannel(id: string): Promise<WriteResult<{ ok: boolean
   return r;
 }
 
-export const EXPLAIN_TIMEOUT_MS = 90_000;
+export const EXPLAIN_TIMEOUT_MS = 115_000;
 export const explainInsight = (id: string, lang: "ar" | "en") => postJSON<ExplainResult>("/api/insights/explain", { id, lang }, EXPLAIN_TIMEOUT_MS);

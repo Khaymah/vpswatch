@@ -16,6 +16,8 @@ const (
 	freshFor        = 15 * time.Minute
 	writeHeader     = "X-Vpswatch-Write"
 	ReauthRequired  = "reauth_required"
+	testWithin      = 20 * time.Second
+	explainWithin   = 100 * time.Second
 )
 
 var writePaths = map[string]bool{
@@ -66,6 +68,8 @@ func (s *Server) writeResult(w http.ResponseWriter, err error, out json.RawMessa
 	switch {
 	case err == nil:
 		writeJSON(w, out)
+	case errors.Is(err, ipc.ErrConflict):
+		writeError(w, http.StatusConflict, "settings_changed")
 	case errors.Is(err, ipc.ErrInvalid):
 		msg := err.Error()
 		for _, p := range []string{"config: ", "settings: ", "alert: "} {
@@ -90,15 +94,17 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 func (s *Server) handleSettingsSet(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Settings json.RawMessage `json:"settings"`
+		Revision string          `json:"revision"`
 	}
-	if !decodeBody(w, r, &body) || len(body.Settings) == 0 {
-		if len(body.Settings) == 0 {
-			writeError(w, http.StatusBadRequest, "settings are required")
-		}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	if len(body.Settings) == 0 {
+		writeError(w, http.StatusBadRequest, "settings are required")
 		return
 	}
 	var out json.RawMessage
-	err := s.agent.Call(r.Context(), ipc.MethodSettingsSet, map[string]any{"settings": body.Settings, "actor": actorOf(r)}, &out)
+	err := s.agent.Call(r.Context(), ipc.MethodSettingsSet, map[string]any{"settings": body.Settings, "revision": body.Revision, "actor": actorOf(r)}, &out)
 	s.writeResult(w, err, out)
 }
 
@@ -116,7 +122,7 @@ func (s *Server) handleChannelTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out json.RawMessage
-	err := s.agent.Call(r.Context(), ipc.MethodChannelTest, map[string]any{"id": body.ID}, &out)
+	err := s.agent.Call(ipc.WithTimeout(r.Context(), testWithin), ipc.MethodChannelTest, map[string]any{"id": body.ID}, &out)
 	s.writeResult(w, err, out)
 }
 
@@ -128,8 +134,9 @@ func (s *Server) handleExplain(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &body) {
 		return
 	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(explainWithin + 10*time.Second))
 	var out json.RawMessage
-	err := s.agent.Call(r.Context(), ipc.MethodInsightExplain, map[string]any{"id": body.ID, "lang": body.Lang}, &out)
+	err := s.agent.Call(ipc.WithTimeout(r.Context(), explainWithin), ipc.MethodInsightExplain, map[string]any{"id": body.ID, "lang": body.Lang}, &out)
 	s.writeResult(w, err, out)
 }
 

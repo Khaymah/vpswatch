@@ -20,10 +20,12 @@ type writeAgent struct {
 	params map[string]any
 	err    error
 	calls  int
+	within time.Duration
 }
 
-func (a *writeAgent) Call(_ context.Context, method string, params, out any) error {
+func (a *writeAgent) Call(ctx context.Context, method string, params, out any) error {
 	a.calls++
+	a.within, _ = ipc.Timeout(ctx)
 	a.method = method
 	b, _ := json.Marshal(params)
 	a.params = map[string]any{}
@@ -111,11 +113,18 @@ func TestWrite_GuardsOnTheLocalSite(t *testing.T) {
 	if rec := post(h, "/api/settings", testHost, body, okHeaders, cookie); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "language must be ar or en") || strings.Contains(rec.Body.String(), "config:") {
 		t.Errorf("validation error: %d %s", rec.Code, rec.Body)
 	}
+	agent.err = ipc.Conflict(errors.New("settings: changed since they were loaded"))
+	if rec := post(h, "/api/settings", testHost, `{"settings":{"language":"en"},"revision":"r1"}`, okHeaders, cookie); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "settings_changed") || agent.params["revision"] != "r1" {
+		t.Errorf("stale save: %d %s %+v", rec.Code, rec.Body, agent.params)
+	}
 	agent.err = nil
+	if rec := post(h, "/api/insights/explain", testHost, `{"id":"disk_filling","lang":"ar"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodInsightExplain || agent.within < 90*time.Second {
+		t.Errorf("explain: %d %s within %s", rec.Code, agent.method, agent.within)
+	}
 	if rec := post(h, "/api/insights/ignore", testHost, `{"id":"unused_apps","days":7}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodInsightIgnore || agent.params["id"] != "unused_apps" {
 		t.Errorf("ignore: %d %+v", rec.Code, agent.params)
 	}
-	if rec := post(h, "/api/settings/test", testHost, `{"id":"team"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodChannelTest {
+	if rec := post(h, "/api/settings/test", testHost, `{"id":"team"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodChannelTest || agent.within < 15*time.Second {
 		t.Errorf("channel test: %d %s", rec.Code, agent.method)
 	}
 	limited := false

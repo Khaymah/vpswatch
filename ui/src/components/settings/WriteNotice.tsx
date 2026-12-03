@@ -1,9 +1,16 @@
 import { REAUTH_COMMAND, type WriteFailure } from "../../lib/write";
-import { t } from "../../i18n";
+import { getLang, isolateLatin, t, type Key } from "../../i18n";
 import { CopyLine } from "../CopyLine";
 
+const PLAIN: Partial<Record<WriteFailure["kind"], Key>> = {
+  limited: "write.limited",
+  conflict: "write.conflict",
+  unsure: "write.unsure",
+  down: "write.down",
+};
+
 export function WriteNotice({ fail }: { fail: WriteFailure | null }) {
-  if (!fail) return null;
+  if (!fail || fail.kind === "expired") return null;
   if (fail.kind === "reauth") {
     return (
       <div className="notice" data-tone="warn" role="alert">
@@ -11,15 +18,31 @@ export function WriteNotice({ fail }: { fail: WriteFailure | null }) {
           <b>{t("write.reauthTitle")}</b>
         </p>
         <p>{t("write.reauthBody")}</p>
-        <CopyLine text={REAUTH_COMMAND} />
-        <p>{t("write.reauthAfter")}</p>
+        <ol className="sent-list">
+          <li>
+            {t("write.reauthStep1")}
+            <CopyLine text={REAUTH_COMMAND} />
+          </li>
+          <li>{t("write.reauthStep2")}</li>
+          <li>{t("write.reauthStep3")}</li>
+        </ol>
       </div>
     );
   }
-  const text = fail.kind === "invalid" ? fail.message || t("write.invalid") : fail.kind === "limited" ? t("write.limited") : t("write.down");
+  if (fail.kind === "invalid") {
+    const detail = fail.message && getLang() === "ar" ? isolateLatin(fail.message) : fail.message;
+    return (
+      <div className="notice" data-tone="bad" role="alert">
+        <p>
+          <b>{t("write.invalid")}</b>
+        </p>
+        {detail && <p dir="auto">{detail}</p>}
+      </div>
+    );
+  }
   return (
-    <div className="notice" data-tone="bad" role="alert">
-      <p dir="auto">{text}</p>
+    <div className="notice" data-tone={fail.kind === "down" ? "bad" : "warn"} role="alert">
+      <p>{t(PLAIN[fail.kind] ?? "write.down")}</p>
     </div>
   );
 }

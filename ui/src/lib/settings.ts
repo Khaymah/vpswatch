@@ -32,6 +32,7 @@ export const nsToMin = (ns: number): number => Math.round(ns / NS_MIN);
 export const minToNs = (m: number): number => Math.round(m * NS_MIN);
 export const nsToSec = (ns: number): number => Math.round(ns / NS_SEC);
 export const secToNs = (s: number): number => Math.round(s * NS_SEC);
+export const keepNs = (original: number, shown: number, show: (ns: number) => number, back: (v: number) => number): number => (show(original) === shown ? original : back(shown));
 
 const REQUIRED_KEY = "channel.err.secretRequired";
 
@@ -200,7 +201,57 @@ export function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export type ImportResult = { ok: true; settings: SettingsData } | { ok: false; reason: "json" | "shape" };
+const IMPORT_SHAPE = {
+  language: "string",
+  spike: "object",
+  alerts: "object",
+  files: "object",
+  inventory: "object",
+  insights: "object",
+  projects: "list",
+  update: "object",
+  checks: "object",
+  ai: "object",
+} as const;
+
+export type ImportKey = keyof typeof IMPORT_SHAPE;
+export type ImportResult = { ok: true; settings: SettingsData; changed: ImportKey[] } | { ok: false; reason: "json" | "shape" };
+
+const IMPORT_KEYS = Object.keys(IMPORT_SHAPE) as ImportKey[];
+
+function fits(key: ImportKey, v: unknown): boolean {
+  const kind = IMPORT_SHAPE[key];
+  if (kind === "string") return typeof v === "string";
+  if (kind === "list") return v === null || Array.isArray(v);
+  return isPlainObject(v);
+}
+
+function mergeChannels(current: ChannelSettings[], incoming: unknown): ChannelSettings[] | null {
+  if (incoming === null || incoming === undefined) return current;
+  if (!Array.isArray(incoming)) return null;
+  const out = [...current];
+  for (const raw of incoming as unknown[]) {
+    if (!isPlainObject(raw) || typeof raw.id !== "string") return null;
+    const { secret_set: _flag, ...rest } = raw;
+    const at = out.findIndex((c) => c.id === raw.id);
+    const known = out[at];
+    if (known) out[at] = { ...known, ...rest } as ChannelSettings;
+    else out.push({ ...rest, secret_set: false } as ChannelSettings);
+  }
+  return out;
+}
+
+function mergeKey(key: ImportKey, current: SettingsData, v: unknown): unknown {
+  if (!isPlainObject(v)) return v;
+  if (key === "alerts") {
+    const channels = mergeChannels(current.alerts.channels ?? [], v.channels);
+    if (channels === null) return null;
+    const digest = isPlainObject(v.digest) ? { ...current.alerts.digest, ...v.digest } : current.alerts.digest;
+    return { ...current.alerts, ...v, channels, digest };
+  }
+  if (key === "ai") return { ...current.ai, ...v, key_set: current.ai.key_set };
+  return { ...(current[key] as object), ...v };
+}
 
 export function parseImport(text: string, current: SettingsData): ImportResult {
   let raw: unknown;
@@ -211,12 +262,23 @@ export function parseImport(text: string, current: SettingsData): ImportResult {
   }
   if (!isPlainObject(raw)) return { ok: false, reason: "shape" };
   const body = isPlainObject(raw.settings) && Object.keys(raw).length === 1 ? raw.settings : raw;
-  return { ok: true, settings: { ...current, ...body } as SettingsData };
+  const next: Record<string, unknown> = { ...current };
+  const changed: ImportKey[] = [];
+  for (const key of IMPORT_KEYS) {
+    if (!(key in body)) continue;
+    if (!fits(key, body[key])) return { ok: false, reason: "shape" };
+    const merged = mergeKey(key, current, body[key]);
+    if (merged === null && IMPORT_SHAPE[key] === "object") return { ok: false, reason: "shape" };
+    next[key] = merged;
+    if (JSON.stringify(merged) !== JSON.stringify(current[key])) changed.push(key);
+  }
+  return { ok: true, settings: next as unknown as SettingsData, changed };
 }
 
 export function exportText(s: SettingsData): string {
   const channels = (s.alerts.channels ?? []).map(({ secret: _secret, ...rest }) => rest);
-  return `${JSON.stringify({ ...s, alerts: { ...s.alerts, channels } }, null, 2)}\n`;
+  const { key: _key, ...ai } = s.ai;
+  return `${JSON.stringify({ ...s, alerts: { ...s.alerts, channels }, ai }, null, 2)}\n`;
 }
 
 export function projectsByApp(projects: ProjectSettings[] | null | undefined): Map<string, string[]> {

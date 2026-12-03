@@ -1,5 +1,5 @@
 import type { Key } from "../i18n";
-import { cleanPath, cleanProjects, fromLines, inRange, minToNs, nsToMin, nsToSec, projectError, secToNs, toLines } from "./settings";
+import { cleanPath, cleanProjects, fromLines, inRange, keepNs, minToNs, nsToMin, nsToSec, projectError, secToNs, toLines } from "./settings";
 import type { ProjectSettings, SettingsData, Severity } from "./types";
 
 export type Built = { ok: true; settings: SettingsData } | { ok: false; error: Key };
@@ -34,7 +34,7 @@ export function buildNotify(latest: SettingsData, d: NotifyDraft): Built {
   if (weekday === null || hour === null) return fail("settings.err.digest");
   return {
     ok: true,
-    settings: { ...latest, alerts: { ...latest.alerts, min_severity: d.minSeverity, cooldown_ns: minToNs(cooldown), max_per_hour: perHour, digest: { enabled: d.digestEnabled, weekday, hour } } },
+    settings: { ...latest, alerts: { ...latest.alerts, min_severity: d.minSeverity, cooldown_ns: keepNs(latest.alerts.cooldown_ns, cooldown, nsToMin, minToNs), max_per_hour: perHour, digest: { enabled: d.digestEnabled, weekday, hour } } },
   };
 }
 
@@ -73,7 +73,7 @@ export function buildProblems(latest: SettingsData, d: ProblemsDraft): Built {
     ok: true,
     settings: {
       ...latest,
-      spike: { threshold_pct: threshold, min_pct: min, delta_pct: delta, hysteresis_pct: hyst, sustain_ns: secToNs(sustain), recover_ns: secToNs(recover) },
+      spike: { threshold_pct: threshold, min_pct: min, delta_pct: delta, hysteresis_pct: hyst, sustain_ns: keepNs(latest.spike.sustain_ns, sustain, nsToSec, secToNs), recover_ns: keepNs(latest.spike.recover_ns, recover, nsToSec, secToNs) },
       insights: { ...latest.insights, unused_after_days: days },
     },
   };
@@ -94,7 +94,7 @@ export function buildFiles(latest: SettingsData, d: FilesDraft): Built {
   if (![...roots, ...watch].every(cleanPath)) return fail("settings.err.path");
   const audit = inRange(d.auditMin, 10, 100000, true);
   if (audit === null) return fail("settings.err.audit");
-  return { ok: true, settings: { ...latest, files: { extra_roots: roots, watch_paths: watch, audit_every_ns: minToNs(audit) } } };
+  return { ok: true, settings: { ...latest, files: { extra_roots: roots, watch_paths: watch, audit_every_ns: keepNs(latest.files.audit_every_ns, audit, nsToMin, minToNs) } } };
 }
 
 export interface ChecksDraft {

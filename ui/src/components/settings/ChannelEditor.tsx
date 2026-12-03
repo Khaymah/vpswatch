@@ -31,7 +31,7 @@ export function ChannelEditor({ view, initial, onClose, onSaved }: Props) {
   const err = (k: keyof typeof errors) => (errors[k] ? t(errors[k] as Key) : null);
   const set = (p: Partial<ChannelForm>) => {
     w.reset();
-    setF({ ...f, ...p });
+    setF((cur) => ({ ...cur, ...p }));
   };
   const kinds = [...new Set([...(view.insight_kinds ?? []), ...f.kinds])];
   const isTg = f.type === "telegram";
@@ -40,7 +40,7 @@ export function ChannelEditor({ view, initial, onClose, onSaved }: Props) {
   const save = async () => {
     setTried(true);
     if (hasErrors(validateChannel(f, taken))) return;
-    const r = await w.run(saveSettings(upsertChannel(view.settings, f)));
+    const r = await w.run(saveSettings(upsertChannel(view.settings, f), view.revision));
     if (r.kind === "ok") {
       onSaved?.(f.id);
       onClose();

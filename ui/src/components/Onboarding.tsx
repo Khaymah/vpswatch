@@ -114,7 +114,7 @@ function Panel({ view }: { view: SettingsView }) {
   const apps = useApps();
   const [step, setStep] = useState<Step>("language");
   const [lang, setLang] = useState<Lang>(latest.language);
-  const [projects, setProjects] = useState<ProjectSettings[]>([]);
+  const [projects, setProjects] = useState<ProjectSettings[]>(() => (latest.projects ?? []).map((p) => ({ name: p.name, apps: p.apps ?? [] })));
   const [digest, setDigest] = useState(() => {
     const d = notifyDraft(latest);
     return { digestEnabled: true, weekday: d.weekday, hour: d.hour };
@@ -127,14 +127,14 @@ function Panel({ view }: { view: SettingsView }) {
   const next = () => setStep(STEPS[n + 1] ?? step);
 
   const finish = async (settings = latest) => {
-    const r = await w.run(saveSettings(markOnboarded(settings)));
+    const r = await w.run(saveSettings(markOnboarded(settings), view.revision));
     if (r.kind === "ok") setFinished(true);
   };
 
   const advance = async () => {
     if (step === "language") {
       if (lang !== latest.language) {
-        const r = await w.run(saveSettings(buildLanguage(latest, lang)));
+        const r = await w.run(saveSettings(buildLanguage(latest, lang), view.revision));
         if (r.kind !== "ok") return;
       }
       return next();
@@ -144,7 +144,7 @@ function Panel({ view }: { view: SettingsView }) {
       if (named.length > 0) {
         const b = buildProjects(latest, named);
         if (!b.ok) return w.reject(t(b.error));
-        const r = await w.run(saveSettings(b.settings));
+        const r = await w.run(saveSettings(b.settings, view.revision));
         if (r.kind !== "ok") return;
       }
       return next();

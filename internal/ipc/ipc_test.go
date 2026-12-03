@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func startServer(t *testing.T, h map[string]Handler) *Client {
@@ -66,5 +67,31 @@ func TestClient_Call_NoServer(t *testing.T) {
 	c := NewClient(filepath.Join(t.TempDir(), "missing.sock"))
 	if err := c.Call(context.Background(), "x.get", nil, nil); err == nil {
 		t.Error("expected dial error")
+	}
+}
+
+func TestClient_Call_ConflictMapsToSentinel(t *testing.T) {
+	c := startServer(t, map[string]Handler{
+		"x.set": func(context.Context, json.RawMessage) (any, error) { return nil, Conflict(errors.New("stale")) },
+	})
+	if err := c.Call(context.Background(), "x.set", nil, nil); !errors.Is(err, ErrConflict) || errors.Is(err, ErrInvalid) {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestClient_Call_WithTimeoutOutlivesTheDefault(t *testing.T) {
+	c := startServer(t, map[string]Handler{
+		"slow.get": func(context.Context, json.RawMessage) (any, error) {
+			time.Sleep(150 * time.Millisecond)
+			return map[string]bool{"ok": true}, nil
+		},
+	})
+	c.timeout = 30 * time.Millisecond
+	if err := c.Call(context.Background(), "slow.get", nil, nil); err == nil {
+		t.Fatal("the default timeout did not apply")
+	}
+	var out struct{ OK bool }
+	if err := c.Call(WithTimeout(context.Background(), 5*time.Second), "slow.get", nil, &out); err != nil || !out.OK {
+		t.Errorf("a longer per-call timeout failed: %v %+v", err, out)
 	}
 }

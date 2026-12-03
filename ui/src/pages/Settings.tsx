@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Async } from "../components/Async";
 import { CopyLine } from "../components/CopyLine";
 import { AISection } from "../components/settings/AISection";
@@ -48,25 +48,39 @@ function Notices({ view }: { view: SettingsView }) {
 
 function Editable({ view }: { view: SettingsView }) {
   const off = !view.writable;
+  const [epoch, setEpoch] = useState(0);
+  const [advanced, setAdvanced] = useState(false);
   return (
     <div className="settings-page">
       <p className="page-intro">{t("settings.intro")}</p>
       <Notices view={view} />
-      <LanguageSection view={view} readOnly={off} />
-      <Locked off={off}>
-        <NotificationsSection view={view} />
-        <ChannelsSection view={view} />
-        <AISection view={view} />
-        <ProblemsSection view={view} />
-        <FilesSection view={view} />
-        <ChecksSection view={view} />
-        <IgnoredSection view={view} />
-        <ProjectsSection view={view} />
-        <UpdatesSection view={view} />
-      </Locked>
-      <LockedSection view={view} />
-      <BackupSection view={view} readOnly={off} />
-      <Details />
+      <div className="settings-group" key={epoch}>
+        <Locked off={off}>
+          <ChannelsSection view={view} />
+          <NotificationsSection view={view} />
+        </Locked>
+        <LanguageSection view={view} readOnly={off} />
+        <details className="advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
+          <summary>
+            <b>{t("settings.advanced")}</b>
+            <span>{t("settings.advancedHelp")}</span>
+          </summary>
+          <div className="settings-group">
+            <Locked off={off}>
+              <ProjectsSection view={view} />
+              <IgnoredSection view={view} />
+              <AISection view={view} />
+              <ProblemsSection view={view} />
+              <ChecksSection view={view} />
+              <FilesSection view={view} />
+              <UpdatesSection view={view} />
+            </Locked>
+            <LockedSection view={view} />
+            <BackupSection view={view} readOnly={off} onReplaced={() => setEpoch((n) => n + 1)} />
+            <Details />
+          </div>
+        </details>
+      </div>
     </div>
   );
 }
@@ -92,4 +106,3 @@ export function Settings() {
     </Async>
   );
 }
-
