@@ -77,6 +77,9 @@ func Insights(in InsightsInput) []model.Insight {
 	for _, i := range SecurityInsights(in.Now, in.Posture, in.Apps) {
 		add(i, true)
 	}
+	for _, i := range slowQueries(in) {
+		add(i, true)
+	}
 	byGroup := AppOfGroup(in.Apps)
 	for _, f := range in.Findings {
 		add(fromFinding(in.Now, f, byGroup[f.GroupKey]))

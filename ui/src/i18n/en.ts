@@ -1222,4 +1222,5 @@ export const en: Record<Key, string> = {
   "srv.err.noChannel": "This channel no longer exists. Reload the page.",
   "srv.err.origin": "The request was refused because it did not come from this page itself. Reload the page and try again.",
   "srv.err.stateDir": "The agent cannot save settings because its state folder is not set up or not writable.",
+  "kind.insight.slow_queries": "Slow database queries",
 };
