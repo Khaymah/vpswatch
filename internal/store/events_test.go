@@ -40,3 +40,15 @@ func TestStore_Events_NewestFirst(t *testing.T) {
 		t.Errorf("got %+v %v", got, err)
 	}
 }
+
+func TestStore_LastEvent(t *testing.T) {
+	s := openTest(t)
+	if _, ok, err := s.LastEvent(ctx, model.EventAgentStarted); ok || err != nil {
+		t.Fatalf("empty store: %v %v", ok, err)
+	}
+	now := time.Unix(1764600000, 0)
+	_ = s.InsertEvents(ctx, []model.Event{{At: now, Kind: model.EventAgentStarted, Detail: "agent v1 started"}, {At: now, Kind: model.EventAgentStarted, Detail: "agent v2 started"}})
+	if e, ok, _ := s.LastEvent(ctx, model.EventAgentStarted); !ok || e.Detail != "agent v2 started" {
+		t.Errorf("got %+v", e)
+	}
+}

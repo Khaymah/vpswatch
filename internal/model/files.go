@@ -57,6 +57,7 @@ const (
 	EventFindingResolved = "finding_resolved"
 	EventUnitFailed      = "unit_failed"
 	EventAgentStarted    = "agent_started"
+	EventAgentUpdated    = "agent_updated"
 )
 
 const (

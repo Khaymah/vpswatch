@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -204,6 +205,9 @@ func run(ctx context.Context, cfg config.Config) error {
 		go a.notifier.Run(ctx)
 	}
 	go a.runEvents(ctx)
+	if prev := a.previousVersion(ctx); prev != "" && prev != version {
+		a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentUpdated, Severity: model.SeverityWarning, Detail: "vpswatch updated from " + prev + " to " + version})
+	}
 	a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentStarted, Severity: model.SeverityInfo, Detail: "agent " + version + " started"})
 	go a.collector.Run(ctx, cfg.Agent.FastInterval, a.observe)
 	go a.runFileAudit(ctx)
@@ -226,4 +230,17 @@ func socketGroup(name string) string {
 		return ""
 	}
 	return name
+}
+
+func (a *agent) previousVersion(ctx context.Context) string {
+	if a.store == nil {
+		return ""
+	}
+	e, ok, err := a.store.LastEvent(ctx, model.EventAgentStarted)
+	if err != nil || !ok {
+		return ""
+	}
+	v, _ := strings.CutPrefix(e.Detail, "agent ")
+	v, _ = strings.CutSuffix(v, " started")
+	return v
 }

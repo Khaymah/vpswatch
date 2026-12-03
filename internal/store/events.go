@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -80,4 +81,19 @@ func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) LastEvent(ctx context.Context, kind string) (model.Event, bool, error) {
+	var e model.Event
+	var at int64
+	err := s.db.QueryRowContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail FROM events WHERE kind = ? ORDER BY id DESC LIMIT 1`, kind).
+		Scan(&e.ID, &at, &e.Kind, &e.Severity, &e.GroupKey, &e.Path, &e.Detail)
+	if errors.Is(err, sql.ErrNoRows) {
+		return e, false, nil
+	}
+	if err != nil {
+		return e, false, fmt.Errorf("store: last event: %w", err)
+	}
+	e.At = time.Unix(at, 0)
+	return e, true, nil
 }
