@@ -37,8 +37,8 @@ Acceptance: History survives restarts, 6h-7d ranges work, every group has a usag
 - [x] store: rollups 1s→1m→1h and retention
 - [x] analyze: baselines (EWMA, p95, RSS slope)
 - [x] analyze: rules memory_leak, cpu_spin, idle_hog, over_provisioned, fd_leak, starved, crash_loop
-- [ ] inventory: systemd units/timers state, crontabs, pm2 list, nginx vhost → upstream port mapping and last request
-- [ ] usage verdicts: Active / Idle / Orphan / Dead
+- [x] inventory: systemd units/timers state, crontabs, pm2 list, nginx vhost → upstream port mapping and last request
+- [x] usage verdicts: Active / Idle / Orphan / Dead
 - [ ] ui: range selector backed by rollups
 - [ ] ui: Services page (search, filters, detail with evidence and advice)
 - [ ] ui: System Health page (PSI, steal history, failed units, agent self-usage)

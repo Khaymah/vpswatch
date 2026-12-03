@@ -16,6 +16,39 @@ type View struct {
 	history   *ring.Ring[model.HostPoint]
 	incidents []model.Incident
 	maxInc    int
+	services  []model.ServiceReport
+	findings  []model.Finding
+	inventory model.Inventory
+}
+
+func (v *View) SetServices(services []model.ServiceReport, findings []model.Finding) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.services, v.findings = services, findings
+}
+
+func (v *View) Services() []model.ServiceReport {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return append([]model.ServiceReport(nil), v.services...)
+}
+
+func (v *View) Findings() []model.Finding {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return append([]model.Finding(nil), v.findings...)
+}
+
+func (v *View) SetInventory(inv model.Inventory) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.inventory = inv
+}
+
+func (v *View) Inventory() model.Inventory {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.inventory
 }
 
 func New(historyLen, maxIncidents int) *View {

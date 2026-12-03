@@ -14,6 +14,9 @@ const (
 	MethodAgentStatus   = "agent.status"
 	MethodHistoryRange  = "history.range"
 	MethodGroupHistory  = "group.history"
+	MethodServicesList  = "services.list"
+	MethodFindingsList  = "findings.list"
+	MethodInventoryGet  = "inventory.get"
 )
 
 const maxRequestBytes = 1 << 20

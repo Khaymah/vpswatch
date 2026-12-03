@@ -1,0 +1,94 @@
+package inventory
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+var fixture = DirFS("testdata/root")
+
+type fakeRunner map[string]string
+
+func (f fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	key := name + " " + strings.Join(args, " ")
+	for prefix, out := range f {
+		if strings.HasPrefix(key, prefix) {
+			return []byte(out), nil
+		}
+	}
+	return nil, errors.New("unexpected " + key)
+}
+
+func TestVhosts_ResolvesUpstreamPortsAndLastRequest(t *testing.T) {
+	vs := Vhosts(fixture)
+	if len(vs) != 2 {
+		t.Fatalf("got %d vhosts: %+v", len(vs), vs)
+	}
+	app := vs[0]
+	if app.File != "/etc/nginx/sites-enabled/app" {
+		app = vs[1]
+	}
+	if !reflect.DeepEqual(app.UpstreamPorts, []uint16{3000, 3001, 4000}) {
+		t.Errorf("ports %v", app.UpstreamPorts)
+	}
+	if app.Root != "/var/www/app/public" || len(app.ServerNames) != 2 || app.Listen[0] != "443" || app.LastRequestAt.IsZero() {
+		t.Errorf("app %+v", app)
+	}
+}
+
+func TestCron_ParsesAllSourcesAndRedacts(t *testing.T) {
+	entries := Cron(fixture, func(s string) string { return strings.ReplaceAll(s, "hunter2", "***") })
+	if len(entries) != 3 {
+		t.Fatalf("got %+v", entries)
+	}
+	byUser := map[string]string{}
+	for _, e := range entries {
+		byUser[e.User+" "+e.Schedule] = e.Command
+	}
+	if byUser["root 17 * * * *"] == "" || byUser["deploy */5 * * * *"] != "/home/deploy/sync.sh" || !strings.Contains(byUser["root @daily"], "--password=***") {
+		t.Errorf("got %v", byUser)
+	}
+}
+
+func TestPM2_ReadsUserDumps(t *testing.T) {
+	apps := PM2(fixture)
+	if len(apps) != 1 || apps[0].Owner != "deploy" || apps[0].Instances != 2 || apps[0].Cwd != "/srv/api" {
+		t.Errorf("got %+v", apps)
+	}
+}
+
+func TestUnitsAndTimers_FromSystemctl(t *testing.T) {
+	r := fakeRunner{
+		"systemctl list-units --type=service":               "nginx.service loaded active running nginx\nold.service loaded failed failed Old\n",
+		"systemctl list-units --type=timer":                 "backup.timer loaded active waiting Backup\n",
+		"systemctl show --timestamp=unix -p Id,Description": "Id=nginx.service\nActiveState=active\nSubState=running\nNRestarts=0\nMainPID=812\nMemoryMax=infinity\nActiveEnterTimestamp=@1764500000\n\nId=old.service\nActiveState=failed\nSubState=failed\nNRestarts=7\nMemoryMax=536870912\n",
+		"systemctl show --timestamp=unix -p Id,Unit":        "Id=backup.timer\nUnit=backup.service\nActiveState=active\nNextElapseUSecRealtime=@1764600000\nLastTriggerUSec=n/a\n",
+	}
+	units, err := Units(context.Background(), r)
+	if err != nil || len(units) != 2 {
+		t.Fatalf("units %+v %v", units, err)
+	}
+	if units[0].MainPID != 812 || units[0].MemoryMaxBytes != 0 || !units[0].StartedAt.Equal(time.Unix(1764500000, 0)) {
+		t.Errorf("nginx %+v", units[0])
+	}
+	if units[1].NRestarts != 7 || units[1].MemoryMaxBytes != 512<<20 {
+		t.Errorf("old %+v", units[1])
+	}
+	timers, err := Timers(context.Background(), r)
+	if err != nil || len(timers) != 1 || timers[0].Activates != "backup.service" || !timers[0].LastRunAt.IsZero() {
+		t.Errorf("timers %+v %v", timers, err)
+	}
+}
+
+func TestParseTimestamp_Formats(t *testing.T) {
+	if got := parseTimestamp("Thu 2026-12-03 08:00:00 UTC"); got.IsZero() {
+		t.Error("human format not parsed")
+	}
+	if !parseTimestamp("n/a").IsZero() || !parseTimestamp("").IsZero() {
+		t.Error("empty should be zero")
+	}
+}

@@ -96,6 +96,15 @@ func (a *agent) handlers() map[string]ipc.Handler {
 		ipc.MethodAgentStatus: func(context.Context, json.RawMessage) (any, error) {
 			return a.status(), nil
 		},
+		ipc.MethodServicesList: func(context.Context, json.RawMessage) (any, error) {
+			return a.view.Services(), nil
+		},
+		ipc.MethodFindingsList: func(context.Context, json.RawMessage) (any, error) {
+			return a.view.Findings(), nil
+		},
+		ipc.MethodInventoryGet: func(context.Context, json.RawMessage) (any, error) {
+			return a.view.Inventory(), nil
+		},
 		ipc.MethodHistoryRange: func(ctx context.Context, raw json.RawMessage) (any, error) {
 			p, err := decodeRange(raw)
 			if err != nil {

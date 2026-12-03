@@ -30,6 +30,7 @@ type agent struct {
 	view      *live.View
 	store     *store.Store
 	writer    *store.Writer
+	restarts  *analyze.RestartTracker
 
 	mu          sync.Mutex
 	nextID      int64
@@ -57,6 +58,7 @@ func newAgent(cfg config.Config) (*agent, error) {
 		grouper:   classify.New(sigs),
 		detector:  analyze.NewDetector(spikeConfig(cfg.Spike)),
 		view:      live.New(cfg.Agent.HistoryPoints, cfg.Agent.MaxIncidents),
+		restarts:  analyze.NewRestartTracker(24 * time.Hour),
 	}
 	a.openStore()
 	return a, nil
@@ -159,6 +161,8 @@ func run(ctx context.Context, cfg config.Config) error {
 	slog.Info("agent started", "socket_path", cfg.Agent.SocketPath, "proc_root", cfg.Agent.ProcRoot, "fast_interval", cfg.Agent.FastInterval)
 
 	go a.collector.Run(ctx, cfg.Agent.FastInterval, a.observe)
+	go a.runInventory(ctx)
+	go a.runEvaluate(ctx)
 	if err := ipc.NewServer(a.handlers()).Serve(ctx, ln); err != nil {
 		return fmt.Errorf("agent: %w", err)
 	}

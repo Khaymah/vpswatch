@@ -33,6 +33,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/incidents/{id}", s.handleIncident)
 	s.mux.HandleFunc("GET /api/memory", s.proxy(ipc.MethodMemoryGet))
 	s.mux.HandleFunc("GET /api/status", s.proxy(ipc.MethodAgentStatus))
+	s.mux.HandleFunc("GET /api/services", s.proxy(ipc.MethodServicesList))
+	s.mux.HandleFunc("GET /api/findings", s.proxy(ipc.MethodFindingsList))
+	s.mux.HandleFunc("GET /api/inventory", s.proxy(ipc.MethodInventoryGet))
 	s.mux.HandleFunc("GET /api/history/range", s.handleRange(ipc.MethodHistoryRange))
 	s.mux.HandleFunc("GET /api/groups/{key}/history", s.handleRange(ipc.MethodGroupHistory))
 	s.mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {
