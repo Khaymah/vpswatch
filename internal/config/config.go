@@ -12,6 +12,13 @@ import (
 
 const DefaultPath = "/etc/vpswatch/config.yaml"
 
+func Path() string {
+	if p := os.Getenv("VPSWATCH_CONFIG"); p != "" {
+		return p
+	}
+	return DefaultPath
+}
+
 type Config struct {
 	Agent Agent `yaml:"agent" json:"agent"`
 	Spike Spike `yaml:"spike" json:"spike"`

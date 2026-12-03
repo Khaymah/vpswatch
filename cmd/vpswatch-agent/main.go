@@ -16,7 +16,7 @@ var version = "dev"
 
 func main() {
 	showVersion := flag.Bool("version", false, "print version and exit")
-	configPath := flag.String("config", config.DefaultPath, "path to config.yaml")
+	configPath := flag.String("config", config.Path(), "path to config.yaml (env VPSWATCH_CONFIG)")
 	socketPath := flag.String("socket-path", "", "override agent.socket_path")
 	procRoot := flag.String("proc-root", "", "override agent.proc_root")
 	flag.Parse()

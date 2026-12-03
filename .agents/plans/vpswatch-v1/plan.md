@@ -22,8 +22,8 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] ring + live: generic ring buffer and latest view
 - [x] ipc: protocol, server on agent.sock, client
 - [x] cmd/vpswatch-agent: wiring, config defaults, signal handling
-- [ ] web: unix socket server, launch token mint/exchange, session, Host allowlist, CSP, read-only API (/api/live, /api/incidents, /api/groups)
-- [ ] opener: vpswatch open (ssh -L to remote socket, token via ssh, open browser); verify Windows OpenSSH supports remote unix socket forwarding, else TCP fallback
+- [x] web: unix socket server, launch token mint/exchange, session, Host allowlist, CSP, read-only API (/api/live, /api/incidents, /api/groups)
+- [x] opener: vpswatch open (ssh -L to remote socket, token via ssh, open browser); verify Windows OpenSSH supports remote unix socket forwarding, else TCP fallback (verified on Linux OpenSSH 9.6 against a real sshd; Windows not testable here, so open falls back automatically to a per-connection ssh stdio bridge, no TCP port on the server)
 - [ ] ui: Vite + React + TS scaffold with Aurora tokens, built by bun, embedded via go:embed
 - [ ] ui: Dashboard page (KPIs, CPU chart with incidents, top memory, services summary, events)
 - [ ] ui: CPU Forensics page
