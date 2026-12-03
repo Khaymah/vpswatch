@@ -244,19 +244,31 @@ sudo systemctl restart vpswatch-agent
 
 The agent refuses a credential file that others can read, and `api_url` must be `https`. `critical` events bypass the hourly cap (`alerts.max_per_hour`) but not the cooldown (`alerts.cooldown`).
 
-## Upgrading
+## Upgrading (automatic)
+
+The installer enables `vpswatch-update.timer` (a daily script on OpenRC). Once a day, at a random time, it:
+
+1. looks for a newer release **on the same channel**: `-rc.N` installs move only to newer rc releases, `vX.Y.Z` installs only to newer stable ones;
+2. verifies the signature on `checksums.txt` against the key compiled into the binary, then the sha256; anything wrong and nothing is installed;
+3. swaps the binaries and restarts vpswatch;
+4. rolls back by itself if the agent does not answer with the new version within 60 seconds.
+
+Every update raises an `agent_updated` event, which also reaches Telegram when alerts are on.
 
 ```bash
 vpswatch update
 ```
 
-It checks the latest release and prints the upgrade command. **It does not install anything itself.** The command is the same script, and it keeps `/etc/vpswatch/config.yaml`:
+tells you whether a newer release exists on your channel; `sudo vpswatch update --apply` installs it now. To turn auto-update off:
 
-```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
+```yaml
+update:
+  channel: off
 ```
 
-For `.deb` or `.rpm` installs, upgrade with apt or dnf from the new package. For Docker: `docker compose pull && docker compose up -d`.
+or install with `--no-auto-update`. Channels: `auto` (from the installed version), `stable`, `rc`, `off`.
+
+Auto-update skips `.deb`/`.rpm` installs (use apt or dnf), Docker (`docker compose pull && docker compose up -d`) and development builds.
 
 ## Verifying releases
 

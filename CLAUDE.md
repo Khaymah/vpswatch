@@ -10,7 +10,7 @@
 
 ## قواعد ثابتة
 
-- **Report فقط.** ممنوع أي كود بيعمل kill أو renice أو restart أو limit أو delete لأي حاجة على السيرفر.
+- **Report فقط.** ممنوع أي كود بيعمل kill أو renice أو restart أو limit أو delete لأي حاجة على السيرفر. الاستثناء الوحيد هو `internal/update` (ADR-0003): بيبدّل binaries بتاعة vpswatch ويعمل restart لخدماتها هي بس، وده بعد ما يتأكد من التوقيع.
 - **Docker للمستخدمين بس** (`Dockerfile` و `deploy/docker/`، ADR-0002). الـ deployment بتاعنا والموصى بيه هو static binary + systemd/OpenRC (`deploy/`).
 - الـ release builds بـ `CGO_ENABLED=0`، وممنوع أي dependency محتاجة cgo.
 - `internal/model` مش بيعمل import لأي package من الـ repo ومش بيعمل I/O.

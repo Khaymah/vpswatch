@@ -245,19 +245,31 @@ sudo systemctl restart vpswatch-agent
 
 الـ agent بيرفض الـ credential لو الملف readable لـ others، و `api_url` لازم يكون `https`. الـ events اللي severity بتاعها `critical` بتعدّي الـ hourly cap (`alerts.max_per_hour`) بس مش الـ cooldown (`alerts.cooldown`).
 
-## الترقية
+## الترقية (تلقائية)
+
+السكربت بيشغّل `vpswatch-update.timer` (أو سكربت يومي على OpenRC). مرة في اليوم، وفي وقت عشوائي، بيعمل التالي:
+
+1. بيدوّر على release أحدث **في نفس القناة**: نسخة `-rc.N` بتتحدّث لـ rc أحدث بس، ونسخة `vX.Y.Z` لـ stable أحدث بس.
+2. بيتأكد من توقيع `checksums.txt` بالمفتاح اللي جوه الـ binary، وبعدين من الـ sha256. لو أي حاجة فيهم مش سليمة، مش بيثبّت حاجة.
+3. بيبدّل الـ binaries ويعمل restart.
+4. لو الـ agent ما ردّش بالنسخة الجديدة خلال 60 ثانية، بيرجّع النسخة القديمة لوحده.
+
+كل تحديث بيطلّع event ‏`agent_updated`، ولو Telegram مفعّل بيوصلك عليه.
 
 ```bash
 vpswatch update
 ```
 
-بيشوف آخر release وبيطبع أمر الترقية. **ما بيثبّتش حاجة بنفسه.** الأمر هو نفس السكربت، وبيحافظ على `/etc/vpswatch/config.yaml`:
+بيقولك فيه نسخة أحدث في قناتك ولا لأ. و `sudo vpswatch update --apply` بيحدّث حالاً. ولو عايز تقفل التحديث التلقائي:
 
-```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
+```yaml
+update:
+  channel: off
 ```
 
-لو ثبّتّ بـ `.deb` أو `.rpm`، رقّي بـ apt أو dnf من الحزمة الجديدة. لو Docker: `docker compose pull && docker compose up -d`.
+أو ثبّت بـ `--no-auto-update`. القيم المتاحة: `auto` (القناة من النسخة المتثبتة)، و `stable`، و `rc`، و `off`.
+
+التحديث التلقائي مش بيشتغل في 3 حالات: لو التثبيت بـ `.deb`/`.rpm` (حدّث بـ apt أو dnf)، ولو Docker (`docker compose pull && docker compose up -d`)، ولو build تطوير.
 
 ## التحقق من الـ releases
 
