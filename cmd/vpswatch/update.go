@@ -43,7 +43,8 @@ func cmdUpdate(ctx context.Context, args []string) error {
 	client := update.SafeClient(2 * time.Minute)
 	releases, err := update.FetchReleases(ctx, client, update.DefaultAPI)
 	if err != nil {
-		return err
+		fmt.Printf("could not check for updates, will try again next run: %v\n", err)
+		return nil
 	}
 	rel, next, found := update.Pick(releases, current, channel)
 	if !found {
