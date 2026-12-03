@@ -9,40 +9,26 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/config"
+	"github.com/Khaymah/vpswatch/internal/netguard"
 )
 
 type Sender interface {
 	Send(ctx context.Context, m Message, lang string) error
 }
 
-var ErrPrivateAddress = errors.New("alert: the address is not on the public internet")
+var ErrPrivateAddress = netguard.ErrPrivateAddress
 
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
-
-func publicAddr(address string) error {
-	ap, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return ErrPrivateAddress
-	}
-	ip := ap.Addr().Unmap()
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || cgnat.Contains(ip) {
-		return ErrPrivateAddress
-	}
-	return nil
-}
+func publicAddr(address string) error { return netguard.PublicAddr(address) }
 
 func PublicClient() *http.Client {
-	d := &net.Dialer{Timeout: 8 * time.Second, Control: func(_, address string, _ syscall.RawConn) error { return publicAddr(address) }}
 	return &http.Client{
 		Timeout:       12 * time.Second,
-		Transport:     &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: 10 * time.Second, MaxIdleConns: 4, IdleConnTimeout: time.Minute},
+		Transport:     &http.Transport{Proxy: nil, DialContext: netguard.Dialer(8 * time.Second).DialContext, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: 10 * time.Second, MaxIdleConns: 4, IdleConnTimeout: time.Minute},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

@@ -257,3 +257,108 @@ type LogErrorGroup struct {
 	Count   int       `json:"count"`
 	LastAt  time.Time `json:"last_at"`
 }
+
+type TLSCheck struct {
+	NotAfter time.Time `json:"not_after"`
+	DaysLeft int       `json:"days_left"`
+	Issuer   string    `json:"issuer,omitempty"`
+	Problem  string    `json:"problem,omitempty"`
+}
+
+type SiteCheck struct {
+	Domain     string    `json:"domain"`
+	URL        string    `json:"url"`
+	At         time.Time `json:"at"`
+	OK         bool      `json:"ok"`
+	Status     int       `json:"status"`
+	Millis     int       `json:"millis"`
+	Error      string    `json:"error,omitempty"`
+	FailingFor int       `json:"failing_for"`
+	Since      time.Time `json:"since"`
+	TLS        *TLSCheck `json:"tls,omitempty"`
+}
+
+type ExposedPort struct {
+	Port    uint16 `json:"port"`
+	Address string `json:"address"`
+	AppID   string `json:"app_id,omitempty"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+}
+
+type FirewallState struct {
+	Known  bool   `json:"known"`
+	Active bool   `json:"active"`
+	Name   string `json:"name,omitempty"`
+}
+
+type LoginSource struct {
+	Address string `json:"address"`
+	Count   int    `json:"count"`
+}
+
+type SSHState struct {
+	ConfigKnown      bool          `json:"config_known"`
+	PasswordLogin    bool          `json:"password_login"`
+	RootLogin        string        `json:"root_login"`
+	LogKnown         bool          `json:"log_known"`
+	Failed24h        int           `json:"failed_24h"`
+	TopSources       []LoginSource `json:"top_sources"`
+	NewLogins        []LoginSource `json:"new_logins"`
+	Accepted24h      int           `json:"accepted_24h"`
+	AcceptedPassword int           `json:"accepted_password_24h"`
+}
+
+type UpdateState struct {
+	Known          bool      `json:"known"`
+	Pending        int       `json:"pending"`
+	Security       int       `json:"security"`
+	RebootRequired bool      `json:"reboot_required"`
+	KernelNewer    bool      `json:"kernel_newer"`
+	OS             string    `json:"os"`
+	EOL            time.Time `json:"eol"`
+	EOLKnown       bool      `json:"eol_known"`
+}
+
+type BackupTarget struct {
+	Kind      string    `json:"kind"`
+	Name      string    `json:"name"`
+	LastAt    time.Time `json:"last_at"`
+	LastBytes uint64    `json:"last_bytes"`
+	PrevBytes uint64    `json:"prev_bytes"`
+	Count     int       `json:"count"`
+	File      string    `json:"file,omitempty"`
+}
+
+type BackupState struct {
+	Dirs    []string       `json:"dirs"`
+	Files   int            `json:"files"`
+	Targets []BackupTarget `json:"targets"`
+	Tools   []string       `json:"tools"`
+}
+
+type HygieneFinding struct {
+	Kind string `json:"kind"`
+	Path string `json:"path"`
+	Site string `json:"site,omitempty"`
+}
+
+const (
+	HygieneEnvReadable = "env_world_readable"
+	HygieneGitInRoot   = "git_in_web_root"
+	HygieneArchive     = "archive_in_web_root"
+)
+
+type Posture struct {
+	At         time.Time        `json:"at"`
+	SitesAt    time.Time        `json:"sites_at"`
+	SitesOn    bool             `json:"sites_on"`
+	Sites      []SiteCheck      `json:"sites"`
+	Exposed    []ExposedPort    `json:"exposed"`
+	Firewall   FirewallState    `json:"firewall"`
+	SSH        SSHState         `json:"ssh"`
+	Updates    UpdateState      `json:"updates"`
+	Backups    BackupState      `json:"backups"`
+	Hygiene    []HygieneFinding `json:"hygiene"`
+	CertRenews bool             `json:"cert_renewal_found"`
+}
