@@ -1,6 +1,6 @@
 # ADR-0002: ‏vpswatch مشروع open source بأكتر من طريقة للوصول والتثبيت، والدخول دايماً بـ token لمرة واحدة من الـ terminal
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 - **Deciders:** Sabry Dawood
 - **Project:** vpswatch
@@ -49,8 +49,8 @@
 
 ### 4. الـ open source
 
-- الـ docs والـ README بالـ English (الجمهور عالمي)، والـ Plan و ADR بالعربي زي ما هما.
-- ‏`LICENSE` و `SECURITY.md` (إزاي تبلّغ عن ثغرة) و `CONTRIBUTING.md`.
+- الـ README والـ docs **بالعربي أساسي** (`README.md`) ومعاهم نسخة **English** (`README.en.md`)، والـ Plan و ADR بالعربي.
+- ‏`LICENSE` (Apache-2.0) و `SECURITY.md` (إزاي تبلّغ عن ثغرة) و `CONTRIBUTING.md`.
 
 ## Consequences
 

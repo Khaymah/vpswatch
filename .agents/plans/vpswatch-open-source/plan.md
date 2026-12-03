@@ -1,6 +1,6 @@
 # vpswatch open source: access modes, login tokens, release and install
 
-Status: proposed (waiting for owner go-ahead)
+Status: in progress (owner approved 2026-12-03)
 Decision: `Plan/ADR/0002-open-source-access-and-distribution.md`
 
 Acceptance: a stranger can install vpswatch on any mainstream distro with one command, pick ssh/proxy/private/direct access, log in with a one-time token printed by `vpswatch login`, and update with `vpswatch update`; every release is built and signed in CI.
@@ -22,8 +22,8 @@ Acceptance: a stranger can install vpswatch on any mainstream distro with one co
 - [ ] ci: test workflow on PRs (go test, lint, ui-test)
 
 ## Phase 8: Open source readiness
-- [ ] English README (install per method, access modes, screenshots), docs/ in English
-- [ ] LICENSE, SECURITY.md, CONTRIBUTING.md, issue templates
+- [ ] README.md in Arabic (primary) + README.en.md (install per method, access modes, screenshots)
+- [ ] LICENSE (Apache-2.0), SECURITY.md, CONTRIBUTING.md, issue templates
 - [ ] CLAUDE.md Docker rule updated per ADR-0002
 - [ ] owner: flip repository to public, first tagged release
 
