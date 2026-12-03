@@ -1,0 +1,102 @@
+package accesslog
+
+import (
+	"sort"
+	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
+)
+
+const (
+	hours    = 48
+	maxPaths = 300
+)
+
+type bucket struct {
+	hour     int64
+	requests int
+	bots     int
+	err5xx   int
+}
+
+type pathCount struct{ requests, err5xx int }
+
+type Stats struct {
+	LastRequestAt time.Time
+	LastHumanAt   time.Time
+	buckets       [hours]bucket
+	paths         map[string]*pathCount
+	pathsDay      int64
+}
+
+func newStats() *Stats { return &Stats{paths: map[string]*pathCount{}} }
+
+func (s *Stats) add(h Hit) {
+	if h.At.After(s.LastRequestAt) {
+		s.LastRequestAt = h.At
+	}
+	if !h.Bot && h.At.After(s.LastHumanAt) {
+		s.LastHumanAt = h.At
+	}
+	hour := h.At.Unix() / 3600
+	b := &s.buckets[hour%hours]
+	if b.hour != hour {
+		*b = bucket{hour: hour}
+	}
+	b.requests++
+	if h.Bot {
+		b.bots++
+	}
+	if h.Status >= 500 {
+		b.err5xx++
+	}
+	day := h.At.Unix() / 86400
+	if day != s.pathsDay {
+		if day < s.pathsDay {
+			return
+		}
+		s.paths, s.pathsDay = map[string]*pathCount{}, day
+	}
+	if h.Bot {
+		return
+	}
+	pc, ok := s.paths[h.Path]
+	if !ok {
+		if len(s.paths) >= maxPaths {
+			return
+		}
+		pc = &pathCount{}
+		s.paths[h.Path] = pc
+	}
+	pc.requests++
+	if h.Status >= 500 {
+		pc.err5xx++
+	}
+}
+
+type Summary = model.Traffic
+
+func (s *Stats) Summary(now time.Time, top int) Summary {
+	out := Summary{LastRequestAt: s.LastRequestAt, LastHumanAt: s.LastHumanAt}
+	cur := now.Unix() / 3600
+	for _, b := range s.buckets {
+		if b.hour > cur-24 && b.hour <= cur {
+			out.Requests24h += b.requests
+			out.BotRequests24h += b.bots
+			out.Errors5xx24h += b.err5xx
+		}
+	}
+	for p, c := range s.paths {
+		out.TopPaths = append(out.TopPaths, model.PathHit{Path: p, Requests: c.requests, Errors5xx: c.err5xx})
+	}
+	sort.Slice(out.TopPaths, func(i, j int) bool {
+		if out.TopPaths[i].Requests != out.TopPaths[j].Requests {
+			return out.TopPaths[i].Requests > out.TopPaths[j].Requests
+		}
+		return out.TopPaths[i].Path < out.TopPaths[j].Path
+	})
+	if len(out.TopPaths) > top {
+		out.TopPaths = out.TopPaths[:top]
+	}
+	return out
+}

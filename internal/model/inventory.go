@@ -33,14 +33,17 @@ type CronEntry struct {
 }
 
 type PM2App struct {
-	Name          string  `json:"name"`
-	Owner         string  `json:"owner"`
-	Home          string  `json:"home"`
-	Script        string  `json:"script"`
-	Cwd           string  `json:"cwd"`
-	Instances     int     `json:"instances"`
-	DaemonRunning bool    `json:"daemon_running"`
-	PIDs          []int32 `json:"pids"`
+	Name          string    `json:"name"`
+	Owner         string    `json:"owner"`
+	Home          string    `json:"home"`
+	Script        string    `json:"script"`
+	Cwd           string    `json:"cwd"`
+	Instances     int       `json:"instances"`
+	DaemonRunning bool      `json:"daemon_running"`
+	PIDs          []int32   `json:"pids"`
+	Port          uint16    `json:"port,omitempty"`
+	Restarts      int       `json:"restarts"`
+	LastOutputAt  time.Time `json:"last_output_at"`
 }
 
 func (a PM2App) Running() bool { return len(a.PIDs) > 0 }
