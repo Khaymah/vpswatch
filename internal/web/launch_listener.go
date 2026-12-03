@@ -3,6 +3,7 @@ package web
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -11,7 +12,7 @@ import (
 	"strings"
 )
 
-func ServeLaunch(ctx context.Context, ln net.Listener, s *Sessions) error {
+func ServeLaunch(ctx context.Context, ln net.Listener, s *Sessions, publicHost string) error {
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
 	for {
@@ -22,17 +23,35 @@ func ServeLaunch(ctx context.Context, ln net.Listener, s *Sessions) error {
 			}
 			return fmt.Errorf("web: accept launch: %w", err)
 		}
-		go handleLaunch(ctx, conn, s)
+		go handleLaunch(ctx, conn, s, publicHost)
 	}
 }
 
-func handleLaunch(ctx context.Context, conn net.Conn, s *Sessions) {
+func handleLaunch(ctx context.Context, conn net.Conn, s *Sessions, publicHost string) {
 	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	r := bufio.NewReader(conn)
+	r := bufio.NewReader(io.LimitReader(conn, 256))
 	line, err := r.ReadString('\n')
 	if err != nil {
+		return
+	}
+	switch strings.TrimSpace(line) {
+	case "login":
+		if publicHost == "" {
+			_, _ = fmt.Fprintln(conn, "error remote access is off; set web.listen and web.public_url")
+			return
+		}
+		_, _ = fmt.Fprintf(conn, "token %s\n", s.MintLogin(publicHost))
+		slog.Info("login token minted")
+		return
+	case "sessions":
+		_ = json.NewEncoder(conn).Encode(s.List())
+		return
+	case "revoke-all":
+		n := s.RevokeAll()
+		_, _ = fmt.Fprintf(conn, "ok %d\n", n)
+		slog.Info("all sessions revoked", "count", n)
 		return
 	}
 	port, ok := parseLaunchLine(line)
@@ -46,7 +65,7 @@ func handleLaunch(ctx context.Context, conn net.Conn, s *Sessions) {
 		return
 	}
 	slog.Info("launch token minted", "launch_id", launchID, "port", port)
-	_, _ = io.Copy(io.Discard, r)
+	_, _ = io.Copy(io.Discard, conn)
 	s.Revoke(launchID)
 	slog.Info("launch closed, sessions revoked", "launch_id", launchID)
 }
