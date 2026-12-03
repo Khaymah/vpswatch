@@ -333,7 +333,7 @@ func hygieneInsight(p model.Posture) (model.Insight, bool) {
 	}
 	i.Title = model.Text{AR: arCount(n, "ملف واحد قد يكشف", "ملفان قد يكشفان", "ملفات قد تكشف", "ملفاً قد يكشف") + " أسرار مواقعك", EN: fmt.Sprintf("%d file(s) may expose your sites' secrets", n)}
 	i.Why = model.Text{AR: "فحصنا أسماء الملفات وصلاحياتها فقط، ولم نقرأ محتواها.", EN: "We looked only at file names and permissions, not at their contents."}
-	i.Action = model.Text{AR: "اجعل صلاحية ملفات .env ‏640، وامنع الوصول إلى .git في nginx، وانقل النسخ خارج مجلد الموقع.", EN: "Set .env files to mode 640, block .git in nginx, and move backups out of the site folder."}
+	i.Action = model.Text{AR: "غيّر صلاحية ملفات .env إلى 640، وامنع الوصول إلى .git في nginx، وانقل النسخ خارج مجلد الموقع.", EN: "Set .env files to mode 640, block .git in nginx, and move backups out of the site folder."}
 	return i, true
 }
 

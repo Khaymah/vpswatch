@@ -85,7 +85,7 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 	insights := analyze.Insights(analyze.InsightsInput{
 		Now: now, Apps: apps, Findings: a.view.Findings(), FileAudit: a.view.FileAudit(),
 		Host: snap.Host, Status: snap.Status, DiskTrend: trend,
-		Channels: a.dispatch.Status(), Ignored: conf.Insights.IgnoredAt(now),
+		Channels: a.dispatch.Status(), Ignored: conf.Insights.IgnoredAt(now), Posture: a.currentPosture(),
 	})
 	overview := analyze.BuildOverview(now, apps, insights, analyze.DiskForecast(snap.Host, trend))
 	a.view.SetApps(apps, overview)

@@ -29,6 +29,7 @@ const (
 	MethodChannelTest   = "channel.test"
 	MethodInsightIgnore = "insight.ignore"
 	MethodAppAnalysis   = "app.analysis"
+	MethodPostureGet    = "posture.get"
 )
 
 const maxRequestBytes = 1 << 20

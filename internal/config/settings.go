@@ -54,6 +54,11 @@ func (i Insights) IgnoredAt(now time.Time) map[string]bool {
 	return out
 }
 
+type Checks struct {
+	Sites      bool     `yaml:"sites" json:"sites"`
+	BackupDirs []string `yaml:"backup_dirs" json:"backup_dirs"`
+}
+
 type Project struct {
 	Name string   `yaml:"name" json:"name"`
 	Apps []string `yaml:"apps" json:"apps"`
@@ -104,6 +109,7 @@ type Settings struct {
 	Insights  Insights      `yaml:"insights" json:"insights"`
 	Projects  []Project     `yaml:"projects" json:"projects"`
 	Update    Update        `yaml:"update" json:"update"`
+	Checks    Checks        `yaml:"checks" json:"checks"`
 }
 
 func (c Config) Settings() Settings {
@@ -111,7 +117,7 @@ func (c Config) Settings() Settings {
 		Language: c.Language, Onboarded: c.Onboarded, Spike: c.Spike,
 		Alerts:    AlertSettings{MinSeverity: c.Alerts.MinSeverity, Cooldown: c.Alerts.Cooldown, MaxPerHour: c.Alerts.MaxPerHour, Channels: c.Alerts.Channels, Digest: c.Alerts.Digest},
 		Files:     FileSettings{ExtraRoots: c.Files.ExtraRoots, WatchPaths: c.Files.WatchPaths, AuditEvery: c.Files.AuditEvery},
-		Inventory: c.Inventory, Insights: c.Insights, Projects: c.Projects, Update: c.Update,
+		Inventory: c.Inventory, Insights: c.Insights, Projects: c.Projects, Update: c.Update, Checks: c.Checks,
 	}
 }
 
@@ -120,7 +126,7 @@ func (c Config) WithSettings(s Settings) Config {
 	c.Alerts.MinSeverity, c.Alerts.Cooldown, c.Alerts.MaxPerHour = s.Alerts.MinSeverity, s.Alerts.Cooldown, s.Alerts.MaxPerHour
 	c.Alerts.Channels, c.Alerts.Digest = s.Alerts.Channels, s.Alerts.Digest
 	c.Files.ExtraRoots, c.Files.WatchPaths, c.Files.AuditEvery = s.Files.ExtraRoots, s.Files.WatchPaths, s.Files.AuditEvery
-	c.Inventory, c.Insights, c.Projects, c.Update = s.Inventory, s.Insights, s.Projects, s.Update
+	c.Inventory, c.Insights, c.Projects, c.Update, c.Checks = s.Inventory, s.Insights, s.Projects, s.Update, s.Checks
 	return c
 }
 
@@ -254,7 +260,7 @@ func (c Config) validateSettings() error {
 			}
 		}
 	}
-	for what, list := range map[string][]string{"files.extra_roots": c.Files.ExtraRoots, "files.watch_paths": c.Files.WatchPaths, "inventory.nginx_conf_dirs": c.Inventory.NginxConfDirs} {
+	for what, list := range map[string][]string{"files.extra_roots": c.Files.ExtraRoots, "files.watch_paths": c.Files.WatchPaths, "inventory.nginx_conf_dirs": c.Inventory.NginxConfDirs, "checks.backup_dirs": c.Checks.BackupDirs} {
 		if err := validPaths(what, list); err != nil {
 			return err
 		}

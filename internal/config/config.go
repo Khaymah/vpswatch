@@ -36,6 +36,7 @@ type Config struct {
 	Onboarded bool      `yaml:"onboarded" json:"onboarded"`
 	Insights  Insights  `yaml:"insights" json:"insights"`
 	Projects  []Project `yaml:"projects" json:"projects"`
+	Checks    Checks    `yaml:"checks" json:"checks"`
 }
 
 type Update struct {
@@ -314,6 +315,7 @@ func Default() Config {
 		Inventory: Inventory{Panel: "auto"},
 		Update:    Update{Channel: "auto"},
 		Language:  "ar",
+		Checks:    Checks{Sites: true},
 		Insights:  Insights{UnusedAfterDays: 14},
 		Alerts: Alerts{
 			MinSeverity: "warning",

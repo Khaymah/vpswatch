@@ -17,6 +17,7 @@ import (
 	"github.com/Khaymah/vpswatch/internal/accesslog"
 	"github.com/Khaymah/vpswatch/internal/alert"
 	"github.com/Khaymah/vpswatch/internal/analyze"
+	"github.com/Khaymah/vpswatch/internal/checks"
 	"github.com/Khaymah/vpswatch/internal/classify"
 	"github.com/Khaymah/vpswatch/internal/collect"
 	"github.com/Khaymah/vpswatch/internal/config"
@@ -66,6 +67,7 @@ type agent struct {
 	appRecords     map[string]model.AppRecord
 	appMarks       map[string]appMark
 	packagesAt     time.Time
+	post           postureState
 }
 
 func newAgent(cfg, base config.Config) (*agent, error) {
@@ -107,6 +109,7 @@ func newAgent(cfg, base config.Config) (*agent, error) {
 		slog.Info("hosting panel detected", "panel", a.layout.Panel, "nginx_conf_dirs", a.layout.NginxConfDirs, "file_roots", a.layout.FileRoots)
 	}
 	a.live.Store(&cfg)
+	a.post.client, a.post.runner = checks.SiteClient(), inventory.ExecRunner{}
 	a.openStore()
 	a.dispatch = alert.NewDispatcher(a.stateFile(notifyStateFile), a.dispatchOptions(cfg, a.secrets()))
 	return a, nil
@@ -237,6 +240,8 @@ func run(ctx context.Context, cfg, base config.Config) error {
 	go a.runPM2Aliases(ctx)
 	go a.runTraffic(ctx)
 	go a.runApps(ctx)
+	go a.runSites(ctx)
+	go a.runPosture(ctx)
 	go a.runEvaluate(ctx)
 	if err := ipc.NewServer(a.handlers()).Serve(ctx, ln); err != nil {
 		return fmt.Errorf("agent: %w", err)

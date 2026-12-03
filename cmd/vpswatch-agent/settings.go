@@ -117,7 +117,9 @@ type settingsView struct {
 var insightKinds = []string{
 	analyze.InsightBrokenSites, analyze.InsightStoppedApps, analyze.InsightFailedUnits, analyze.InsightUnusedApps, analyze.InsightDiskFilling,
 	analyze.InsightDiskWaste, analyze.InsightPressure, analyze.InsightNotifyFail, analyze.RuleMemoryLeak, analyze.RuleCPUSpin, analyze.RuleFDLeak,
-	analyze.RuleCrashLoop, analyze.RuleStarved, model.EventIncidentOpened, model.EventAgentUpdated, model.EventSettingsChanged,
+	analyze.RuleCrashLoop, analyze.RuleStarved, analyze.InsightSiteDown, analyze.InsightSiteDNS, analyze.InsightCertExpiring, analyze.InsightCertProblem,
+	analyze.InsightExposed, analyze.InsightSSHPassword, analyze.InsightSSHRoot, analyze.InsightSSHNewLogin, analyze.InsightUpdates, analyze.InsightEOL,
+	analyze.InsightNoBackup, analyze.InsightHygiene, model.EventIncidentOpened, model.EventAgentUpdated, model.EventSettingsChanged,
 }
 
 func (a *agent) settingsView() settingsView {

@@ -45,6 +45,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.mux.HandleFunc("GET /api/config", s.proxy(ipc.MethodConfigGet))
 	s.mux.HandleFunc("GET /api/settings", s.proxy(ipc.MethodSettingsGet))
+	s.mux.HandleFunc("GET /api/posture", s.proxy(ipc.MethodPostureGet))
 	s.mux.HandleFunc("POST /api/settings", s.handleSettingsSet)
 	s.mux.HandleFunc("POST /api/settings/reset", s.handleSettingsReset)
 	s.mux.HandleFunc("POST /api/settings/test", s.handleChannelTest)

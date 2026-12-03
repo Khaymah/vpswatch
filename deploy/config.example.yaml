@@ -73,5 +73,9 @@ alerts:
 
 language: ar
 
+checks:
+  sites: true
+  backup_dirs: []
+
 insights:
   unused_after_days: 14
