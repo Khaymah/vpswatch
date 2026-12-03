@@ -44,6 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={`app ${open ? "nav-open" : ""}`}>
       <aside className="sidebar" id="sidebar" aria-label="Primary">
+        <div className="sidebar-inner">
         <div className="brand">
           <span className="brand-mark">
             <Icon name="eye" size={18} />
@@ -68,6 +69,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="nav-bottom">
           <div className="sidebar-foot">Report only. vpswatch never changes this host.</div>
+        </div>
         </div>
       </aside>
       <div className="scrim" onClick={() => setOpen(false)} />

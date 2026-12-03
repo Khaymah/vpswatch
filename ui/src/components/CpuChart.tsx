@@ -1,25 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useMemo, useState, type PointerEvent } from "react";
 import type { HostPoint, Incident } from "../lib/types";
-import { bucketize, niceMax, type Bucket } from "../lib/series";
-import { clock, isOpen, pct } from "../lib/format";
+import { bucketize, niceMax, timeTicks, type Bucket } from "../lib/series";
+import { useWidth } from "../lib/useWidth";
+import { clock, dateTime, isOpen, pct } from "../lib/format";
 
 const HEIGHT = 220;
 const M = { l: 34, r: 8, t: 8, b: 22 };
-const WINDOW_MS = 60 * 60 * 1000;
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setW(el.clientWidth);
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
-}
 
 interface Layer {
   key: "busy" | "iowait" | "steal";
@@ -33,20 +19,28 @@ const LAYERS: Layer[] = [
   { key: "steal", label: "Steal", color: "var(--cat-steal)" },
 ];
 
-export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents: Incident[] }) {
+interface Props {
+  points: HostPoint[];
+  incidents: Incident[];
+  windowMs: number;
+  resolution: number;
+}
+
+export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
 
   const last = points.length > 0 ? new Date(points[points.length - 1]!.at).getTime() : Date.now();
-  const from = last - WINDOW_MS;
+  const from = last - windowMs;
   const plotW = Math.max(0, width - M.l - M.r);
   const plotH = HEIGHT - M.t - M.b;
 
   const buckets = useMemo(() => bucketize(points, from, last, Math.max(1, Math.floor(plotW / 3))), [points, from, last, plotW]);
-  const peak = buckets.reduce((m, b) => Math.max(m, b.busy + b.iowait + b.steal), 0);
+  const showMax = resolution > 0;
+  const peak = buckets.reduce((m, b) => Math.max(m, b.busy + b.iowait + b.steal, showMax ? b.max : 0), 0);
   const yMax = niceMax(peak);
 
-  const x = (t: number) => M.l + ((t - from) / WINDOW_MS) * plotW;
+  const x = (t: number) => M.l + ((t - from) / windowMs) * plotW;
   const y = (v: number) => M.t + plotH - (v / yMax) * plotH;
 
   const areas = LAYERS.map((layer, li) => {
@@ -57,10 +51,8 @@ export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents
     return { layer, d: `M${top.join("L")}L${bottom.join("L")}Z` };
   });
 
-  const stepMin = plotW < 480 ? 20 : 10;
-  const ticks: number[] = [];
-  const firstTick = Math.ceil(from / (stepMin * 60000)) * stepMin * 60000;
-  for (let t = firstTick; t <= last; t += stepMin * 60000) ticks.push(t);
+  const maxLine = showMax && buckets.length > 1 ? `M${buckets.map((b) => `${x(b.t).toFixed(1)},${y(b.max).toFixed(1)}`).join("L")}` : "";
+  const ticks = timeTicks(from, last, plotW);
 
   const windows = incidents.flatMap((i) => {
     const s = new Date(i.started_at).getTime();
@@ -70,6 +62,7 @@ export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents
   });
 
   const shown = hover !== null ? buckets[hover] : buckets[buckets.length - 1];
+  const fmt = (t: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(t).toISOString()) : clock(new Date(t).toISOString()));
 
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     if (buckets.length === 0) return;
@@ -88,17 +81,19 @@ export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents
   };
 
   const hb = hover !== null ? buckets[hover] : undefined;
+  const rangeLabel = windowMs >= 86400000 ? `${Math.round(windowMs / 86400000)} days` : `${Math.round(windowMs / 3600000)} hours`;
 
   return (
     <>
       <div className="chart-readout" aria-live="off">
         {shown ? (
           <>
-            <b className="num">{clock(new Date(shown.t).toISOString())}</b>
+            <b className="num">{fmt(shown.t)}</b>
             <span className="num">Active <b>{pct(shown.busy + shown.iowait + shown.steal)}</b></span>
             <span className="num">Busy {pct(shown.busy)}</span>
             <span className="num">I/O wait {pct(shown.iowait)}</span>
             <span className="num">Steal {pct(shown.steal)}</span>
+            {showMax && <span className="num">Max {pct(shown.max)}</span>}
           </>
         ) : (
           <span>Hover the chart for values</span>
@@ -106,7 +101,7 @@ export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents
       </div>
       <div className="chart-wrap" ref={ref}>
         {width > 0 && (
-          <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={`CPU active percent over the last 60 minutes, peak ${pct(peak)}`}>
+          <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={`CPU active percent over the last ${rangeLabel}, peak ${pct(peak)}`}>
             <g className="chart-grid">
               {[0, yMax / 2, yMax].map((v) => (
                 <line key={v} x1={M.l} x2={M.l + plotW} y1={y(v)} y2={y(v)} />
@@ -119,12 +114,13 @@ export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents
               </g>
             ))}
             {areas.map((a) => a.d && <path key={a.layer.key} d={a.d} fill={a.layer.color} opacity={0.85} />)}
+            {maxLine && <path d={maxLine} fill="none" stroke="var(--text-primary)" strokeWidth={1} opacity={0.4} />}
             <g className="chart-axis">
               {[0, yMax / 2, yMax].map((v) => (
                 <text key={v} x={M.l - 6} y={y(v) + 3} textAnchor="end">{`${Math.round(v)}%`}</text>
               ))}
               {ticks.map((t) => (
-                <text key={t} x={x(t)} y={HEIGHT - 6} textAnchor="middle">{clock(new Date(t).toISOString()).slice(0, 5)}</text>
+                <text key={t.t} x={x(t.t)} y={HEIGHT - 6} textAnchor="middle">{t.label}</text>
               ))}
             </g>
             {hb && <line x1={x(hb.t)} x2={x(hb.t)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}
@@ -136,12 +132,18 @@ export function CpuChart({ points, incidents }: { points: HostPoint[]; incidents
         {LAYERS.map((l) => (
           <span key={l.key} style={{ color: l.color }}>
             <i />
-            <em style={{ color: "var(--text-secondary)", fontStyle: "normal" }}>{l.label}</em>
+            <em className="legend-text">{l.label}</em>
           </span>
         ))}
+        {showMax && (
+          <span style={{ color: "var(--text-primary)" }}>
+            <i style={{ opacity: 0.4, height: 2, borderRadius: 0 }} />
+            <em className="legend-text">Max in bucket</em>
+          </span>
+        )}
         <span style={{ color: "var(--accent-coral)" }}>
           <i style={{ opacity: 0.4 }} />
-          <em style={{ color: "var(--text-secondary)", fontStyle: "normal" }}>Incident</em>
+          <em className="legend-text">Incident</em>
         </span>
       </div>
     </>

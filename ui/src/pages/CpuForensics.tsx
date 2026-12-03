@@ -1,5 +1,6 @@
 import { Async } from "../components/Async";
 import { Card } from "../components/Card";
+import { CpuHistoryCard } from "../components/CpuHistoryCard";
 import { CauseBadge, KindTag, StackBar, Track } from "../components/Parts";
 import { useNav, useSearchParam } from "../lib/router";
 import { useIncident, useIncidents, useLive } from "../lib/hooks";
@@ -246,6 +247,7 @@ export function CpuForensics() {
       <div className="page-head">
         <p>Each incident is a CPU spike the agent recorded. Busy time, I/O wait and steal are separated, so you can tell a process burning CPU from a slow disk or a noisy neighbour.</p>
       </div>
+      <CpuHistoryCard />
       <div className="grid grid-1-2">
         <Card title="Incidents" icon="incident" sub={list.length > 0 ? `${list.length} recorded` : undefined}>
           <Async state={incidents} isEmpty={(l) => l.length === 0} emptyTitle="No incidents recorded" emptyHint="Nothing has pushed CPU above the detection threshold." skeletonHeight={240}>

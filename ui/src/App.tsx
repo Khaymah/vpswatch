@@ -5,6 +5,8 @@ import { NAV, normalize } from "./lib/nav";
 import { Dashboard } from "./pages/Dashboard";
 import { CpuForensics } from "./pages/CpuForensics";
 import { Memory } from "./pages/Memory";
+import { Services } from "./pages/Services";
+import { Health } from "./pages/Health";
 import { Soon } from "./pages/Soon";
 import { SessionEnded } from "./pages/SessionEnded";
 
@@ -18,6 +20,10 @@ function Routes() {
       return <CpuForensics />;
     case "/memory":
       return <Memory />;
+    case "/services":
+      return <Services />;
+    case "/health":
+      return <Health />;
     default: {
       const item = NAV.find((n) => n.to === path);
       return <Soon label={item?.label ?? null} />;

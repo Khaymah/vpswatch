@@ -1,10 +1,10 @@
 import { Async } from "../components/Async";
 import { Card, Kpi } from "../components/Card";
-import { CpuChart } from "../components/CpuChart";
+import { CpuHistoryCard } from "../components/CpuHistoryCard";
 import { Icon } from "../components/Icon";
-import { CauseBadge, KindTag, StackBar, Track } from "../components/Parts";
+import { CauseBadge, KindTag, StackBar, Track, VerdictBadge, VERDICT_RANK } from "../components/Parts";
 import { Link } from "../lib/router";
-import { useHistory, useIncidents, useLive, useMemory } from "../lib/hooks";
+import { useFindings, useIncidents, useLive, useMemory } from "../lib/hooks";
 import { activePct, busyPct, bytes, incidentDuration, isOpen, isZeroTime, num, pct, relative } from "../lib/format";
 import type { Incident, Live } from "../lib/types";
 
@@ -97,19 +97,6 @@ function Kpis({ live }: { live: Live }) {
         <div className="kpi-foot">Share of time tasks stalled (PSI some).</div>
       </Kpi>
     </div>
-  );
-}
-
-function CpuHistory() {
-  const history = useHistory();
-  const incidents = useIncidents();
-  const list = incidents.status === "ok" ? incidents.data : incidents.status === "error" ? (incidents.data ?? []) : [];
-  return (
-    <Card title="CPU, last 60 minutes" icon="cpu" sub="stacked busy, I/O wait, steal">
-      <Async state={history} isEmpty={(p) => p.length === 0} emptyTitle="Collecting samples" emptyHint="The chart fills in as the agent records history." skeletonHeight={260}>
-        {(points) => <CpuChart points={points} incidents={list} />}
-      </Async>
-    </Card>
   );
 }
 
@@ -216,6 +203,34 @@ function RecentIncidents() {
   );
 }
 
+function Findings() {
+  const findings = useFindings();
+  return (
+    <Card title="Findings" icon="alert" linkTo="/services" linkLabel="Services">
+      <Async state={findings} isEmpty={(l) => l.length === 0} emptyTitle="No open findings" emptyHint="Nothing needs attention right now. Findings refresh every few minutes." skeletonHeight={160}>
+        {(list) => (
+          <div className="list">
+            {[...list]
+              .sort((a, b) => VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict])
+              .slice(0, 5)
+              .map((f) => (
+                <Link key={f.id} to={`/services?key=${encodeURIComponent(f.group_key)}`} className="row row-incident">
+                  <div className="row-main">
+                    <span className="row-title" title={f.group_key}>{f.group_key}</span>
+                    <span className="row-meta">{f.rule} · {f.evidence}</span>
+                  </div>
+                  <div className="row-end">
+                    <VerdictBadge verdict={f.verdict} />
+                  </div>
+                </Link>
+              ))}
+          </div>
+        )}
+      </Async>
+    </Card>
+  );
+}
+
 export function Dashboard() {
   const live = useLive();
   return (
@@ -225,7 +240,7 @@ export function Dashboard() {
         {(l) => <Kpis live={l} />}
       </Async>
       <div className="grid grid-2-1">
-        <CpuHistory />
+        <CpuHistoryCard />
         <TopMemory />
       </div>
       <div className="grid grid-3-2">
@@ -234,7 +249,10 @@ export function Dashboard() {
             {(l) => <ServicesSummary live={l} />}
           </Async>
         </Card>
-        <RecentIncidents />
+        <div className="col">
+          <RecentIncidents />
+          <Findings />
+        </div>
       </div>
     </>
   );

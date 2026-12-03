@@ -80,3 +80,20 @@ export function cmdline(p: { cmdline?: string[] | null; comm: string }): string 
 export function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
 }
+
+export function until(iso: string | undefined, now = Date.now()): string {
+  if (isZeroTime(iso)) return "none";
+  const s = Math.round((new Date(iso as string).getTime() - now) / 1000);
+  if (s <= 0) return "due";
+  if (s < 60) return `in ${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `in ${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `in ${h}h ${m % 60}m`;
+  return `in ${Math.floor(h / 24)}d ${h % 24}h`;
+}
+
+export function uptime(iso: string): string {
+  if (isZeroTime(iso)) return "unknown";
+  return durationSec((Date.now() - new Date(iso).getTime()) / 1000);
+}

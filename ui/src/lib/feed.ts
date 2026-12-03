@@ -12,6 +12,7 @@ interface Feed {
   listeners: Set<() => void>;
   timer: number | undefined;
   inflight: boolean;
+  nullAs: unknown;
 }
 
 const feeds = new Map<string, Feed>();
@@ -49,7 +50,8 @@ async function load(f: Feed) {
       emit(f, { status: "error", message: msg, data: prev });
       return;
     }
-    const data: unknown = await res.json();
+    const parsed: unknown = await res.json();
+    const data = parsed ?? f.nullAs;
     emit(f, { status: "ok", data, at: Date.now() });
   } catch {
     const prev = f.state.status === "ok" ? f.state.data : undefined;
@@ -70,10 +72,10 @@ function stop(f: Feed) {
   f.timer = undefined;
 }
 
-function feedFor(url: string, everyMs: number): Feed {
+function feedFor(url: string, everyMs: number, nullAs: unknown): Feed {
   let f = feeds.get(url);
   if (!f) {
-    f = { url, everyMs, state: { status: "loading" }, listeners: new Set(), timer: undefined, inflight: false };
+    f = { url, everyMs, state: { status: "loading" }, listeners: new Set(), timer: undefined, inflight: false, nullAs };
     feeds.set(url, f);
   }
   return f;
@@ -81,8 +83,8 @@ function feedFor(url: string, everyMs: number): Feed {
 
 const LOADING: FeedState<never> = { status: "loading" };
 
-export function useFeed<T>(url: string | null, everyMs: number): FeedState<T> {
-  const f = url ? feedFor(url, everyMs) : null;
+export function useFeed<T>(url: string | null, everyMs: number, nullAs: unknown = null): FeedState<T> {
+  const f = url ? feedFor(url, everyMs, nullAs) : null;
   return useSyncExternalStore(
     (cb) => {
       if (!f) return () => undefined;

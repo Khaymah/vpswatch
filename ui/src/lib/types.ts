@@ -111,8 +111,107 @@ export interface Live {
 export interface HostPoint {
   at: string;
   cpu: CPUBreakdown;
+  max_active_pct?: number;
   mem_used_bytes: number;
+  swap_used_bytes?: number;
   load1: number;
+  cpu_pressure_pct?: number;
+  memory_pressure_pct?: number;
+  io_pressure_pct?: number;
+}
+
+export interface HostSeries {
+  resolution_s: number;
+  points: HostPoint[] | null;
+}
+
+export interface GroupPoint {
+  at: string;
+  cpu_pct: number;
+  mem: MemBreakdown;
+  proc_count: number;
+}
+
+export interface GroupSeries {
+  group_key: string;
+  resolution_s: number;
+  points: GroupPoint[] | null;
+}
+
+export type Usage = "unknown" | "active" | "idle" | "orphan" | "dead";
+export type Verdict = "unknown" | "ok" | "wasteful" | "leaking" | "starved" | "unstable";
+
+export interface Finding {
+  id: number;
+  group_key: string;
+  rule: string;
+  verdict: Verdict;
+  evidence: string;
+  advice: string;
+  first_seen: string;
+  last_seen: string;
+  resolved: boolean;
+}
+
+export interface ServiceReport {
+  group_key: string;
+  kind: string;
+  unit?: string;
+  running: boolean;
+  usage: Usage;
+  usage_reason: string;
+  verdict: Verdict;
+  cpu_pct: number;
+  avg_cpu_pct: number;
+  p95_cpu_pct: number;
+  mem: MemBreakdown;
+  ports?: number[] | null;
+  proc_count: number;
+  vhosts?: string[] | null;
+  timers?: string[] | null;
+  n_restarts: number;
+  state?: string;
+  findings?: Finding[] | null;
+}
+
+export interface Unit {
+  name: string;
+  description?: string;
+  active_state: string;
+  sub_state: string;
+  n_restarts: number;
+}
+
+export interface Timer {
+  name: string;
+  activates: string;
+  active_state: string;
+  next_run_at?: string;
+  last_run_at?: string;
+}
+
+export interface Inventory {
+  at: string;
+  units: Unit[] | null;
+  timers: Timer[] | null;
+  cron: { source: string; user: string; schedule: string; command: string }[] | null;
+  pm2: { name: string }[] | null;
+  vhosts: { file: string }[] | null;
+  errors?: string[] | null;
+}
+
+export interface AgentStatus {
+  version: string;
+  started_at: string;
+  pid: number;
+  rss_bytes: number;
+  cpu_pct: number;
+  has_cgroup_v2: boolean;
+  proc_count: number;
+  group_count: number;
+  interval_ns: number;
+  baseline_cpu_pct: number;
+  has_store: boolean;
 }
 
 export interface GroupMem {

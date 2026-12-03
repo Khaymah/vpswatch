@@ -1,4 +1,4 @@
-import type { Cause } from "../lib/types";
+import type { Cause, Usage, Verdict } from "../lib/types";
 import { clamp, pct } from "../lib/format";
 
 export function Track({ value, color, label }: { value: number; color: string; label?: string }) {
@@ -41,3 +41,24 @@ export function KindTag({ kind }: { kind: string }) {
 export function Skeleton({ height }: { height: number }) {
   return <div className="skeleton" style={{ height }} role="status" aria-label="Loading" />;
 }
+
+const USAGE_TONE: Record<Usage, string> = { active: "ok", idle: "idle", orphan: "bad", dead: "dead", unknown: "plain" };
+const VERDICT_TONE: Record<Verdict, string> = { ok: "ok", wasteful: "idle", leaking: "bad", starved: "idle", unstable: "bad", unknown: "plain" };
+
+export function UsageBadge({ usage }: { usage: Usage }) {
+  return (
+    <span className="badge" data-tone={USAGE_TONE[usage]}>
+      {usage}
+    </span>
+  );
+}
+
+export function VerdictBadge({ verdict }: { verdict: Verdict }) {
+  return (
+    <span className="badge" data-tone={VERDICT_TONE[verdict]}>
+      {verdict}
+    </span>
+  );
+}
+
+export const VERDICT_RANK: Record<Verdict, number> = { leaking: 0, unstable: 1, starved: 2, wasteful: 3, unknown: 4, ok: 5 };
