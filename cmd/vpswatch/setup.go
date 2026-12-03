@@ -293,9 +293,23 @@ func realSSH(ctx context.Context, interactive bool, stdin io.Reader, args ...str
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return "", cmd.Run()
 	}
-	out, err := cmd.Output()
-	return string(out), err
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", err
+	}
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	out, _ := io.ReadAll(io.LimitReader(pipe, maxSSHOutput+1))
+	if len(out) > maxSSHOutput {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return "", errors.New("the server sent too much data")
+	}
+	return string(out), cmd.Wait()
 }
+
+const maxSSHOutput = 4 << 20
 
 func realKeygen(ctx context.Context, path string) error {
 	cmd := exec.CommandContext(ctx, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "vpswatch", "-f", path)

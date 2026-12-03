@@ -39,9 +39,7 @@ type explainResult struct {
 }
 
 func callModel(ctx context.Context, key, model, evidence, lang string) (string, error) {
-	client := alert.PublicClient()
-	client.Timeout = 2 * time.Minute
-	return explain.New(key, client).Explain(ctx, model, evidence, lang)
+	return explain.New(key, alert.SlowPublicClient(2*time.Minute)).Explain(ctx, model, evidence, lang)
 }
 
 func (a *agent) explainInsight(ctx context.Context, id, lang string) (explainResult, error) {

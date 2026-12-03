@@ -49,7 +49,7 @@ func TestExplainInsight_OffByDefaultRedactedCachedAndLimited(t *testing.T) {
 	if err != nil || first.Text != "شرح" || first.Cached || first.Model != "claude-opus-5-5" {
 		t.Fatalf("first call: %+v %v", first, err)
 	}
-	if strings.Contains(gotEvidence, "client-x") || !strings.Contains(gotEvidence, "<private>") || !strings.HasPrefix(gotKey, "sk-ant-") {
+	if strings.Contains(gotEvidence, "client-x") || !strings.Contains(gotEvidence, "[private]") || !strings.HasPrefix(gotKey, "sk-ant-") {
 		t.Errorf("evidence sent to the model: %q", gotEvidence)
 	}
 	if again, err := a.explainInsight(context.Background(), "disk_waste", "en"); err != nil || !again.Cached || calls != 1 {

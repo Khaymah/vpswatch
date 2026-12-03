@@ -149,7 +149,7 @@ func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount i
 		p := model.Proc{
 			Key:            key,
 			PPID:           st.PPID,
-			Comm:           st.Comm,
+			Comm:           model.PlainText(st.Comm, 32),
 			State:          st.State,
 			StartedAt:      hs.BootTime.Add(time.Duration(st.StartTicks) * time.Second / time.Duration(c.opts.ClockTicks)),
 			IsKernelThread: st.IsKernelThd,

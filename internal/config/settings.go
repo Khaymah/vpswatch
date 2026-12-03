@@ -337,6 +337,39 @@ func LoadSettings(file string) (Settings, bool, error) {
 	return s, true, nil
 }
 
+var deniedRoots = []string{"/proc", "/sys", "/dev", "/run", "/boot", "/root"}
+
+func EditablePath(p string) error {
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	switch {
+	case p == "/" || p == "":
+		return errors.New("config: the whole disk cannot be used as a path here")
+	case parts[0] == "home" && len(parts) < 3:
+		return fmt.Errorf("config: %s is too broad; pick a folder inside the user's home", p)
+	}
+	for _, d := range deniedRoots {
+		if p == d || strings.HasPrefix(p, d+"/") {
+			return fmt.Errorf("config: %s is under %s, which cannot be set from the dashboard", p, d)
+		}
+	}
+	for _, part := range parts {
+		if strings.HasPrefix(part, ".") {
+			return fmt.Errorf("config: %s goes through a hidden folder, which cannot be set from the dashboard", p)
+		}
+	}
+	return nil
+}
+
+func (s Settings) EditablePaths() []string {
+	var out []string
+	for _, list := range [][]string{s.Files.ExtraRoots, s.Files.WatchPaths, s.Inventory.NginxConfDirs, s.Checks.BackupDirs} {
+		out = append(out, list...)
+	}
+	return out
+}
+
+func WriteAtomic(file string, b []byte) error { return writeAtomic(file, b) }
+
 func writeAtomic(file string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		return fmt.Errorf("config: %w", err)
@@ -397,18 +430,22 @@ func SaveSecrets(file string, s Secrets) error {
 	return writeAtomic(file, b)
 }
 
-func LoadWithSettings(configPath string) (Config, error) {
-	cfg, err := Load(configPath)
+func LoadWithSettings(configPath string) (cfg Config, overlayErr, err error) {
+	cfg, err = Load(configPath)
 	if err != nil || cfg.Agent.StateDir == "" {
-		return cfg, err
+		return cfg, nil, err
 	}
-	s, ok, err := LoadSettings(filepath.Join(cfg.Agent.StateDir, SettingsFile))
-	if err != nil || !ok {
-		return cfg, nil
+	file := filepath.Join(cfg.Agent.StateDir, SettingsFile)
+	s, ok, err := LoadSettings(file)
+	if err != nil {
+		return cfg, err, nil
+	}
+	if !ok {
+		return cfg, nil, nil
 	}
 	merged := cfg.WithSettings(s)
-	if merged.Validate() != nil {
-		return cfg, nil
+	if err := merged.Validate(); err != nil {
+		return cfg, fmt.Errorf("config: %s is ignored: %w", file, err), nil
 	}
-	return merged, nil
+	return merged, nil, nil
 }

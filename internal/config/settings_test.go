@@ -14,7 +14,7 @@ func TestSettings_RoundTripThroughTheOverlay(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte("agent:\n  state_dir: "+dir+"\nweb:\n  session_idle: 20m\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	base, err := LoadWithSettings(cfgPath)
+	base, _, err := LoadWithSettings(cfgPath)
 	if err != nil || base.Language != "ar" || base.Insights.UnusedAfterDays != 14 {
 		t.Fatalf("base %+v %v", base.Settings(), err)
 	}
@@ -37,7 +37,7 @@ func TestSettings_RoundTripThroughTheOverlay(t *testing.T) {
 	if fi, _ := os.Stat(file); fi.Mode().Perm() != 0o600 {
 		t.Errorf("settings mode %v", fi.Mode().Perm())
 	}
-	got, err := LoadWithSettings(cfgPath)
+	got, _, err := LoadWithSettings(cfgPath)
 	if err != nil || got.Language != "en" || len(got.Alerts.Channels) != 1 || got.Alerts.Channels[0].QuietTo != "07:00" || got.Projects[0].Name != "عميل أ" {
 		t.Fatalf("merged %+v %v", got.Settings(), err)
 	}
@@ -50,8 +50,8 @@ func TestSettings_RoundTripThroughTheOverlay(t *testing.T) {
 	if err := os.WriteFile(file, []byte("language: xx\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if bad, err := LoadWithSettings(cfgPath); err != nil || bad.Language != "ar" {
-		t.Errorf("an invalid overlay must be ignored, got %q %v", bad.Language, err)
+	if bad, warn, err := LoadWithSettings(cfgPath); err != nil || bad.Language != "ar" || warn == nil || !strings.Contains(warn.Error(), "is ignored") {
+		t.Errorf("an invalid overlay must be ignored and reported, got %q warn=%v err=%v", bad.Language, warn, err)
 	}
 }
 
@@ -139,5 +139,23 @@ func TestSecrets_FileIsPrivate(t *testing.T) {
 	}
 	if empty, err := LoadSecrets(filepath.Join(t.TempDir(), "none.json")); err != nil || len(empty) != 0 {
 		t.Errorf("missing file: %v %v", empty, err)
+	}
+}
+
+func TestEditablePath_DeniesSensitiveRoots(t *testing.T) {
+	for _, ok := range []string{"/www/wwwroot", "/home/sab/apps", "/srv/app/logs", "/var/backups", "/etc/nginx/conf.d"} {
+		if err := EditablePath(ok); err != nil {
+			t.Errorf("%s refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"/", "/home", "/home/sab", "/root", "/root/x", "/proc/1", "/sys", "/home/sab/.ssh", "/srv/.git/objects", "/run/vpswatch", "/boot"} {
+		if EditablePath(bad) == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+	s := Default().Settings()
+	s.Checks.BackupDirs, s.Files.ExtraRoots = []string{"/backup"}, []string{"/data"}
+	if got := s.EditablePaths(); len(got) != 5 {
+		t.Errorf("editable paths %v", got)
 	}
 }

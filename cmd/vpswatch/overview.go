@@ -107,7 +107,11 @@ func printOverview(w io.Writer, rows []serverRow) {
 				_, _ = fmt.Fprintf(w, "  … and %d more\n", len(r.Problems)-5)
 				break
 			}
-			_, _ = fmt.Fprintf(w, "  [%s] %s\n", p.Severity, clean(p.Title.EN))
+			sev := "warning"
+			if p.Severity == model.SeverityCritical {
+				sev = "critical"
+			}
+			_, _ = fmt.Fprintf(w, "  [%s] %s\n", sev, clean(p.Title.EN))
 		}
 	}
 	for _, r := range rows {

@@ -25,10 +25,14 @@ var ErrPrivateAddress = netguard.ErrPrivateAddress
 
 func publicAddr(address string) error { return netguard.PublicAddr(address) }
 
-func PublicClient() *http.Client {
+func PublicClient() *http.Client { return publicClient(12*time.Second, 10*time.Second) }
+
+func SlowPublicClient(total time.Duration) *http.Client { return publicClient(total, total) }
+
+func publicClient(total, header time.Duration) *http.Client {
 	return &http.Client{
-		Timeout:       12 * time.Second,
-		Transport:     &http.Transport{Proxy: nil, DialContext: netguard.Dialer(8 * time.Second).DialContext, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: 10 * time.Second, MaxIdleConns: 4, IdleConnTimeout: time.Minute},
+		Timeout:       total,
+		Transport:     &http.Transport{Proxy: nil, DialContext: netguard.Dialer(8 * time.Second).DialContext, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: header, MaxIdleConns: 4, IdleConnTimeout: time.Minute},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
@@ -69,7 +73,7 @@ type telegram struct {
 }
 
 func (t telegram) Send(ctx context.Context, m Message, lang string) error {
-	form := url.Values{"chat_id": {t.chatID}, "text": {m.Text(lang)}, "disable_web_page_preview": {"true"}}
+	form := url.Values{"chat_id": {t.chatID}, "text": {noMentions.Replace(m.Text(lang))}, "disable_web_page_preview": {"true"}}
 	return post(ctx, t.client, t.apiURL+"/bot"+t.credential+"/sendMessage", "application/x-www-form-urlencoded", []byte(form.Encode()))
 }
 
@@ -79,10 +83,18 @@ type jsonHook struct {
 	field  string
 }
 
+var (
+	noMentions  = strings.NewReplacer("@", "@\u2060")
+	slackEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "@", "@\u2060")
+)
+
 func (h jsonHook) Send(ctx context.Context, m Message, lang string) error {
 	var body any = m.Payload()
-	if h.field != "" {
-		body = map[string]string{h.field: m.Text(lang)}
+	switch h.field {
+	case "content":
+		body = map[string]any{"content": noMentions.Replace(m.Text(lang)), "allowed_mentions": map[string]any{"parse": []string{}}}
+	case "text":
+		body = map[string]string{"text": slackEscape.Replace(m.Text(lang))}
 	}
 	b, err := json.Marshal(body)
 	if err != nil {

@@ -55,10 +55,31 @@ type Runner interface {
 
 type ExecRunner struct{}
 
+const maxCommandOutput = 16 << 20
+
+var commandEnv = []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", "LANG=C"}
+
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	out, err := exec.CommandContext(ctx, name, args...).Output()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = commandEnv
+	pipe, err := cmd.StdoutPipe()
 	if err != nil {
+		return nil, fmt.Errorf("inventory: %s: %w", name, err)
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("inventory: %s: %w", name, err)
+	}
+	out, readErr := io.ReadAll(io.LimitReader(pipe, maxCommandOutput+1))
+	if len(out) > maxCommandOutput {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return nil, fmt.Errorf("inventory: %s printed more than %d bytes", name, maxCommandOutput)
+	}
+	if err := cmd.Wait(); err != nil {
 		return out, fmt.Errorf("inventory: %s: %w", name, err)
+	}
+	if readErr != nil {
+		return out, fmt.Errorf("inventory: %s: %w", name, readErr)
 	}
 	return out, nil
 }

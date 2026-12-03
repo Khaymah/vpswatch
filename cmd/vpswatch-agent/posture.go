@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sort"
 	"sync"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/checks"
+	"github.com/Khaymah/vpswatch/internal/config"
 	"github.com/Khaymah/vpswatch/internal/inventory"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -125,26 +125,35 @@ func (a *agent) newLogins(now time.Time, accepted []string) []model.LoginSource 
 		}
 	}
 	for _, addr := range accepted {
-		if _, ok := known.Seen[addr]; !ok && len(known.Seen) < maxKnownLogins {
-			first := now
-			if !known.Seeded {
-				first = time.Time{}
-			}
-			known.Seen[addr] = first
+		if _, ok := known.Seen[addr]; ok {
+			continue
 		}
+		if len(known.Seen) >= maxKnownLogins {
+			oldest, at := "", now
+			for a, t := range known.Seen {
+				if oldest == "" || t.Before(at) {
+					oldest, at = a, t
+				}
+			}
+			delete(known.Seen, oldest)
+		}
+		first := now
+		if !known.Seeded {
+			first = time.Unix(1, 0)
+		}
+		known.Seen[addr] = first
 	}
 	known.Seeded = true
 	if file != "" {
 		if b, err := json.Marshal(known); err == nil {
-			tmp := file + ".tmp"
-			if os.MkdirAll(filepath.Dir(file), 0o750) == nil && os.WriteFile(tmp, b, 0o600) == nil {
-				_ = os.Rename(tmp, file)
+			if err := config.WriteAtomic(file, b); err != nil {
+				slog.Warn("known logins not saved", "err", err)
 			}
 		}
 	}
 	out := []model.LoginSource{}
 	for addr, first := range known.Seen {
-		if !first.IsZero() && now.Sub(first) < newLoginFor {
+		if now.Sub(first) < newLoginFor {
 			out = append(out, model.LoginSource{Address: addr, Count: 1})
 		}
 	}

@@ -23,7 +23,7 @@ const (
 	day              = 24 * time.Hour
 )
 
-var notifiable = map[string]bool{model.EventIncidentOpened: true, model.EventAgentUpdated: true, model.EventSettingsChanged: true}
+var notifiable = map[string]bool{model.EventIncidentOpened: true, model.EventAgentUpdated: true}
 
 func (a *agent) emit(e model.Event) {
 	if a.eventCh == nil {

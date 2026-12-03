@@ -140,3 +140,38 @@ func TestIgnoreAndReset(t *testing.T) {
 		t.Error("reset left the overlay file")
 	}
 }
+
+func TestSaveSettings_RefusesSensitivePathsAndWarnsOldChannels(t *testing.T) {
+	a, dir := settingsAgent(t)
+	for _, bad := range []string{"/", "/root/.ssh", "/home/sab", "/home/sab/.pm2", "/proc/1", dir} {
+		s := a.conf().Settings()
+		s.Files.WatchPaths = append([]string{}, s.Files.WatchPaths...)
+		s.Files.WatchPaths = append(s.Files.WatchPaths, bad)
+		if _, err := a.saveSettings(s, "local"); err == nil {
+			t.Errorf("%s was accepted as a watch path", bad)
+		}
+	}
+	link := filepath.Join(a.cfg.Agent.ProcRoot, "srv", "innocent")
+	if err := os.MkdirAll(filepath.Join(a.cfg.Agent.ProcRoot, "root", "secrets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(a.cfg.Agent.ProcRoot, "root", "secrets"), link); err != nil {
+		t.Fatal(err)
+	}
+	s := a.conf().Settings()
+	s.Checks.BackupDirs = []string{"/srv/innocent"}
+	if _, err := a.saveSettings(s, "local"); err == nil || !strings.Contains(err.Error(), "link") {
+		t.Errorf("a link into /root was accepted: %v", err)
+	}
+	s = a.conf().Settings()
+	s.Files.ExtraRoots = []string{"/www/wwwroot/shop"}
+	if _, err := a.saveSettings(s, "local"); err != nil {
+		t.Errorf("an ordinary path was refused: %v", err)
+	}
+	if e := lastEvent(t, a); e.Severity != model.SeverityWarning || !strings.Contains(e.Text.AR, "الجلسات") {
+		t.Errorf("settings event %+v", e)
+	}
+}

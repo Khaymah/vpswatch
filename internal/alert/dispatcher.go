@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -226,6 +225,21 @@ func (d *Dispatcher) Event(e model.Event) {
 	}
 }
 
+func (d *Dispatcher) Announce(e model.Event) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	title := e.Text
+	if title.AR == "" && title.EN == "" {
+		title = model.Text{AR: e.Detail, EN: e.Detail}
+	}
+	m := Message{ID: e.Kind, Host: d.opts.Host, Kind: e.Kind, Severity: e.Severity, Title: title, At: e.At}
+	for _, t := range d.opts.Targets {
+		if t.Channel.Enabled && t.Sender != nil {
+			d.enqueue(t, m)
+		}
+	}
+}
+
 func (d *Dispatcher) DigestDue(now time.Time, weekday, hour int) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -293,15 +307,7 @@ func (d *Dispatcher) save() {
 	if err != nil {
 		return
 	}
-	tmp := d.file + ".tmp"
-	if err := os.MkdirAll(filepath.Dir(d.file), 0o750); err != nil {
-		return
-	}
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		slog.Warn("notification state not saved", "err", err)
-		return
-	}
-	if err := os.Rename(tmp, d.file); err != nil {
+	if err := config.WriteAtomic(d.file, b); err != nil {
 		slog.Warn("notification state not saved", "err", err)
 	}
 }

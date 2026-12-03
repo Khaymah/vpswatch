@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/Khaymah/vpswatch/internal/config"
@@ -32,10 +33,18 @@ func main() {
 		slog.Error("load config", "err", err)
 		os.Exit(1)
 	}
-	cfg, err := config.LoadWithSettings(*configPath)
+	cfg, overlayErr, err := config.LoadWithSettings(*configPath)
 	if err != nil {
 		slog.Error("load settings", "err", err)
 		os.Exit(1)
+	}
+	if overlayErr != nil {
+		slog.Error("dashboard settings were not applied; the server config file is used instead", "err", overlayErr)
+	}
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "ANTHROPIC_") {
+			_ = os.Unsetenv(name)
+		}
 	}
 	for _, c := range []*config.Config{&base, &cfg} {
 		if *socketPath != "" {

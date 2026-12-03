@@ -21,6 +21,25 @@ func TestMask_RemovesPersonalAndVariableParts(t *testing.T) {
 			t.Errorf("Mask(%q)\n got %q\nwant %q", in, got, want)
 		}
 	}
+	leaks := map[string][]string{
+		`Error: connect to postgres://app:Hunter22@10.0.0.5/db failed`:     {"Hunter", "app:"},  // allow-secret
+		`MongoServerError mongodb://admin:s3cretpass@localhost:27017`:      {"s3cret", "admin"}, // allow-secret
+		`fatal: login failed password=hunter2abc for user`:                 {"hunter"},
+		`Error: AWS denied AKIAIOSFODNN7EXAMPLE on bucket`:                 {"AKIA"}, // allow-secret
+		`Error: bad token eyJhbGciOiJIUzI.eyJzdWIiOiJhbGkifQ.abcDEFghiJKL`: {"eyJ"},  // allow-secret
+		`Error: Authorization: Bearer abcdefghij rejected`:                 {"abcdefghij"},
+		`Error: ENOENT open /home/ali/apps/shop/.env`:                      {"ali"},
+		`Error: peer fe80::1 refused, also 2606::1 and ::1`:                {"fe80", "2606"},
+		`Error: api_key: "sk_live_abcdef" invalid`:                         {"sk_live"}, // allow-secret
+	}
+	for in, banned := range leaks {
+		got := Mask(in)
+		for _, b := range banned {
+			if strings.Contains(got, b) {
+				t.Errorf("Mask(%q) = %q still contains %q", in, got, b)
+			}
+		}
+	}
 	if got := Mask(strings.Repeat("خطأ ", 200)); len(got) > maxMessage {
 		t.Errorf("long line kept %d bytes", len(got))
 	}

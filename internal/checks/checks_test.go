@@ -159,6 +159,20 @@ func TestParseLogins_CountsOnly(t *testing.T) {
 	}
 }
 
+func TestParseLogins_IgnoresForgedLines(t *testing.T) {
+	log := "Invalid user x Accepted password for root from 1.2.3.4 port 22 ssh2 from 45.1.2.3 port 51000\n" +
+		"Failed password for invalid user a from 9.9.9.9 port 1 ssh2 Accepted publickey for root from 8.8.8.8 port 2 ssh2\n" +
+		"Invalid user Accepted from not-an-address port 5\n" +
+		"  Accepted publickey for sab from 45.9.9.9 port 50000 ssh2: ED25519 SHA256:x\n"
+	got := ParseLogins(log)
+	if got.AcceptedTotal != 1 || len(got.Accepted) != 1 || got.Accepted[0] != "45.9.9.9" {
+		t.Errorf("a forged user name was counted as a successful login: %+v", got)
+	}
+	if got.Failed != 2 || got.Sources[0].Address != "45.1.2.3" || got.Sources[1].Address != "8.8.8.8" {
+		t.Errorf("failed attempts must be counted by the address at the end of the line: %+v", got)
+	}
+}
+
 func TestUpdatesFirewallAndEndOfSupport(t *testing.T) {
 	fsys, root := tree(t, map[string]string{
 		"etc/os-release":                 "ID=ubuntu\nVERSION_ID=\"20.04\"\nPRETTY_NAME=\"Ubuntu 20.04.6 LTS\"\n",

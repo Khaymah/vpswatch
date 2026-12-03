@@ -185,7 +185,11 @@ func vhostOf(fsys FS, file string, ds []directive, ups map[string][]string) mode
 	walk(ds, func(d directive) {
 		switch d.name {
 		case "server_name":
-			v.ServerNames = append(v.ServerNames, d.args...)
+			for _, name := range d.args {
+				if clean := model.PlainText(name, 253); clean != "" {
+					v.ServerNames = append(v.ServerNames, clean)
+				}
+			}
 		case "listen":
 			if len(d.args) > 0 {
 				v.Listen = append(v.Listen, d.args[0])

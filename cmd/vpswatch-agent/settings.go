@@ -163,6 +163,41 @@ func changedKeys(old, next config.Settings, secretsChanged []string) []string {
 func (a *agent) saveSettings(next config.Settings, actor string) (settingsView, error) {
 	a.settingsMu.Lock()
 	defer a.settingsMu.Unlock()
+	return a.saveLocked(next, actor)
+}
+
+func (a *agent) checkEditablePaths(next, old config.Settings) error {
+	known := map[string]bool{}
+	for _, p := range old.EditablePaths() {
+		known[p] = true
+	}
+	for _, p := range next.EditablePaths() {
+		if known[p] {
+			continue
+		}
+		if err := config.EditablePath(p); err != nil {
+			return err
+		}
+		if dir := a.cfg.Agent.StateDir; dir != "" && (p == dir || strings.HasPrefix(p, dir+"/")) {
+			return fmt.Errorf("config: %s is where vpswatch keeps its own files", p)
+		}
+		real, err := filepath.EvalSymlinks(filepath.Join(a.cfg.Agent.ProcRoot, p))
+		if err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(a.cfg.Agent.ProcRoot, real); err == nil && !strings.HasPrefix(rel, "..") {
+			if err := config.EditablePath("/" + rel); err != nil {
+				return fmt.Errorf("%s is a link: %w", p, err)
+			}
+		}
+		if dir := a.cfg.Agent.StateDir; dir != "" && (real == dir || strings.HasPrefix(real, dir+"/")) {
+			return fmt.Errorf("config: %s is where vpswatch keeps its own files", p)
+		}
+	}
+	return nil
+}
+
+func (a *agent) saveLocked(next config.Settings, actor string) (settingsView, error) {
 	file := a.stateFile(config.SettingsFile)
 	if file == "" {
 		return settingsView{}, errNoStateDir
@@ -213,6 +248,9 @@ func (a *agent) saveSettings(next config.Settings, actor string) (settingsView, 
 	if err := merged.Validate(); err != nil {
 		return settingsView{}, ipc.Invalid(err)
 	}
+	if err := a.checkEditablePaths(merged.Settings(), old.Settings()); err != nil {
+		return settingsView{}, ipc.Invalid(err)
+	}
 	keys := changedKeys(old.Settings(), merged.Settings(), secretsChanged)
 	if len(keys) == 0 {
 		return a.settingsView(), nil
@@ -223,8 +261,8 @@ func (a *agent) saveSettings(next config.Settings, actor string) (settingsView, 
 	if err := config.SaveSettings(file, merged.Settings()); err != nil {
 		return settingsView{}, err
 	}
-	a.applySettings(merged, keep)
 	a.emitSettingsChanged(actor, keys)
+	a.applySettings(merged, keep)
 	return a.settingsView(), nil
 }
 
@@ -237,9 +275,11 @@ func (a *agent) applySettings(next config.Config, secrets config.Secrets) {
 
 func (a *agent) emitSettingsChanged(actor string, keys []string) {
 	list := strings.Join(keys, ", ")
-	a.emit(model.Event{At: time.Now(), Kind: model.EventSettingsChanged, Severity: model.SeverityInfo, GroupKey: actor,
+	e := model.Event{At: time.Now(), Kind: model.EventSettingsChanged, Severity: model.SeverityWarning, GroupKey: actor,
 		Detail: "settings changed by " + actor + ": " + list,
-		Text:   model.Text{AR: "تغيّرت إعدادات vpswatch (" + list + ")", EN: "vpswatch settings changed (" + list + ")"}})
+		Text:   model.Text{AR: "تغيّرت إعدادات vpswatch (" + list + "). إن لم تكن أنت من غيّرها، راجع الجلسات المفتوحة.", EN: "vpswatch settings changed (" + list + "). If this was not you, review the open sessions."}}
+	a.dispatch.Announce(e)
+	a.emit(e)
 }
 
 func (a *agent) resetSettings(actor string) (settingsView, error) {
@@ -254,8 +294,8 @@ func (a *agent) resetSettings(actor string) (settingsView, error) {
 			return settingsView{}, fmt.Errorf("settings: %w", err)
 		}
 	}
-	a.applySettings(a.base, config.Secrets{})
 	a.emitSettingsChanged(actor, []string{"reset"})
+	a.applySettings(a.base, config.Secrets{})
 	return a.settingsView(), nil
 }
 
@@ -288,6 +328,8 @@ func (a *agent) ignoreInsight(p ignoreParams) (settingsView, error) {
 	if p.ID == "" || p.Days < 0 || p.Days > 3650 {
 		return settingsView{}, ipc.Invalid(errors.New("settings: ignore needs an insight id and 0 to 3650 days"))
 	}
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
 	s := a.conf().Settings()
 	var list []config.Ignore
 	for _, ig := range s.Insights.Ignored {
@@ -304,7 +346,7 @@ func (a *agent) ignoreInsight(p ignoreParams) (settingsView, error) {
 	}
 	s.Insights.Ignored = list
 	s.Alerts.Channels = append([]config.Channel{}, s.Alerts.Channels...)
-	return a.saveSettings(s, actorOf(p.Actor))
+	return a.saveLocked(s, actorOf(p.Actor))
 }
 
 func (a *agent) settingsHandlers(h map[string]ipc.Handler) {

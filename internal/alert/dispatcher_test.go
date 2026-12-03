@@ -173,7 +173,8 @@ func TestPublicClient_RefusesInternalAddresses(t *testing.T) {
 	if !errors.Is(err, ErrPrivateAddress) {
 		t.Fatalf("loopback was reachable: %v", err)
 	}
-	for _, addr := range []string{"127.0.0.1:80", "10.0.0.5:443", "192.168.1.1:443", "169.254.169.254:80", "100.64.1.2:443", "[::1]:443", "[fd00::1]:443", "[::ffff:10.0.0.1]:443", "0.0.0.0:80", "not-an-ip:80"} {
+	for _, addr := range []string{"127.0.0.1:80", "10.0.0.5:443", "192.168.1.1:443", "169.254.169.254:80", "100.64.1.2:443", "[::1]:443", "[fd00::1]:443", "[::ffff:10.0.0.1]:443", "0.0.0.0:80", "not-an-ip:80",
+		"[64:ff9b::a00:1]:443", "[2002:a00:1::1]:443", "[2001::1]:443", "198.18.0.1:80", "240.0.0.1:80", "192.0.0.8:80", "0.1.2.3:80", "168.63.129.16:80", "[fec0::1]:80"} {
 		if publicAddr(addr) == nil {
 			t.Errorf("%s passed as public", addr)
 		}
@@ -222,5 +223,42 @@ func TestSenders_ShapePerChannel(t *testing.T) {
 	long.Why = model.Text{AR: strings.Repeat("ع", 5000)}
 	if txt := FromInsight(long, "h", time.Now()).Text("ar"); len(txt) > maxText+4 || !strings.HasSuffix(txt, "…") {
 		t.Errorf("long text not clipped: %d bytes", len(txt))
+	}
+}
+
+func TestDispatcher_AnnounceReachesEveryEnabledChannelAndChatTextIsNeutral(t *testing.T) {
+	strict, off := &fakeSender{}, &fakeSender{}
+	d := NewDispatcher("", Options{Host: "h", Language: "en", MinSeverity: model.SeverityCritical, Cooldown: time.Minute, MaxPerHour: 1, Targets: []Target{
+		{Channel: config.Channel{ID: "strict", Enabled: true, MinSeverity: model.SeverityCritical, QuietFrom: "00:00", QuietTo: "23:59", Kinds: []string{"broken_sites"}}, Sender: strict},
+		{Channel: config.Channel{ID: "off", Enabled: false}, Sender: off},
+	}})
+	d.Announce(model.Event{At: time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC), Kind: model.EventSettingsChanged, Severity: model.SeverityWarning, Text: model.Text{EN: "settings changed (alerts)"}})
+	drain(d)
+	if got := strict.got(); len(got) != 1 || !strings.Contains(got[0], "settings changed") {
+		t.Errorf("announce skipped a channel because of its filters: %q", got)
+	}
+	if len(off.got()) != 0 {
+		t.Error("a disabled channel was used")
+	}
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+	}))
+	defer srv.Close()
+	m := FromInsight(insight("stopped_apps", model.SeverityWarning, 0), "h", time.Now())
+	m.Title = model.Text{EN: "@everyone <!channel> <https://evil.example|click> stopped"}
+	for _, field := range []string{"content", "text"} {
+		if err := (jsonHook{client: srv.Client(), url: srv.URL, field: field}).Send(context.Background(), m, "en"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.Contains(bodies[0], `"allowed_mentions":{"parse":[]}`) || strings.Contains(bodies[0], "@everyone") {
+		t.Errorf("discord body can mention everyone: %s", bodies[0])
+	}
+	var slack map[string]string
+	_ = json.Unmarshal([]byte(bodies[1]), &slack)
+	if strings.Contains(slack["text"], "<!channel>") || strings.Contains(slack["text"], "<https://") || !strings.Contains(slack["text"], "&lt;!channel&gt;") {
+		t.Errorf("slack text keeps control sequences: %s", slack["text"])
 	}
 }

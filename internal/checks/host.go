@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"net/netip"
 	"path"
 	"regexp"
 	"sort"
@@ -13,11 +14,13 @@ import (
 )
 
 const (
-	maxSources    = 5
-	maxJournal    = 8 << 20
-	maxBackupScan = 5000
-	maxHygiene    = 50
-	maxRootScan   = 2000
+	maxSources        = 5
+	journalLines      = "40000"
+	maxTrackedSources = 5000
+	maxJournal        = 8 << 20
+	maxBackupScan     = 5000
+	maxHygiene        = 50
+	maxRootScan       = 2000
 )
 
 func firstValue(fsys inventory.FS, file string, depth int, seen map[string]string) {
@@ -85,8 +88,8 @@ func SSHConfig(fsys inventory.FS) (known, passwordLogin bool, rootLogin string) 
 }
 
 var (
-	failedRe   = regexp.MustCompile(`(?:Failed password for (?:invalid user )?\S+|Invalid user \S*) from ([0-9A-Fa-f.:]+)`)
-	acceptedRe = regexp.MustCompile(`Accepted (password|publickey|keyboard-interactive\S*) for \S+ from ([0-9A-Fa-f.:]+)`)
+	failedRe   = regexp.MustCompile(`^(?:Failed password for|Invalid user) .* from (\S+) port \d+(?: ssh2)?$`)
+	acceptedRe = regexp.MustCompile(`^Accepted (password|publickey|keyboard-interactive\S*) for \S+ from (\S+) port \d+ ssh2`)
 )
 
 type Logins struct {
@@ -102,7 +105,11 @@ func ParseLogins(log string) Logins {
 	bySource := map[string]int{}
 	accepted := map[string]bool{}
 	for _, line := range strings.Split(log, "\n") {
+		line = strings.TrimSpace(line)
 		if m := acceptedRe.FindStringSubmatch(line); m != nil {
+			if _, err := netip.ParseAddr(m[2]); err != nil {
+				continue
+			}
 			out.AcceptedTotal++
 			if m[1] == "password" {
 				out.AcceptedPassword++
@@ -111,8 +118,13 @@ func ParseLogins(log string) Logins {
 			continue
 		}
 		if m := failedRe.FindStringSubmatch(line); m != nil {
+			if _, err := netip.ParseAddr(m[1]); err != nil {
+				continue
+			}
 			out.Failed++
-			bySource[m[1]]++
+			if len(bySource) < maxTrackedSources || bySource[m[1]] > 0 {
+				bySource[m[1]]++
+			}
 		}
 	}
 	for a, n := range bySource {
@@ -137,7 +149,7 @@ func ParseLogins(log string) Logins {
 func SSHLogins(ctx context.Context, r inventory.Runner) (Logins, bool) {
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	b, err := r.Run(cctx, "journalctl", "-u", "ssh", "-u", "sshd", "--since", "-24h", "-o", "cat", "--no-pager", "-q")
+	b, err := r.Run(cctx, "journalctl", "-u", "ssh", "-u", "sshd", "--since", "-24h", "-n", journalLines, "-o", "cat", "--no-pager", "-q")
 	if err != nil {
 		return Logins{}, false
 	}
