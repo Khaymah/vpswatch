@@ -44,9 +44,17 @@ type PM2App struct {
 	Port          uint16    `json:"port,omitempty"`
 	Restarts      int       `json:"restarts"`
 	LastOutputAt  time.Time `json:"last_output_at"`
+	NameShared    bool      `json:"name_shared,omitempty"`
 }
 
 func (a PM2App) Running() bool { return len(a.PIDs) > 0 }
+
+func (a PM2App) Key() string {
+	if a.NameShared {
+		return "pm2:" + a.Name + "@" + a.Owner
+	}
+	return "pm2:" + a.Name
+}
 
 type Vhost struct {
 	File          string    `json:"file"`

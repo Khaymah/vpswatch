@@ -119,14 +119,18 @@ func Apps(in AppsInput) []model.App {
 
 func (b *appBuilder) fromPM2() {
 	for _, p := range b.in.Inventory.PM2 {
-		a := b.add(model.App{ID: "pm2:" + p.Name, Name: p.Name, Kind: model.AppKindPM2, Owner: p.Owner, Dir: p.Cwd, Restarts: p.Restarts, LastOutputAt: p.LastOutputAt})
+		lastOutput := p.LastOutputAt
+		if lastOutput.After(b.in.Now) {
+			lastOutput = b.in.Now
+		}
+		a := b.add(model.App{ID: p.Key(), Name: p.Name, Kind: model.AppKindPM2, Owner: p.Owner, Dir: p.Cwd, Restarts: p.Restarts, LastOutputAt: lastOutput})
 		if p.Port != 0 {
 			a.Ports = appendPort(a.Ports, p.Port)
 			if _, taken := b.byPort[p.Port]; !taken {
 				b.byPort[p.Port] = a.ID
 			}
 		}
-		g, running := b.groups["pm2:"+p.Name]
+		g, running := b.groups[p.Key()]
 		switch {
 		case running:
 			a.State, a.StateReason = model.AppRunning, model.ReasonOK

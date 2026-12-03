@@ -51,14 +51,46 @@ func lastWrite(fsys FS, paths ...string) time.Time {
 	return last
 }
 
-type pm2Home struct{ owner, dir string }
+const (
+	maxPM2Apps  = 256
+	maxPM2Name  = 64
+	maxPM2Path  = 512
+	maxRestarts = 1 << 30
+)
+
+type pm2Home struct {
+	owner, dir string
+	uid        uint32
+}
 
 func pm2Homes(fsys FS) []pm2Home {
-	homes := []pm2Home{{"root", "root/.pm2"}, {"system", "etc/.pm2"}}
+	var homes []pm2Home
+	add := func(owner, dir, parent string) {
+		fi, err := fsys.Stat(dir)
+		if err != nil || !fi.IsDir() {
+			return
+		}
+		uid, ok := uidOf(fi)
+		if !ok {
+			return
+		}
+		if parent != "" {
+			pfi, err := fsys.Stat(parent)
+			if err != nil {
+				return
+			}
+			if puid, ok := uidOf(pfi); !ok || puid != uid {
+				return
+			}
+		}
+		homes = append(homes, pm2Home{owner, dir, uid})
+	}
+	add("root", "root/.pm2", "")
+	add("system", "etc/.pm2", "")
 	if entries, err := fsys.ReadDir("home"); err == nil {
 		for _, e := range entries {
 			if e.IsDir() {
-				homes = append(homes, pm2Home{e.Name(), path.Join("home", e.Name(), ".pm2")})
+				add(e.Name(), path.Join("home", e.Name(), ".pm2"), path.Join("home", e.Name()))
 			}
 		}
 	}
@@ -67,24 +99,28 @@ func pm2Homes(fsys FS) []pm2Home {
 
 func readPID(fsys FS, name string) (int32, bool) {
 	b, err := fsys.ReadFile(name)
-	if err != nil {
+	if err != nil || len(b) > 32 {
 		return 0, false
 	}
 	n, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 32)
-	if err != nil || n <= 0 {
+	if err != nil || n <= 1 {
 		return 0, false
 	}
 	return int32(n), true
 }
 
-func alive(fsys FS, pid int32) bool {
-	_, err := fsys.Stat(path.Join("proc", strconv.Itoa(int(pid))))
-	return err == nil
+func ownedBy(fsys FS, pid int32, uid uint32) bool {
+	fi, err := fsys.Stat(path.Join("proc", strconv.Itoa(int(pid))))
+	if err != nil {
+		return false
+	}
+	got, ok := uidOf(fi)
+	return ok && got == uid
 }
 
-func appPIDs(fsys FS, home string) map[string][]int32 {
+func appPIDs(fsys FS, h pm2Home) map[string][]int32 {
 	out := map[string][]int32{}
-	entries, err := fsys.ReadDir(path.Join(home, "pids"))
+	entries, err := fsys.ReadDir(path.Join(h.dir, "pids"))
 	if err != nil {
 		return out
 	}
@@ -100,7 +136,7 @@ func appPIDs(fsys FS, home string) map[string][]int32 {
 		if _, err := strconv.Atoi(base[i+1:]); err != nil {
 			continue
 		}
-		if pid, ok := readPID(fsys, path.Join(home, "pids", e.Name())); ok && alive(fsys, pid) {
+		if pid, ok := readPID(fsys, path.Join(h.dir, "pids", e.Name())); ok && ownedBy(fsys, pid, h.uid) {
 			out[base[:i]] = append(out[base[:i]], pid)
 		}
 	}
@@ -109,6 +145,7 @@ func appPIDs(fsys FS, home string) map[string][]int32 {
 
 func PM2(fsys FS) []model.PM2App {
 	var out []model.PM2App
+	owners := map[string]map[string]bool{}
 	for _, h := range pm2Homes(fsys) {
 		b, err := fsys.ReadFile(path.Join(h.dir, "dump.pm2"))
 		if err != nil {
@@ -118,20 +155,38 @@ func PM2(fsys FS) []model.PM2App {
 		if json.Unmarshal(b, &apps) != nil {
 			continue
 		}
+		if len(apps) > maxPM2Apps {
+			apps = apps[:maxPM2Apps]
+		}
 		daemonPID, ok := readPID(fsys, path.Join(h.dir, "pm2.pid"))
-		daemon := ok && alive(fsys, daemonPID)
-		pids := appPIDs(fsys, h.dir)
+		daemon := ok && ownedBy(fsys, daemonPID, h.uid)
+		pids := appPIDs(fsys, h)
 		for _, a := range apps {
+			name := model.PlainText(a.Name, maxPM2Name)
+			if name == "" {
+				continue
+			}
 			n := 1
-			if f, ok := a.Instances.(float64); ok && f > 1 {
+			if f, ok := a.Instances.(float64); ok && f > 1 && f <= maxPM2Apps {
 				n = int(f)
 			}
+			restarts := 0
+			if a.Restarts > 0 && a.Restarts < maxRestarts {
+				restarts = int(a.Restarts)
+			}
 			out = append(out, model.PM2App{
-				Name: a.Name, Owner: h.owner, Home: "/" + h.dir, Script: a.Script, Cwd: a.Cwd, Instances: n,
-				DaemonRunning: daemon, PIDs: pids[a.Name], Port: a.port(), Restarts: int(a.Restarts),
+				Name: name, Owner: h.owner, Home: "/" + h.dir, Script: model.PlainText(a.Script, maxPM2Path), Cwd: model.PlainText(a.Cwd, maxPM2Path), Instances: n,
+				DaemonRunning: daemon, PIDs: pids[a.Name], Port: a.port(), Restarts: restarts,
 				LastOutputAt: lastWrite(fsys, a.OutLog, a.ErrLog),
 			})
+			if owners[name] == nil {
+				owners[name] = map[string]bool{}
+			}
+			owners[name][h.owner] = true
 		}
+	}
+	for i := range out {
+		out[i].NameShared = len(owners[out[i].Name]) > 1
 	}
 	return out
 }
@@ -140,7 +195,7 @@ func PM2Aliases(apps []model.PM2App) map[int32]string {
 	out := map[int32]string{}
 	for _, a := range apps {
 		for _, pid := range a.PIDs {
-			out[pid] = "pm2:" + a.Name
+			out[pid] = a.Key()
 		}
 	}
 	return out

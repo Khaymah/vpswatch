@@ -139,14 +139,14 @@ func deadServices(in ServicesInput, running map[string]bool, listening map[uint1
 			Vhosts:      []string{vhostName(v)}})
 	}
 	for _, a := range in.Inventory.PM2 {
-		if a.Running() || running["pm2:"+a.Name] {
+		if a.Running() || running[a.Key()] {
 			continue
 		}
 		reason := fmt.Sprintf("saved in %s's pm2 dump (%s) but the pm2 daemon is not running", a.Owner, a.Home)
 		if a.DaemonRunning {
 			reason = fmt.Sprintf("in %s's pm2 list but not running (stopped or errored in pm2)", a.Owner)
 		}
-		out = append(out, model.ServiceReport{GroupKey: "pm2:" + a.Name, Kind: "pm2", Usage: model.UsageDead, UsageReason: reason})
+		out = append(out, model.ServiceReport{GroupKey: a.Key(), Kind: "pm2", Usage: model.UsageDead, UsageReason: reason})
 	}
 	return out
 }
