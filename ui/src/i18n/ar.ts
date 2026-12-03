@@ -166,7 +166,7 @@ export const ar = {
   "signal.load": "الحمل",
   "signal.steal": "اقتطاع المعالج",
   "home.statusLabel": "حالة السيرفر",
-  "home.counts": "{running} تطبيق يعمل · {stopped} متوقف · {broken} موقع بلا تطبيق · {unused} غير مستخدم",
+  "home.counts": "يعمل {running} · متوقف {stopped} · موقع بلا تطبيق {broken} · غير مستخدم {unused}",
   "home.attention": "ما يحتاج انتباهك",
   "home.attentionEmpty": "لا شيء يحتاج انتباهك الآن",
   "home.attentionEmptyHint": "كل شيء يعمل كما ينبغي. سنخبرك هنا عند ظهور مشكلة.",

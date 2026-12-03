@@ -74,9 +74,21 @@ export function t(key: Key, params?: Record<string, string | number>): string {
   });
 }
 
+const LATIN_RUN = /[A-Za-z0-9/_@~][A-Za-z0-9/_.:@~%+-]*(?:[ ][A-Za-z0-9/_@~][A-Za-z0-9/_.:@~%+-]*)*/g;
+const TRAILING = /[.:,;]+$/;
+
+export function isolateLatin(s: string): string {
+  return s.replace(LATIN_RUN, (run) => {
+    const tail = TRAILING.exec(run)?.[0] ?? "";
+    const core = tail ? run.slice(0, -tail.length) : run;
+    return `${FSI}${core}${PDI}${tail}`;
+  });
+}
+
 export function tx(text: Text | null | undefined): string {
   if (!text) return "";
-  return text[lang] || text.en || text.ar || "";
+  const raw = text[lang] || text.en || text.ar || "";
+  return lang === "ar" ? isolateLatin(raw) : raw;
 }
 
 export type CountForm = "1" | "2" | "few" | "many";

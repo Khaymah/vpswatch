@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ar } from "./ar";
 import { en } from "./en";
-import { countForm, getLang, iso, setLang, t, tx } from "./index";
+import { countForm, getLang, iso, isolateLatin, setLang, t, tx } from "./index";
 
 afterEach(() => setLang("en"));
 
@@ -69,5 +69,31 @@ describe("countForm", () => {
     expect([1, 2, 3, 10, 11, 40].map(countForm)).toEqual(["1", "2", "few", "few", "many", "many"]);
     setLang("en");
     expect([1, 2].map(countForm)).toEqual(["1", "many"]);
+  });
+});
+
+describe("isolateLatin", () => {
+  const FSI = "\u2068";
+  const PDI = "\u2069";
+  it("keeps paths, numbers with units and names as left-to-right islands", () => {
+    const out = isolateLatin("القرص /opt/claude-code ممتلئ بنسبة 93%.");
+    expect(out).toContain(`${FSI}/opt/claude-code${PDI}`);
+    expect(out).toContain(`${FSI}93%${PDI}.`);
+  });
+  it("joins a number and its unit", () => {
+    expect(isolateLatin("يحجز 1.7 GiB من الذاكرة")).toContain(`${FSI}1.7 GiB${PDI}`);
+  });
+  it("leaves the sentence punctuation outside", () => {
+    expect(isolateLatin("شغّل pm2.")).toBe(`شغّل ${FSI}pm2${PDI}.`);
+  });
+  it("does not touch arabic-only text", () => {
+    expect(isolateLatin("السيرفر يعمل بشكل جيد")).toBe("السيرفر يعمل بشكل جيد");
+  });
+  it("is applied by tx only in arabic", () => {
+    const text = { ar: "المنفذ 9999", en: "Port 9999" };
+    setLang("ar");
+    expect(tx(text)).toContain(FSI);
+    setLang("en");
+    expect(tx(text)).toBe("Port 9999");
   });
 });
