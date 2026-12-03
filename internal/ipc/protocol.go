@@ -1,0 +1,46 @@
+package ipc
+
+import (
+	"encoding/json"
+	"errors"
+)
+
+const (
+	MethodSnapshotGet   = "snapshot.get"
+	MethodHistoryGet    = "history.get"
+	MethodIncidentsList = "incidents.list"
+	MethodIncidentGet   = "incident.get"
+	MethodMemoryGet     = "memory.get"
+	MethodAgentStatus   = "agent.status"
+)
+
+const maxRequestBytes = 1 << 20
+
+var (
+	ErrUnknownMethod = errors.New("ipc: unknown method")
+	ErrNotFound      = errors.New("ipc: not found")
+)
+
+type Request struct {
+	ID     uint64          `json:"id"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+type Response struct {
+	ID     uint64          `json:"id"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  string          `json:"error,omitempty"`
+	Code   string          `json:"code,omitempty"`
+}
+
+type RemoteError struct {
+	Code    string
+	Message string
+}
+
+func (e *RemoteError) Error() string { return e.Message }
+
+func (e *RemoteError) Is(target error) bool {
+	return (target == ErrNotFound && e.Code == "not_found") || (target == ErrUnknownMethod && e.Code == "unknown_method")
+}
