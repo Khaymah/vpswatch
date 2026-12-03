@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/analyze"
+	"github.com/Khaymah/vpswatch/internal/applog"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/model"
 )
@@ -170,7 +172,32 @@ func (a *agent) appAnalysis(ctx context.Context, id string) (model.AppAnalysis, 
 		}
 	}
 	in.Events = a.eventsBetween(ctx, now.Add(-analysisWindow), now, func(e model.Event) bool { return keys[e.GroupKey] }, timelineLimit)
-	return analyze.AppAnalysis(in), nil
+	out := analyze.AppAnalysis(in)
+	out.LogErrors = a.appLogErrors(app)
+	return out, nil
+}
+
+func (a *agent) appLogErrors(app model.App) []model.LogErrorGroup {
+	out := []model.LogErrorGroup{}
+	if app.Kind != model.AppKindPM2 {
+		return out
+	}
+	for _, p := range a.view.Inventory().PM2 {
+		if p.Key() != app.ID {
+			continue
+		}
+		for source, file := range map[string]string{"pm2 error log": p.ErrLog, "pm2 output log": p.OutLog} {
+			if file == "" || !filepath.IsAbs(file) {
+				continue
+			}
+			if groups, err := applog.Errors(filepath.Join(a.cfg.Agent.ProcRoot, file), source, p.LogUID); err == nil {
+				out = append(out, groups...)
+			}
+		}
+		break
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
+	return out
 }
 
 type incidentView struct {

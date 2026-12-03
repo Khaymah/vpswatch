@@ -47,6 +47,9 @@ type PM2App struct {
 	Restarts      int       `json:"restarts"`
 	LastOutputAt  time.Time `json:"last_output_at"`
 	NameShared    bool      `json:"name_shared,omitempty"`
+	ErrLog        string    `json:"-"`
+	OutLog        string    `json:"-"`
+	LogUID        uint32    `json:"-"`
 }
 
 func (a PM2App) Running() bool { return len(a.PIDs) > 0 }
