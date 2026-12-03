@@ -40,7 +40,7 @@ func cmdUpdate(ctx context.Context, args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	client := &http.Client{Timeout: 2 * time.Minute}
+	client := update.SafeClient(2 * time.Minute)
 	releases, err := update.FetchReleases(ctx, client, update.DefaultAPI)
 	if err != nil {
 		return err
@@ -54,7 +54,17 @@ func cmdUpdate(ctx context.Context, args []string) error {
 		fmt.Printf("vpswatch %s is available on the %s channel (you have %s).\nInstall it with: sudo vpswatch update --apply\n", next, channel, current)
 		return nil
 	}
-	return applyUpdate(ctx, cfg, client, rel, next)
+	if failed, _ := os.ReadFile(failedFile); strings.TrimSpace(string(failed)) == next.String() {
+		fmt.Printf("not updating: %s failed its health check before; waiting for a newer release (delete %s to retry)\n", next, failedFile)
+		return nil
+	}
+	err = applyUpdate(ctx, cfg, client, rel, next)
+	if err != nil && strings.Contains(err.Error(), "rolled back") {
+		if werr := recordFailed(next.String()); werr != nil {
+			slog.Warn("could not record the failed version", "err", werr)
+		}
+	}
+	return err
 }
 
 func applyUpdate(ctx context.Context, cfg config.Config, client *http.Client, rel update.Release, next update.Version) error {
@@ -91,6 +101,15 @@ func applyUpdate(ctx context.Context, cfg config.Config, client *http.Client, re
 	return nil
 }
 
+const failedFile = "/var/lib/vpswatch-update/failed"
+
+func recordFailed(v string) error {
+	if err := os.MkdirAll(filepath.Dir(failedFile), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(failedFile, []byte(v+"\n"), 0o600)
+}
+
 func updateBlocked() string {
 	switch {
 	case runtime.GOOS != "linux":
@@ -102,18 +121,54 @@ func updateBlocked() string {
 		return "running in a container; pull the new image instead"
 	}
 	exe, err := os.Executable()
-	if err == nil && strings.HasPrefix(exe, "/usr/bin/") {
+	if err != nil {
+		return "cannot locate the running binary"
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return "cannot resolve the running binary"
+	}
+	if strings.HasPrefix(exe, "/usr/bin/") {
 		return "installed by a package manager; upgrade with apt or dnf"
 	}
+	for _, p := range []string{exe, filepath.Dir(exe)} {
+		if reason := rootOnly(p); reason != "" {
+			return reason
+		}
+	}
 	return ""
+}
+
+func rootOnly(p string) string {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return "cannot stat " + p
+	}
+	if !ownedByRoot(fi) {
+		return p + " is not owned by root"
+	}
+	if fi.Mode().Perm()&0o022 != 0 {
+		return p + " is writable by group or others"
+	}
+	return ""
+}
+
+func findTool(name string) string {
+	for _, dir := range []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"} {
+		p := filepath.Join(dir, name)
+		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+			return p
+		}
+	}
+	return name
 }
 
 func restartServices(ctx context.Context) error {
 	var cmds [][]string
 	if _, err := os.Stat("/run/systemd/system"); err == nil {
-		cmds = [][]string{{"systemctl", "restart", "vpswatch-agent.service", "vpswatch-web.service"}}
+		cmds = [][]string{{findTool("systemctl"), "restart", "vpswatch-agent.service", "vpswatch-web.service"}}
 	} else {
-		cmds = [][]string{{"rc-service", "vpswatch-agent", "restart"}, {"rc-service", "vpswatch-web", "restart"}}
+		rc := findTool("rc-service")
+		cmds = [][]string{{rc, "vpswatch-agent", "restart"}, {rc, "vpswatch-web", "restart"}}
 	}
 	for _, c := range cmds {
 		cctx, cancel := context.WithTimeout(ctx, time.Minute)
@@ -137,7 +192,7 @@ func waitHealthy(ctx context.Context, cfg config.Config, want string) error {
 		}
 		last = client.Call(ctx, ipc.MethodAgentStatus, nil, &st)
 		if last == nil && st.Version != want {
-			last = fmt.Errorf("agent reports %s", st.Version)
+			last = fmt.Errorf("agent reports %q", st.Version)
 		}
 		if last == nil {
 			var d net.Dialer

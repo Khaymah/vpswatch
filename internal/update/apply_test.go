@@ -123,7 +123,7 @@ func installed(t *testing.T, bin string) string {
 func TestApply_InstallsAndRestarts(t *testing.T) {
 	f := newFixture(t, "v0.2.0-rc.1", false)
 	restarts := 0
-	u := Updater{Client: http.DefaultClient, BinDir: f.bin, Arch: "amd64", Trusted: f.trusted,
+	u := Updater{Allow: func(string) error { return nil }, Client: http.DefaultClient, BinDir: f.bin, Arch: "amd64", Trusted: f.trusted,
 		Restart: func(context.Context) error { restarts++; return nil },
 		Healthy: func(_ context.Context, want string) error {
 			if installed(t, f.bin) != want {
@@ -145,7 +145,7 @@ func TestApply_InstallsAndRestarts(t *testing.T) {
 func TestApply_RollsBackWhenUnhealthy(t *testing.T) {
 	f := newFixture(t, "v0.2.0", false)
 	restarts := 0
-	u := Updater{Client: http.DefaultClient, BinDir: f.bin, Arch: "amd64", Trusted: f.trusted,
+	u := Updater{Allow: func(string) error { return nil }, Client: http.DefaultClient, BinDir: f.bin, Arch: "amd64", Trusted: f.trusted,
 		Restart: func(context.Context) error { restarts++; return nil },
 		Healthy: func(context.Context, string) error { return errors.New("agent did not come back") }}
 	err := u.Apply(context.Background(), f.rel, f.v)
@@ -159,7 +159,7 @@ func TestApply_RollsBackWhenUnhealthy(t *testing.T) {
 
 func TestApply_RefusesBadSignatureWithoutTouchingBinaries(t *testing.T) {
 	f := newFixture(t, "v0.2.0", true)
-	u := Updater{Client: http.DefaultClient, BinDir: f.bin, Arch: "amd64", Trusted: f.trusted,
+	u := Updater{Allow: func(string) error { return nil }, Client: http.DefaultClient, BinDir: f.bin, Arch: "amd64", Trusted: f.trusted,
 		Restart: func(context.Context) error { t.Fatal("restart called"); return nil },
 		Healthy: func(context.Context, string) error { return nil }}
 	if err := u.Apply(context.Background(), f.rel, f.v); !errors.Is(err, ErrBadSignature) {
@@ -167,5 +167,23 @@ func TestApply_RefusesBadSignatureWithoutTouchingBinaries(t *testing.T) {
 	}
 	if installed(t, f.bin) != "v0.0.1" {
 		t.Error("binaries changed")
+	}
+}
+
+func TestTrustedURL(t *testing.T) {
+	for raw, ok := range map[string]bool{
+		"https://github.com/Khaymah/vpswatch/releases/download/v1.0.0/checksums.txt": true,
+		"https://objects.githubusercontent.com/x":                                    true,
+		"http://github.com/x":               false,
+		"https://evil.example.com/x":        false,
+		"https://github.com.evil.example/x": false,
+	} {
+		if err := trustedURL(raw); (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+	u := Updater{Client: http.DefaultClient}
+	if _, err := u.download(context.Background(), Release{Assets: []Asset{{Name: "a", URL: "http://127.0.0.1/a"}}}, "a", 10); err == nil {
+		t.Error("default updater downloaded from a non-GitHub URL")
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -38,6 +39,7 @@ type Updater struct {
 	Restart func(ctx context.Context) error
 	Healthy func(ctx context.Context, want string) error
 	Log     func(msg string)
+	Allow   func(url string) error
 }
 
 func ArchiveName(v Version, arch string) string {
@@ -54,6 +56,13 @@ func (u Updater) download(ctx context.Context, rel Release, name string, limit i
 	a, ok := rel.Asset(name)
 	if !ok {
 		return nil, fmt.Errorf("update: release %s has no %s", rel.Tag, name)
+	}
+	allow := u.Allow
+	if allow == nil {
+		allow = trustedURL
+	}
+	if err := allow(a.URL); err != nil {
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL, nil)
 	if err != nil {
@@ -93,7 +102,7 @@ func extract(archive []byte, top string, dir string) error {
 	if err != nil {
 		return fmt.Errorf("update: archive: %w", err)
 	}
-	tr := tar.NewReader(gz)
+	tr := tar.NewReader(io.LimitReader(gz, 4*maxArchive))
 	want := map[string]bool{}
 	for _, b := range Binaries {
 		want[top+"/"+b] = true
@@ -111,6 +120,7 @@ func extract(archive []byte, top string, dir string) error {
 		if !want[name] || h.Typeflag != tar.TypeReg || h.Size > maxArchive {
 			continue
 		}
+		want[name] = false
 		f, err := os.OpenFile(filepath.Join(dir, path.Base(name)), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 		if err != nil {
 			return err
@@ -142,17 +152,34 @@ func selfTest(ctx context.Context, dir string, want string) error {
 	return nil
 }
 
+func syncFile(p string) error {
+	f, err := os.Open(p)
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
+}
+
 func (u Updater) swap(dir string) error {
 	for _, b := range Binaries {
+		if err := syncFile(filepath.Join(dir, b)); err != nil {
+			return fmt.Errorf("update: sync %s: %w", b, err)
+		}
+	}
+	for _, b := range Binaries {
 		cur := filepath.Join(u.BinDir, b)
-		if err := os.Rename(cur, cur+".prev"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		prev := cur + ".prev"
+		if err := os.Remove(prev); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("update: clear previous %s: %w", b, err)
+		}
+		if err := os.Link(cur, prev); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("update: keep previous %s: %w", b, err)
 		}
 		if err := os.Rename(filepath.Join(dir, b), cur); err != nil {
 			return fmt.Errorf("update: install %s: %w", b, err)
 		}
 	}
-	return nil
+	return syncFile(u.BinDir)
 }
 
 func (u Updater) rollback() error {
@@ -163,6 +190,7 @@ func (u Updater) rollback() error {
 			errs = append(errs, err)
 		}
 	}
+	errs = append(errs, syncFile(u.BinDir))
 	return errors.Join(errs...)
 }
 
@@ -221,4 +249,27 @@ func (u Updater) Apply(ctx context.Context, rel Release, v Version) error {
 		return fmt.Errorf("update: %s failed and rollback failed: %w", v, rerr)
 	}
 	return fmt.Errorf("update: %s failed its health check and was rolled back", v)
+}
+
+var allowedHosts = map[string]bool{
+	"github.com":                           true,
+	"objects.githubusercontent.com":        true,
+	"release-assets.githubusercontent.com": true,
+}
+
+func trustedURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || !allowedHosts[u.Hostname()] {
+		return fmt.Errorf("update: refusing download from %q", raw)
+	}
+	return nil
+}
+
+func SafeClient(timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("update: too many redirects")
+		}
+		return trustedURL(req.URL.String())
+	}}
 }
