@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Test
+        run: make test
+      - name: UI
+        run: make ui && make ui-test
+      - name: Archives
+        run: sh scripts/dist.sh "$GITHUB_REF_NAME"
+      - name: Packages
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
+          for arch in amd64 arm64; do
+            rm -rf pkg && mkdir -p pkg/bin pkg/systemd
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o pkg/bin/ ./cmd/...
+            for u in vpswatch-agent vpswatch-web; do sed 's|/usr/local/bin|/usr/bin|g' "deploy/$u.service" > "pkg/systemd/$u.service"; done
+            for fmt in deb rpm; do
+              ARCH=$arch VERSION="${GITHUB_REF_NAME#v}" nfpm package --config deploy/pkg/nfpm.yaml --packager "$fmt" --target dist/
+            done
+          done
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum ./*.tar.gz ./*.zip ./*.deb ./*.rpm install.sh | sed 's|  \./|  |' > checksums.txt
+          cat checksums.txt
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign checksums
+        run: cosign sign-blob --yes --bundle dist/checksums.txt.sigstore.json dist/checksums.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/*.deb dist/*.rpm dist/install.sh dist/checksums.txt dist/checksums.txt.sigstore.json --title "$GITHUB_REF_NAME" --generate-notes
+
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Binaries
+        run: make ui && make build-linux VERSION="$GITHUB_REF_NAME"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tags
+        id: tags
+        run: |
+          repo=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "list=$repo:${GITHUB_REF_NAME#v},$repo:latest" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
