@@ -17,6 +17,8 @@
 - `internal/web` بيتكلم مع الـ agent عن طريق `internal/ipc` بس.
 - **مفيش TCP port على السيرفر إلا لو `web.listen` اتحدد** (ADR-0002)، وساعتها الـ guardrails بتاعة `config.Web.validate` لازم تفضل شغالة: TLS أو loopback أو `allow_plain_http` صريح، و `public_url` هو الـ Host الوحيد المسموح. الـ API read-only، وأي cmdline لازم يعدّي على `redact` قبل ما يخرج من الـ agent.
 - `internal/analyze` لازم يكون pure، ويتختبر بـ fixtures.
+- **محتوى الملفات ما بيتقريش**، إلا استثناءين محددين في ADR-0004: الـ access logs (أرقام مجمّعة بس، من غير عنوان الزائر ولا query string ولا تخزين سطور)، والـ pm2 dump (الاسم والمسار والـ `PORT` ومسارات الـ logs بس).
+- الوحدة اللي بتتعرض للمستخدم هي `App`، والناتج هو `Insight` بنصّين (`Text{AR, EN}`). العربي فصحى مبسطة.
 - أي رقم خام لازم وحدته في اسمه: `RSSBytes`، `CPUPct`، `UsageUsec`.
 - استخدم أسماء الـ glossary (`Group` مش `Service`، و `Incident` مش `Spike`).
 - دوّر على helper موجود قبل ما تكتب واحد جديد.

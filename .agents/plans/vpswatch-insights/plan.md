@@ -1,6 +1,6 @@
 # vpswatch v2: من "عرض أرقام" إلى "مساعد يفهم السيرفر ويقول ماذا أفعل"
 
-Status: proposed v3 (owner feedback 2026-12-03, three rounds)
+Status: in progress, Release 0.2 (owner approved 2026-12-03); settings model for 0.3 approved as planned
 Owner's words:
 - "محتاج أفهم السيرفر ببساطة … أعرف مشاكل السيستم فين … تحليل أتخذ قرار بناءً عليه … الخدمات الميتة ميتة ليه، هل لم تُستخدم منذ زمن … المستهلك كثير مستهلك فين بالضبط جواه عشان أصلحه"
 - UI: Arabic first, built RTL, simplified MSA, English optional.
@@ -30,23 +30,23 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 ## Release 0.2 "أفهم سيرفري" (first value on the real server)
 
 ### A. App model
-- [ ] model.App: id, name, kind (pm2, systemd, php-site, static-site, cron-only, database), owner user, state, processes, listening ports, domains, dir, log files, cron entries, started_at, restarts, project
-- [ ] link rules with kept evidence: vhost→app by upstream port = listening port; php/static site → app by root dir; pm2 app → dir by pm_cwd; cron → app by path prefix; database → app by connection string host/db name found in the app's env file names only (never values) or left unlinked
-- [ ] orphans stay visible: domains with no app, apps with no domain, listening ports with no domain
-- [ ] app registry in the store with first_seen/last_seen/state history, so "since when" survives restarts
-- [ ] fixtures copied from the real layout (aaPanel + pm2 two users + bun)
+- [x] model.App: id, name, kind (pm2, systemd, php-site, static-site, cron-only, database), owner user, state, processes, listening ports, domains, dir, log files, cron entries, started_at, restarts, project
+- [x] link rules with kept evidence: vhost→app by upstream port = listening port; php/static site → app by root dir; pm2 app → dir by pm_cwd; cron → app by path prefix; database → app by connection string host/db name found in the app's env file names only (never values) or left unlinked
+- [x] orphans stay visible: domains with no app, apps with no domain, listening ports with no domain
+- [x] app registry in the store with first_seen/last_seen/state history, so "since when" survives restarts
+- [x] fixtures copied from the real layout (aaPanel + pm2 two users + bun)
 
 ### B. Last use and "why stopped"
-- [ ] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, p50/p95 request_time when logged; no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
-- [ ] last_used per app = max(last request, last CPU activity above idle, last cron run)
-- [ ] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped/errored (pm2.log + pids); unit failed (Result, ExecMainStatus); crash loop; not started since boot; disabled on purpose
-- [ ] "unused" = running, no requests and no CPU for N days (default 14)
+- [x] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, p50/p95 request_time when logged; no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
+- [x] last_used per app = max(last request, last CPU activity above idle, last cron run)
+- [x] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped/errored (pm2.log + pids); unit failed (Result, ExecMainStatus); crash loop; not started since boot; disabled on purpose
+- [x] "unused" = running, no requests and no CPU for N days (default 14)
 
 ### D1. First insights (pure, table-driven, fixture tests)
-- [ ] rule table: condition + evidence builder + impact + action text (ar/en) + confidence
-- [ ] ranking by impact × confidence; grouping (11 dead sites → one insight with a list)
-- [ ] cleanup candidates with the saving in RAM and disk
-- [ ] capacity: days until each mount is full, RAM headroom at peak hour
+- [x] rule table: condition + evidence builder + impact + action text (ar/en) + confidence
+- [x] ranking by impact × confidence; grouping (11 dead sites → one insight with a list)
+- [x] cleanup candidates with the saving in RAM and disk
+- [x] capacity: days until each mount is full, RAM headroom at peak hour
 
 ### E. Arabic-first UI
 - [ ] glossary in simplified MSA agreed with the owner first (تطبيق، موقع، مشروع، الذاكرة المستخدمة فعلاً، متوقف، غير مستخدم، يحتاج انتباهك …)
