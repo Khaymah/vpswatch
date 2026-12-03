@@ -147,9 +147,12 @@ func stoppedApps(in InsightsInput) (model.Insight, bool) {
 			detail = join(detail, model.Text{AR: "وله موقع: " + a.Domains[0].Name, EN: "and it has a site: " + a.Domains[0].Name}, "، ", ", ")
 			i.Severity = model.SeverityWarning
 		}
+		if a.Owner != "" {
+			detail = join(detail, model.Text{AR: "المستخدم: " + a.Owner, EN: "user: " + a.Owner}, "، ", ", ")
+		}
 		i.Items = append(i.Items, model.InsightItem{Subject: a.Name, AppID: a.ID, Detail: detail, Since: a.StateSince})
-		if len(i.Commands) < 6 {
-			i.Commands = append(i.Commands, "pm2 restart "+a.Name, "pm2 delete "+a.Name)
+		if arg, ok := shellArg(a.Name); ok && len(i.Commands) < 6 {
+			i.Commands = append(i.Commands, "pm2 restart "+arg, "pm2 delete "+arg)
 		}
 		i.Since = earliest(i.Since, a.StateSince)
 	}
@@ -166,8 +169,8 @@ func stoppedApps(in InsightsInput) (model.Insight, bool) {
 		EN: "These apps are registered in pm2 but are not running. You may have stopped them on purpose, or they failed.",
 	}
 	i.Action = model.Text{
-		AR: "شغّل ما تحتاجه بالأمر الأول، واحذف ما انتهى استخدامه بالأمر الثاني حتى تبقى القائمة واضحة.",
-		EN: "Restart the ones you need with the first command; delete retired ones with the second so the list stays clean.",
+		AR: "ادخل بحساب المستخدم صاحب التطبيق، ثم شغّل ما تحتاجه بالأمر الأول، واحذف ما انتهى استخدامه بالأمر الثاني حتى تبقى القائمة واضحة.",
+		EN: "Log in as the user that owns the app, then restart the ones you need with the first command; delete retired ones with the second so the list stays clean.",
 	}
 	return i, true
 }
@@ -180,8 +183,8 @@ func failedUnits(in InsightsInput) (model.Insight, bool) {
 		}
 		i.Items = append(i.Items, model.InsightItem{Subject: a.Name, AppID: a.ID, Since: a.StateSince,
 			Detail: join(model.Text{AR: "فشلت", EN: "failed"}, sinceText(in.Now, a.StateSince, a.SinceExact), " ", " ")})
-		if len(i.Commands) < 5 {
-			i.Commands = append(i.Commands, "journalctl -u "+a.Name+" -n 50 --no-pager")
+		if arg, ok := shellArg(a.Name); ok && len(i.Commands) < 5 {
+			i.Commands = append(i.Commands, "journalctl -u "+arg+" -n 50 --no-pager")
 		}
 		i.Since = earliest(i.Since, a.StateSince)
 	}

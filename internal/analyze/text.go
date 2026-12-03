@@ -2,6 +2,8 @@ package analyze
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -70,4 +72,16 @@ func lastText(now, t time.Time) model.Text {
 
 func join(a, b model.Text, sepAR, sepEN string) model.Text {
 	return model.Text{AR: a.AR + sepAR + b.AR, EN: a.EN + sepEN + b.EN}
+}
+
+var plainArg = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@:/+-]*$`)
+
+func shellArg(s string) (string, bool) {
+	switch {
+	case s == "" || strings.HasPrefix(s, "-"):
+		return "", false
+	case plainArg.MatchString(s):
+		return s, true
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'", true
 }
