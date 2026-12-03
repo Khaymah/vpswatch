@@ -27,7 +27,9 @@ type Batch struct {
 
 func (b Batch) Empty() bool { return len(b.Hosts) == 0 && len(b.Groups) == 0 }
 
-const insertHost = `INSERT OR REPLACE INTO host_samples (res_s, ts, user_pct, nice_pct, system_pct, irq_pct, softirq_pct, iowait_pct, steal_pct, idle_pct, max_active_pct, mem_used_bytes, swap_used_bytes, load1, cpu_pressure_pct, memory_pressure_pct, io_pressure_pct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+const hostColumns = `res_s, ts, user_pct, nice_pct, system_pct, irq_pct, softirq_pct, iowait_pct, steal_pct, idle_pct, max_active_pct, mem_used_bytes, swap_used_bytes, load1, cpu_pressure_pct, memory_pressure_pct, io_pressure_pct, disk_used_pct, net_rx_bytes_per_sec, net_tx_bytes_per_sec, disk_read_bytes_per_sec, disk_write_bytes_per_sec`
+
+const insertHost = `INSERT OR REPLACE INTO host_samples (` + hostColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 const insertGroup = `INSERT OR REPLACE INTO group_samples (res_s, group_key, ts, cpu_pct, anon_bytes, file_bytes, shmem_bytes, kernel_bytes, swap_bytes, pss_bytes, read_bytes_per_sec, write_bytes_per_sec, fd_count, thread_count, proc_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
@@ -54,7 +56,8 @@ func insertHosts(ctx context.Context, tx *sql.Tx, res int, hosts []model.HostPoi
 	defer func() { _ = stmt.Close() }()
 	for _, h := range hosts {
 		c := h.CPU
-		if _, err := stmt.ExecContext(ctx, res, h.At.Unix(), c.UserPct, c.NicePct, c.SystemPct, c.IRQPct, c.SoftIRQPct, c.IOWaitPct, c.StealPct, c.IdlePct, h.MaxActivePct, int64(h.MemUsedBytes), int64(h.SwapUsedBytes), h.Load1, h.CPUPressurePct, h.MemoryPressurePct, h.IOPressurePct); err != nil {
+		if _, err := stmt.ExecContext(ctx, res, h.At.Unix(), c.UserPct, c.NicePct, c.SystemPct, c.IRQPct, c.SoftIRQPct, c.IOWaitPct, c.StealPct, c.IdlePct, h.MaxActivePct, int64(h.MemUsedBytes), int64(h.SwapUsedBytes), h.Load1, h.CPUPressurePct, h.MemoryPressurePct, h.IOPressurePct,
+			h.DiskUsedPct, h.NetRxBytesPerSec, h.NetTxBytesPerSec, h.DiskReadBytesPerSec, h.DiskWriteBytesPerSec); err != nil {
 			return fmt.Errorf("store: insert host sample: %w", err)
 		}
 	}
@@ -92,7 +95,7 @@ func ResolutionFor(span time.Duration) int {
 
 func (s *Store) HostSeries(ctx context.Context, from, to time.Time) ([]model.HostPoint, int, error) {
 	res := ResolutionFor(to.Sub(from))
-	rows, err := s.db.QueryContext(ctx, `SELECT ts, user_pct, nice_pct, system_pct, irq_pct, softirq_pct, iowait_pct, steal_pct, idle_pct, max_active_pct, mem_used_bytes, swap_used_bytes, load1, cpu_pressure_pct, memory_pressure_pct, io_pressure_pct FROM host_samples WHERE res_s = ? AND ts >= ? AND ts <= ? ORDER BY ts`, res, from.Unix(), to.Unix())
+	rows, err := s.db.QueryContext(ctx, `SELECT ts, user_pct, nice_pct, system_pct, irq_pct, softirq_pct, iowait_pct, steal_pct, idle_pct, max_active_pct, mem_used_bytes, swap_used_bytes, load1, cpu_pressure_pct, memory_pressure_pct, io_pressure_pct, disk_used_pct, net_rx_bytes_per_sec, net_tx_bytes_per_sec, disk_read_bytes_per_sec, disk_write_bytes_per_sec FROM host_samples WHERE res_s = ? AND ts >= ? AND ts <= ? ORDER BY ts`, res, from.Unix(), to.Unix())
 	if err != nil {
 		return nil, res, fmt.Errorf("store: query host series: %w", err)
 	}
@@ -102,7 +105,8 @@ func (s *Store) HostSeries(ctx context.Context, from, to time.Time) ([]model.Hos
 		var h model.HostPoint
 		var ts, mem, swap int64
 		c := &h.CPU
-		if err := rows.Scan(&ts, &c.UserPct, &c.NicePct, &c.SystemPct, &c.IRQPct, &c.SoftIRQPct, &c.IOWaitPct, &c.StealPct, &c.IdlePct, &h.MaxActivePct, &mem, &swap, &h.Load1, &h.CPUPressurePct, &h.MemoryPressurePct, &h.IOPressurePct); err != nil {
+		if err := rows.Scan(&ts, &c.UserPct, &c.NicePct, &c.SystemPct, &c.IRQPct, &c.SoftIRQPct, &c.IOWaitPct, &c.StealPct, &c.IdlePct, &h.MaxActivePct, &mem, &swap, &h.Load1, &h.CPUPressurePct, &h.MemoryPressurePct, &h.IOPressurePct,
+			&h.DiskUsedPct, &h.NetRxBytesPerSec, &h.NetTxBytesPerSec, &h.DiskReadBytesPerSec, &h.DiskWriteBytesPerSec); err != nil {
 			return nil, res, fmt.Errorf("store: scan host sample: %w", err)
 		}
 		h.At, h.MemUsedBytes, h.SwapUsedBytes = time.Unix(ts, 0), uint64(mem), uint64(swap)

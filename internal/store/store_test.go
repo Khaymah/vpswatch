@@ -74,7 +74,7 @@ func TestStore_RollupAndSeriesResolution(t *testing.T) {
 	var b Batch
 	for i := 0; i < 180; i++ {
 		at := base.Add(time.Duration(i) * time.Second)
-		b.Hosts = append(b.Hosts, model.HostPoint{At: at, CPU: model.CPUBreakdown{UserPct: float64(i % 60)}, MaxActivePct: float64(i % 60), MemUsedBytes: 1000})
+		b.Hosts = append(b.Hosts, model.HostPoint{At: at, CPU: model.CPUBreakdown{UserPct: float64(i % 60)}, MaxActivePct: float64(i % 60), MemUsedBytes: 1000, DiskUsedPct: float64(i % 60), NetRxBytesPerSec: 100})
 		if i%10 == 0 {
 			b.Groups = append(b.Groups, GroupRow{Key: "api.service", Point: model.GroupPoint{At: at, CPUPct: 10, Mem: model.MemBreakdown{AnonBytes: uint64(100 * i)}, ProcCount: 2}})
 		}
@@ -92,7 +92,7 @@ func TestStore_RollupAndSeriesResolution(t *testing.T) {
 	if res != ResMinute || len(pts) != 3 {
 		t.Fatalf("res=%d points=%d", res, len(pts))
 	}
-	if pts[0].CPU.UserPct != 29.5 || pts[0].MaxActivePct != 59 {
+	if pts[0].CPU.UserPct != 29.5 || pts[0].MaxActivePct != 59 || pts[0].DiskUsedPct != 59 || pts[0].NetRxBytesPerSec != 100 {
 		t.Errorf("rollup avg/max %+v", pts[0])
 	}
 	raw, res, _ := s.HostSeries(ctx, base, base.Add(time.Minute))

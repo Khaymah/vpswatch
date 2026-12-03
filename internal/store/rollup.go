@@ -17,8 +17,8 @@ func DefaultRetention() Retention {
 	return Retention{Raw: 24 * time.Hour, Minute: 7 * 24 * time.Hour, Hour: 90 * 24 * time.Hour}
 }
 
-const hostRollup = `INSERT OR REPLACE INTO host_samples
-SELECT ?, (ts / ?) * ?, AVG(user_pct), AVG(nice_pct), AVG(system_pct), AVG(irq_pct), AVG(softirq_pct), AVG(iowait_pct), AVG(steal_pct), AVG(idle_pct), MAX(max_active_pct), CAST(AVG(mem_used_bytes) AS INTEGER), CAST(AVG(swap_used_bytes) AS INTEGER), AVG(load1), AVG(cpu_pressure_pct), AVG(memory_pressure_pct), AVG(io_pressure_pct)
+const hostRollup = `INSERT OR REPLACE INTO host_samples (` + hostColumns + `)
+SELECT ?, (ts / ?) * ?, AVG(user_pct), AVG(nice_pct), AVG(system_pct), AVG(irq_pct), AVG(softirq_pct), AVG(iowait_pct), AVG(steal_pct), AVG(idle_pct), MAX(max_active_pct), CAST(AVG(mem_used_bytes) AS INTEGER), CAST(AVG(swap_used_bytes) AS INTEGER), AVG(load1), AVG(cpu_pressure_pct), AVG(memory_pressure_pct), AVG(io_pressure_pct), MAX(disk_used_pct), AVG(net_rx_bytes_per_sec), AVG(net_tx_bytes_per_sec), AVG(disk_read_bytes_per_sec), AVG(disk_write_bytes_per_sec)
 FROM host_samples WHERE res_s = ? AND ts >= ? AND ts < ? GROUP BY ts / ?`
 
 const groupRollup = `INSERT OR REPLACE INTO group_samples
