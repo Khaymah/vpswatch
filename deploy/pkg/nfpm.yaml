@@ -1,0 +1,35 @@
+name: vpswatch
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: admin
+priority: optional
+maintainer: vpswatch maintainers
+description: Report-only monitor and analyzer for a single Linux VPS, with a web dashboard reached over SSH or a protected listener.
+vendor: vpswatch
+homepage: https://github.com/Khaymah/vpswatch
+license: Apache-2.0
+contents:
+  - src: ./pkg/bin/vpswatch-agent
+    dst: /usr/bin/vpswatch-agent
+    file_info: {mode: 0755}
+  - src: ./pkg/bin/vpswatch
+    dst: /usr/bin/vpswatch
+    file_info: {mode: 0755}
+  - src: ./pkg/systemd/vpswatch-agent.service
+    dst: /usr/lib/systemd/system/vpswatch-agent.service
+  - src: ./pkg/systemd/vpswatch-web.service
+    dst: /usr/lib/systemd/system/vpswatch-web.service
+  - src: ./deploy/vpswatch.tmpfiles.conf
+    dst: /usr/lib/tmpfiles.d/vpswatch.conf
+  - src: ./deploy/systemd/web-remote.conf
+    dst: /usr/share/vpswatch/systemd/web-remote.conf
+  - src: ./deploy/systemd/web-direct.conf
+    dst: /usr/share/vpswatch/systemd/web-direct.conf
+  - src: ./deploy/config.example.yaml
+    dst: /etc/vpswatch/config.yaml
+    type: config|noreplace
+    file_info: {mode: 0640}
+scripts:
+  postinstall: ./deploy/pkg/postinstall.sh
+  preremove: ./deploy/pkg/preremove.sh

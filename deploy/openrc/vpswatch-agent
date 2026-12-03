@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+
+name="vpswatch agent"
+description="report-only VPS analyzer"
+command="/usr/local/bin/vpswatch-agent"
+command_args="--config /etc/vpswatch/config.yaml"
+command_user="vpswatch:vpswatch"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+capabilities="^cap_sys_ptrace,^cap_dac_read_search"
+umask=0007
+output_log="/var/log/vpswatch/agent.log"
+error_log="/var/log/vpswatch/agent.log"
+
+depend() {
+	need localmount
+	after net
+}
+
+start_pre() {
+	checkpath -d -m 1770 -o vpswatch:vpswatch /run/vpswatch
+	checkpath -d -m 0750 -o vpswatch:vpswatch /var/lib/vpswatch
+	checkpath -d -m 0770 -o vpswatch:vpswatch /var/log/vpswatch
+}

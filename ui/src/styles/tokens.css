@@ -1,0 +1,145 @@
+:root {
+  --color-frame: #05070a;
+  --color-canvas: #0c1015;
+  --color-sidebar: #13171c;
+  --color-surface: #1a1e23;
+  --color-surface-top: #2a2e31;
+  --color-surface-inset: #161a1e;
+  --color-surface-raised: #22262b;
+  --color-bubble: #191d21;
+  --color-input: #05060f;
+  --color-track: #34383d;
+
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #b4b8bf;
+  --text-tertiary: #9ca2ab;
+  --text-muted: #868c95;
+  --text-on-light: #16161c;
+
+  --accent-violet: #6a5ae0;
+  --accent-violet-soft: #b379e1;
+  --accent-amber: #f49514;
+  --accent-amber-soft: #e8c17e;
+  --accent-green: #6bbf72;
+  --accent-success: #14eb78;
+  --accent-blue: #68b3ec;
+  --accent-blue-strong: #2f6fdb;
+  --accent-blue-soft: #77a3e2;
+  --accent-coral: #ed7572;
+  --accent-danger: #d33a3a;
+
+  --gradient-aurora: linear-gradient(90deg, #7ba9ec 0%, #a9c0ea 20%, #ece1e9 44%, #fdd0d8 60%, #fe9fc1 82%, #f5a9ca 100%);
+  --gradient-edge: linear-gradient(90deg, rgba(242, 170, 125, 0.95) 0%, rgba(255, 255, 255, 0.28) 22%, rgba(255, 255, 255, 0.1) 55%, rgba(110, 155, 225, 0.95) 100%);
+  --gradient-card: linear-gradient(180deg, var(--color-surface-top) 0%, var(--color-surface) 60%);
+  --gradient-row: linear-gradient(180deg, #1c2025 0%, #14181c 100%);
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --layout-sidebar: 220px;
+  --layout-rail: 72px;
+  --layout-topbar: 64px;
+  --layout-gap: 12px;
+
+  --font-sans: "Poppins", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --text-2xs: 12px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 24px;
+  --text-stat: 34px;
+
+  --weight-light: 300;
+  --weight-regular: 400;
+  --weight-medium: 500;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-base: 200ms;
+
+  --cat-cpu: var(--accent-blue);
+  --cat-iowait: var(--accent-amber);
+  --cat-steal: var(--accent-coral);
+  --cat-mem: var(--accent-violet-soft);
+  --cat-ok: var(--accent-green);
+  --cat-incident: var(--accent-coral);
+}
+
+.edge-light {
+  --edge-fill: var(--color-canvas);
+  border: 1px solid transparent;
+  background: linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box, var(--gradient-edge) border-box;
+}
+
+.surface-card {
+  position: relative;
+  background: var(--gradient-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-card[data-accent]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: radial-gradient(70px 46px at 0 0, var(--card-accent), transparent 72%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+[data-accent="violet"] { --card-accent: var(--accent-violet); }
+[data-accent="amber"] { --card-accent: var(--accent-amber); }
+[data-accent="green"] { --card-accent: var(--accent-green); }
+[data-accent="blue"] { --card-accent: var(--accent-blue-strong); }
+[data-accent="coral"] { --card-accent: var(--accent-coral); }
+
+.aurora { background: var(--gradient-aurora); color: var(--text-on-light); }
+
+.glow { box-shadow: 0 0 10px color-mix(in srgb, currentColor 55%, transparent); }
+
+.icon-well {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: radial-gradient(circle at 50% 30%, #2c3036, #1b1f24);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+:where(a, button, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

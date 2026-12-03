@@ -23,3 +23,6 @@ coverage.out
 
 # Claude Code local settings
 .claude/settings.local.json
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep
+/ui/node_modules/

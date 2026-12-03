@@ -1,0 +1,86 @@
+agent:
+  socket_path: /run/vpswatch/agent.sock
+  socket_group: vpswatch
+  fast_interval: 1s
+  slow_interval: 10s
+  signatures_path: /etc/vpswatch/signatures.yaml
+
+spike:
+  threshold_pct: 80
+  min_pct: 50
+  delta_pct: 30
+  hysteresis_pct: 10
+  sustain: 5s
+  recover: 10s
+
+web:
+  socket_path: /run/vpswatch/web.sock
+  launch_socket_path: /run/vpswatch/launch.sock
+  socket_group: vpswatch
+  session_idle: 15m
+  token_ttl: 60s
+  listen: ""
+  public_url: ""
+  trusted_proxies: []
+  allow_plain_http: false
+  login_ttl: 10m
+  remote_session_idle: 1h
+  session_max: 12h
+  tls:
+    acme_domain: ""
+    acme_email: ""
+    acme_cache_dir: /var/lib/vpswatch-web/acme
+    cert_file: ""
+    key_file: ""
+
+store:
+  path: /var/lib/vpswatch/vpswatch.db
+  raw_retention: 24h
+  minute_retention: 168h
+  hour_retention: 2160h
+
+update:
+  channel: auto
+
+inventory:
+  panel: auto
+  nginx_conf_dirs: []
+
+files:
+  extra_roots: []
+  audit_every: 6h
+  max_entries: 200000
+  total_entries: 1000000
+  audit_cpu_pct: 10
+  watch_paths: [/etc, /var/www, /var/spool/cron]
+  watch_debounce: 2s
+  max_watches: 4096
+
+alerts:
+  min_severity: warning
+  cooldown: 30m
+  max_per_hour: 20
+  telegram:
+    enabled: false
+    credential_file: /etc/vpswatch/telegram.secret
+    chat_id: ""
+    api_url: https://api.telegram.org
+  digest:
+    enabled: false
+    weekday: 0
+    hour: 9
+  channels: []
+
+language: ar
+
+ai:
+  enabled: false
+  model: claude-opus-5-5
+  private_paths: []
+
+checks:
+  sites: true
+  backup_dirs: []
+
+insights:
+  unused_after_days: 14

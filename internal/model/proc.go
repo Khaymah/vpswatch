@@ -26,12 +26,13 @@ type Proc struct {
 	StartedAt      time.Time `json:"started_at"`
 	IsKernelThread bool      `json:"is_kernel_thread"`
 
-	CPUPct           float64 `json:"cpu_pct"`
-	RSSBytes         uint64  `json:"rss_bytes"`
-	PSSBytes         uint64  `json:"pss_bytes"`
-	SwapBytes        uint64  `json:"swap_bytes"`
-	ReadBytesPerSec  float64 `json:"read_bytes_per_sec"`
-	WriteBytesPerSec float64 `json:"write_bytes_per_sec"`
-	FDCount          int     `json:"fd_count"`
-	ThreadCount      int     `json:"thread_count"`
+	CPUPct           float64  `json:"cpu_pct"`
+	RSSBytes         uint64   `json:"rss_bytes"`
+	PSSBytes         uint64   `json:"pss_bytes"`
+	SwapBytes        uint64   `json:"swap_bytes"`
+	ReadBytesPerSec  float64  `json:"read_bytes_per_sec"`
+	WriteBytesPerSec float64  `json:"write_bytes_per_sec"`
+	FDCount          int      `json:"fd_count"`
+	ThreadCount      int      `json:"thread_count"`
+	Ports            []uint16 `json:"ports,omitempty"`
 }

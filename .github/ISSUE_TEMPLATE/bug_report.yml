@@ -1,0 +1,84 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go to the Security tab, not here. Remove secrets, tokens, real hostnames and credentials from everything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: vpswatch version
+      description: Output of `vpswatch version`
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Linux distro and kernel
+      description: For example Debian 12, kernel 6.1 (`uname -r`)
+    validations:
+      required: true
+  - type: dropdown
+    id: init
+    attributes:
+      label: Init system
+      options:
+        - systemd
+        - OpenRC
+        - Docker
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Access mode
+      options:
+        - ssh (default)
+        - proxy
+        - private
+        - direct
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install method
+      options:
+        - install.sh
+        - .deb / .rpm
+        - Docker compose
+        - Manual tarball
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `vpswatch status`
+      description: Remove secrets first.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: For example `journalctl -u vpswatch-agent -u vpswatch-web --no-pager -n 50`. Remove secrets first.
+      render: text
+    validations:
+      required: false

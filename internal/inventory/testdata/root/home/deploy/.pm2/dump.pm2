@@ -1,0 +1,1 @@
+[{"name":"api","pm_exec_path":"/srv/api/server.js","pm_cwd":"/srv/api","instances":2,"restart_time":3,"pm_out_log_path":"/home/deploy/.pm2/logs/api-out.log","pm_err_log_path":"/home/deploy/.pm2/logs/api-error.log","env":{"PORT":"3000","APP_NOTE":"must-not-leave-the-agent"}}]

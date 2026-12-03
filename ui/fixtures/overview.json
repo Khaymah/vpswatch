@@ -1,0 +1,294 @@
+{
+ "at": "2026-12-03T12:00:00Z",
+ "level": "critical",
+ "summary": {
+  "ar": "هناك 6 أمور تحتاج انتباهك، وأهمها: موقعان في nginx بلا تطبيق يعمل خلفهما.",
+  "en": "6 things need your attention. The most urgent: 2 sites in nginx have no running app behind them."
+ },
+ "insights": [
+  {
+   "id": "broken_sites",
+   "kind": "broken_sites",
+   "severity": "critical",
+   "title": {
+    "ar": "موقعان في nginx بلا تطبيق يعمل خلفهما",
+    "en": "2 sites in nginx have no running app behind them"
+   },
+   "why": {
+    "ar": "إعدادات nginx ما زالت توجّه هذه المواقع إلى تطبيقات لا تعمل، فكل من يفتحها يحصل على خطأ 502.",
+    "en": "nginx still sends these sites to apps that are not running, so everyone who opens them gets a 502 error."
+   },
+   "action": {
+    "ar": "لكل موقع: شغّل التطبيق إن كنت تحتاجه، أو احذف الموقع من لوحة التحكم إن انتهى استخدامه.",
+    "en": "For each site: start the app if you still need it, or remove the site from the panel if it is no longer used."
+   },
+   "items": [
+    {
+     "subject": "old.example.com",
+     "detail": {
+      "ar": "يوجّه إلى التطبيق old-api وهو متوقف",
+      "en": "proxies to the app old-api, which is stopped"
+     },
+     "since": "2026-11-21T12:00:00Z",
+     "app_id": "site:old.example.com"
+    },
+    {
+     "subject": "ghost.example.com",
+     "detail": {
+      "ar": "يوجّه إلى المنفذ 9999 ولا يوجد تطبيق يعمل عليه، و30 طلباً من زوار خلال آخر 24 ساعة حصلوا على خطأ",
+      "en": "proxies to port 9999 where nothing is listening; 30 visitor requests in the last 24h got an error"
+     },
+     "since": "2026-11-30T12:00:00Z",
+     "app_id": "site:ghost.example.com"
+    }
+   ],
+   "technical": [
+    "nginx: /www/server/panel/vhost/nginx/old.example.com.conf -> 127.0.0.1:3010 (no listener)",
+    "nginx: /www/server/panel/vhost/nginx/ghost.example.com.conf -> 127.0.0.1:9999 (no listener)"
+   ],
+   "since": "2026-11-21T12:00:00Z",
+   "confidence": 0.95,
+   "impact": 0.9
+  },
+  {
+   "id": "failed_units",
+   "kind": "failed_units",
+   "severity": "critical",
+   "title": {
+    "ar": "خدمة واحدة فشلت في النظام",
+    "en": "1 service failed in the system"
+   },
+   "why": {
+    "ar": "النظام حاول تشغيل هذه الخدمات وتوقفت بخطأ، ولن تعود للعمل من نفسها.",
+    "en": "The system started these services and they exited with an error; they will not come back by themselves."
+   },
+   "action": {
+    "ar": "اقرأ آخر رسائل الخدمة بالأمر المرفق لتعرف التفاصيل، ثم أصلح السبب وأعد تشغيلها.",
+    "en": "Read the service's last messages with the command for the details, fix the cause, then start it again."
+   },
+   "commands": [
+    "journalctl -u backup.service -n 50 --no-pager",
+    "systemctl restart backup.service"
+   ],
+   "items": [
+    {
+     "subject": "backup",
+     "detail": {
+      "ar": "فشلت منذ 30 ساعة: أوقفها النظام لأن الذاكرة امتلأت",
+      "en": "failed 30 hours ago: the system killed it because memory ran out"
+     },
+     "since": "2026-12-02T06:00:00Z",
+     "app_id": "systemd:backup.service"
+    }
+   ],
+   "technical": [
+    "Result=exit-code ExecMainStatus=2"
+   ],
+   "since": "2026-12-02T06:00:00Z",
+   "confidence": 0.9,
+   "impact": 0.8
+  },
+  {
+   "id": "disk_filling",
+   "kind": "disk_filling",
+   "severity": "warning",
+   "title": {
+    "ar": "القرص الرئيسي (/) ممتلئ بنسبة 78%",
+    "en": "The main disk (/) is 78% full"
+   },
+   "why": {
+    "ar": "عند امتلاء القرص تتوقف قواعد البيانات والتطبيقات عن الكتابة وتبدأ بالتعطل. بمعدل الزيادة الحالي (1.20% يومياً) سيمتلئ القرص خلال 18 يوماً تقريباً.",
+    "en": "When the disk fills up, databases and apps can no longer write and start failing. At the current growth (1.20%/day) the disk will be full in about 18 days."
+   },
+   "action": {
+    "ar": "افتح صفحة الملفات لترى أكبر المجلدات وما يمكن حذفه، وابدأ بملفات السجلات والنسخ الاحتياطية القديمة.",
+    "en": "Open the Files page to see the biggest folders and what can be removed; start with logs and old backups."
+   },
+   "saves_disk_bytes": 5583457484,
+   "since": "2026-11-29T12:00:00Z",
+   "confidence": 0.8,
+   "impact": 0.7
+  },
+  {
+   "id": "memory_leak:shop-api",
+   "kind": "memory_leak",
+   "severity": "warning",
+   "title": {
+    "ar": "ذاكرة shop-api تزيد باستمرار",
+    "en": "Memory of shop-api keeps growing"
+   },
+   "why": {
+    "ar": "الذاكرة التي يحجزها التطبيق ترتفع بثبات ولا تعود للانخفاض، وهذه علامة على تسرّب في الذاكرة.",
+    "en": "The memory the app holds rises steadily and never drops back, a sign of a memory leak."
+   },
+   "action": {
+    "ar": "إعادة تشغيل التطبيق تحل المشكلة مؤقتاً. الحل الدائم هو إصلاح التسرّب في الكود.",
+    "en": "Restarting the app fixes it for a while. The lasting fix is in the code."
+   },
+   "commands": [
+    "pm2 restart shop-api"
+   ],
+   "items": [
+    {
+     "subject": "shop-api",
+     "detail": {
+      "ar": "يحجز 1.7 GiB وينمو نحو 40 MiB يومياً",
+      "en": "holds 1.7 GiB and grows about 40 MiB per day"
+     },
+     "since": "2026-12-01T12:00:00Z",
+     "app_id": "pm2:www:shop-api"
+    }
+   ],
+   "technical": [
+    "anon +40 MiB/day over 48 h",
+    "restarts: 3"
+   ],
+   "since": "2026-12-01T12:00:00Z",
+   "confidence": 0.75,
+   "impact": 0.6
+  },
+  {
+   "id": "stopped_apps",
+   "kind": "stopped_apps",
+   "severity": "warning",
+   "title": {
+    "ar": "تطبيق واحد متوقف في pm2",
+    "en": "1 stopped app in pm2"
+   },
+   "why": {
+    "ar": "هذه التطبيقات مسجَّلة في pm2 لكنها لا تعمل الآن. قد تكون أوقفتها عمداً، أو توقفت بسبب خطأ.",
+    "en": "These apps are saved in pm2 but not running. You may have stopped them on purpose, or they crashed."
+   },
+   "action": {
+    "ar": "شغّل ما تحتاجه بالأمر الأول، واحذف ما انتهى استخدامه بالأمر الثاني حتى تبقى القائمة واضحة.",
+    "en": "Start what you need with the first command, and delete what is finished with the second, so the list stays clear."
+   },
+   "commands": [
+    "pm2 restart old-api",
+    "pm2 delete old-api"
+   ],
+   "items": [
+    {
+     "subject": "old-api",
+     "detail": {
+      "ar": "متوقف منذ 12 يوماً على الأقل، وله موقع: old.example.com",
+      "en": "stopped for at least 12 days, and it has a site: old.example.com"
+     },
+     "since": "2026-11-21T12:00:00Z",
+     "app_id": "pm2:www:old-api"
+    }
+   ],
+   "since": "2026-11-21T12:00:00Z",
+   "confidence": 0.9,
+   "impact": 0.5
+  },
+  {
+   "id": "pressure:memory",
+   "kind": "pressure",
+   "severity": "warning",
+   "title": {
+    "ar": "استهلاك الذاكرة مرتفع الآن: 88%",
+    "en": "Memory is high right now: 88%"
+   },
+   "why": {
+    "ar": "السيرفر يعمل قرب حدّه الأقصى، وقد تصبح المواقع أبطأ.",
+    "en": "The server is running close to its limit and sites may get slower."
+   },
+   "action": {
+    "ar": "افتح صفحة التطبيقات لترى من يستهلك أكثر الآن.",
+    "en": "Open the Apps page to see who is using the most right now."
+   },
+   "since": "2026-12-03T10:00:00Z",
+   "confidence": 0.7,
+   "impact": 0.5
+  },
+  {
+   "id": "unused_apps",
+   "kind": "unused_apps",
+   "severity": "info",
+   "title": {
+    "ar": "تطبيق واحد يعمل ويبدو أنه غير مستخدم",
+    "en": "1 running app that looks unused"
+   },
+   "why": {
+    "ar": "لم يصل هذه التطبيقات أي طلب ولم تستهلك المعالج منذ مدة طويلة، لكنها ما زالت تحجز 210 MiB من الذاكرة.",
+    "en": "These apps got no requests and used no CPU for a long time, but still hold 210 MiB of memory."
+   },
+   "action": {
+    "ar": "تأكد أنها ليست مهام خلفية تعمل بصمت، ثم أوقف ما لا تحتاجه لتحرير الذاكرة.",
+    "en": "Make sure they are not silent background jobs, then stop what you do not need to free memory."
+   },
+   "commands": [
+    "pm2 stop blog"
+   ],
+   "items": [
+    {
+     "subject": "blog",
+     "detail": {
+      "ar": "يعمل ويحجز 210 MiB من الذاكرة، ولم يُستخدم منذ 21 يوماً",
+      "en": "running and holds 210 MiB, unused for 21 days"
+     },
+     "since": "2026-11-12T12:00:00Z",
+     "app_id": "pm2:www:blog",
+     "bytes": 220200960
+    }
+   ],
+   "saves_ram_bytes": 220200960,
+   "since": "2026-11-12T12:00:00Z",
+   "confidence": 0.6,
+   "impact": 0.3
+  },
+  {
+   "id": "disk_waste",
+   "kind": "disk_waste",
+   "severity": "info",
+   "title": {
+    "ar": "يمكن تحرير 5.0 GiB من القرص",
+    "en": "5.0 GiB of disk space can be freed"
+   },
+   "why": {
+    "ar": "وُجدت ملفات سجلات كبيرة ونسخ احتياطية قديمة ومجلدات يمكن إعادة إنشائها.",
+    "en": "Large logs, old backups and folders that can be recreated were found."
+   },
+   "action": {
+    "ar": "راجع القائمة واحذف ما لا تحتاجه. انقل النسخ الاحتياطية خارج السيرفر قبل حذفها.",
+    "en": "Review the list and delete what you do not need. Move backups off the server before deleting them."
+   },
+   "items": [
+    {
+     "subject": "/www/wwwlogs/big.log",
+     "detail": {
+      "ar": "سجل بلا تدوير، حجمه 3.0 GiB",
+      "en": "unrotated log, 3.0 GiB"
+     },
+     "since": "2026-11-03T12:00:00Z",
+     "bytes": 3221225472
+    }
+   ],
+   "saves_disk_bytes": 5368709120,
+   "since": "2026-12-02T12:00:00Z",
+   "confidence": 0.85,
+   "impact": 0.4
+  }
+ ],
+ "capacity": {
+  "mount": "/",
+  "used_pct": 78.3,
+  "growth_pct_per_day": 1.2,
+  "days_until_full": 18.1,
+  "has_forecast": true,
+  "mem_used_pct": 88.4,
+  "mem_peak_pct": 93.1
+ },
+ "app_counts": {
+  "running": 8,
+  "stopped": 1,
+  "broken": 2,
+  "unused": 1
+ },
+ "cleanup": {
+  "ram_bytes": 220200960,
+  "disk_bytes": 5583457484,
+  "count": 3
+ }
+}

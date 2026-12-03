@@ -1,0 +1,60 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"runtime"
+
+	"github.com/Khaymah/vpswatch/internal/opener"
+	"github.com/Khaymah/vpswatch/internal/profile"
+)
+
+func cmdOpen(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("open", flag.ContinueOnError)
+	sshBin := fs.String("ssh", "ssh", "ssh client binary")
+	remoteCmd := fs.String("remote-cmd", "vpswatch", "vpswatch binary on the server")
+	socket := fs.String("remote-socket", "/run/vpswatch/web.sock", "web socket path on the server")
+	stdio := fs.Bool("stdio", runtime.GOOS == "windows", "bridge each connection over ssh stdio instead of unix socket forwarding (default on Windows, whose OpenSSH cannot forward unix sockets)")
+	noBrowser := fs.Bool("no-browser", false, "print the URL instead of opening a browser")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	rest := fs.Args()
+	target := ""
+	if len(rest) > 0 {
+		target = rest[0]
+		rest = rest[1:]
+	}
+	if len(rest) > 0 && rest[0] == "--" {
+		rest = rest[1:]
+	}
+	opts := opener.Options{SSH: *sshBin, SSHArgs: rest, RemoteCmd: *remoteCmd, RemoteSocket: *socket, Stdio: *stdio, NoBrowser: *noBrowser}
+	if s, ok := savedServer(target); ok {
+		opts.Target = s.Target()
+		opts.SSHArgs = append(s.SSHArgs(), rest...)
+		opts.Stdio = opts.Stdio || s.Stdio
+		return opener.Open(ctx, opts)
+	}
+	if target == "" {
+		return errors.New("open: no server saved yet. Run: vpswatch setup")
+	}
+	opts.Target = target
+	return opener.Open(ctx, opts)
+}
+
+func savedServer(arg string) (profile.Server, bool) {
+	path, err := profile.DefaultPath()
+	if err != nil {
+		return profile.Server{}, false
+	}
+	book, err := profile.Load(path)
+	if err != nil {
+		return profile.Server{}, false
+	}
+	return book.Resolve(arg)
+}
+
+func openServer(ctx context.Context, s profile.Server, extra []string, noBrowser bool) error {
+	return opener.Open(ctx, opener.Options{Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: s.Stdio || runtime.GOOS == "windows", NoBrowser: noBrowser})
+}
