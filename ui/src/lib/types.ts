@@ -504,6 +504,51 @@ export interface SettingsData {
   projects: ProjectSettings[] | null;
   update: { channel: "auto" | "stable" | "rc" | "off" };
   checks: { sites: boolean; backup_dirs: string[] | null };
+  ai: AISettings;
+}
+
+export interface AISettings {
+  enabled: boolean;
+  model: string;
+  private_paths: string[] | null;
+  key_set: boolean;
+  key?: string;
+}
+
+export interface ExplainResult {
+  text: string;
+  model: string;
+  cached: boolean;
+}
+
+export interface ShareRow {
+  id: string;
+  name: string;
+  project: string;
+  apps: number;
+  avg_cpu_pct: number;
+  cpu_share_pct: number;
+  avg_mem_bytes: number;
+  mem_share_pct: number;
+  disk_bytes: number;
+  disk_share_pct: number;
+  requests: number;
+  traffic_share_pct: number;
+  share_pct: number;
+}
+
+export interface Report {
+  from: string;
+  to: string;
+  days: number;
+  host: string;
+  has_history: boolean;
+  apps: ShareRow[] | null;
+  projects: ShareRow[] | null;
+  summary: LText;
+  happened: LText[] | null;
+  fixed: LText[] | null;
+  next: LText[] | null;
 }
 
 export interface ChannelStatus {

@@ -24,6 +24,9 @@ describe("string tables", () => {
     expect(ar["sec.state.attention"]).toBe("يحتاج انتباهك");
     expect(ar["sec.state.pending"]).toBe("لم نتحقق بعد");
     expect(ar["nav.files"]).toBe("الملفات");
+    expect(ar["nav.report"]).toBe("التقرير");
+    expect(ar["ai.explain"]).toBe("اشرح لي");
+    expect(ar["ai.title"]).toBe("الشرح بالذكاء الاصطناعي");
     expect(ar["nav.settings"]).toBe("الإعدادات");
     expect(ar["common.details"]).toBe("تفاصيل تقنية");
     expect(ar["home.attention"]).toBe("ما يحتاج انتباهك");

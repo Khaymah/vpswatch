@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Async } from "../components/Async";
 import { CopyLine } from "../components/CopyLine";
+import { AISection } from "../components/settings/AISection";
 import { BackupSection } from "../components/settings/BackupSection";
 import { ChannelsSection } from "../components/settings/ChannelsSection";
 import { ChecksSection } from "../components/settings/ChecksSection";
@@ -55,6 +56,7 @@ function Editable({ view }: { view: SettingsView }) {
       <Locked off={off}>
         <NotificationsSection view={view} />
         <ChannelsSection view={view} />
+        <AISection view={view} />
         <ProblemsSection view={view} />
         <FilesSection view={view} />
         <ChecksSection view={view} />

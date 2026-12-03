@@ -1,5 +1,5 @@
 import { markExpired, refreshFeeds, setFeedData } from "./feed";
-import type { SettingsData, SettingsView } from "./types";
+import type { ExplainResult, SettingsData, SettingsView } from "./types";
 
 export type WriteResult<T> =
   | { kind: "ok"; data: T }
@@ -22,7 +22,7 @@ async function errorText(res: Response): Promise<string> {
   return "";
 }
 
-export async function postJSON<T>(path: string, body: unknown): Promise<WriteResult<T>> {
+export async function postJSON<T>(path: string, body: unknown, timeoutMs = 20_000): Promise<WriteResult<T>> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -30,7 +30,7 @@ export async function postJSON<T>(path: string, body: unknown): Promise<WriteRes
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Vpswatch-Write": "1", Accept: "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     return { kind: "down" };
@@ -76,3 +76,6 @@ export async function testChannel(id: string): Promise<WriteResult<{ ok: boolean
   if (r.kind === "ok") refreshFeeds(isSettingsUrl);
   return r;
 }
+
+export const EXPLAIN_TIMEOUT_MS = 90_000;
+export const explainInsight = (id: string, lang: "ar" | "en") => postJSON<ExplainResult>("/api/insights/explain", { id, lang }, EXPLAIN_TIMEOUT_MS);

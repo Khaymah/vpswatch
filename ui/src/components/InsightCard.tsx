@@ -1,7 +1,9 @@
 import { CopyLine } from "./CopyLine";
+import { ExplainBlock, ExplainButton } from "./Explain";
 import { IgnoreControl } from "./IgnoreControl";
 import { Ltr } from "./Ltr";
 import { Link } from "../lib/router";
+import { useExplain } from "../lib/useExplain";
 import { appLink } from "../lib/nav";
 import { bytes, isZeroTime, relative } from "../lib/format";
 import { t, tx } from "../i18n";
@@ -11,6 +13,7 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
   const items = insight.items ?? [];
   const commands = insight.commands ?? [];
   const technical = insight.technical ?? [];
+  const ex = useExplain(insight.id);
   return (
     <article className="insight surface-card" data-sev={insight.severity}>
       <header className="insight-head">
@@ -64,8 +67,10 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
       </details>
       <div className="insight-tools">
         {!isZeroTime(insight.since) && <footer className="insight-since">{relative(insight.since)}</footer>}
+        <ExplainButton ex={ex} />
         <IgnoreControl insightId={insight.id} />
       </div>
+      <ExplainBlock ex={ex} />
     </article>
   );
 }

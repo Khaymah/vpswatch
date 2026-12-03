@@ -12,6 +12,7 @@ export const NAV_MAIN: NavItem[] = [
   { to: "/apps", label: "nav.apps", icon: "services" },
   { to: "/security", label: "nav.security", icon: "eye" },
   { to: "/files", label: "nav.files", icon: "files" },
+  { to: "/report", label: "nav.report", icon: "load" },
   { to: "/settings", label: "nav.settings", icon: "settings" },
 ];
 

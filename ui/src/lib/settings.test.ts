@@ -35,6 +35,7 @@ const base = (): SettingsData => ({
   projects: null,
   update: { channel: "auto" },
   checks: { sites: true, backup_dirs: null },
+  ai: { enabled: false, model: "claude-opus-5-5", private_paths: null, key_set: false },
 });
 
 describe("channel payload", () => {

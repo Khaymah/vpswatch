@@ -122,3 +122,35 @@ export function buildProjects(latest: SettingsData, list: ProjectSettings[]): Bu
 export const buildLanguage = (latest: SettingsData, language: "ar" | "en"): SettingsData => ({ ...latest, language });
 export const buildUpdate = (latest: SettingsData, channel: SettingsData["update"]["channel"]): SettingsData => ({ ...latest, update: { channel } });
 export const markOnboarded = (latest: SettingsData): SettingsData => ({ ...latest, onboarded: true });
+
+export interface AIDraft {
+  enabled: boolean;
+  key: string;
+  model: string;
+  privatePaths: string;
+}
+
+export const AI_DEFAULT_MODEL = "claude-opus-5-5";
+const AI_KEY = /^sk-ant-[A-Za-z0-9_-]{20,300}$/;
+const AI_MODEL = /^claude-[a-z0-9-]{3,60}$/;
+
+export const aiDraft = (s: SettingsData): AIDraft => ({
+  enabled: s.ai.enabled,
+  key: "",
+  model: s.ai.model || AI_DEFAULT_MODEL,
+  privatePaths: toLines(s.ai.private_paths),
+});
+
+export function buildAI(latest: SettingsData, d: AIDraft): Built {
+  const key = d.key.trim();
+  const model = d.model.trim() || AI_DEFAULT_MODEL;
+  const paths = fromLines(d.privatePaths);
+  if (key !== "" && !AI_KEY.test(key)) return fail("ai.err.key");
+  if (!AI_MODEL.test(model)) return fail("ai.err.model");
+  if (paths.length > 32) return fail("settings.err.pathsCount");
+  if (!paths.every(cleanPath)) return fail("settings.err.path");
+  const ai = { enabled: d.enabled, model, private_paths: paths, key_set: latest.ai.key_set, ...(key === "" ? {} : { key }) };
+  return { ok: true, settings: { ...latest, ai } };
+}
+
+export const clearKey = (d: AIDraft): AIDraft => ({ ...d, key: "" });
