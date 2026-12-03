@@ -168,7 +168,31 @@ sudo systemctl restart vpswatch-agent
 
 ## 0. التثبيت
 
-على السيرفر (بعد ما الـ rc الجديد يتبني):
+الـ repo لسه private، فأمر `curl` المباشر مش هيشتغل. استخدم الطريق ده (بعد ما الـ tag يتعمل والـ workflow ‏`Release` يخلص):
+
+على اللابتوب:
+
+```bash
+gh release download v0.5.0-rc.1 -R Khaymah/vpswatch -p "vpswatch_0.5.0-rc.1_linux_amd64.tar.gz" -p "vpswatch-cli_0.5.0-rc.1_windows_amd64.zip"
+```
+
+```bash
+scp vpswatch_0.5.0-rc.1_linux_amd64.tar.gz user@vps:/tmp/
+```
+
+على السيرفر:
+
+```bash
+tar -xzf /tmp/vpswatch_0.5.0-rc.1_linux_amd64.tar.gz -C /tmp
+```
+
+```bash
+sudo sh /tmp/vpswatch_0.5.0-rc.1_linux_amd64/deploy/install.sh
+```
+
+لو السيرفر ARM (`uname -m` بيطلّع `aarch64`) استخدم ملف `arm64` بدل `amd64`. وعلى اللابتوب فك ملف الـ zip واستخدم `vpswatch.exe` اللي جوّاه.
+
+بعد ما الـ repo يبقى public، الأمر ده لوحده يكفي:
 
 ```bash
 curl -fsSL https://github.com/Khaymah/vpswatch/releases/download/<tag>/install.sh | sudo sh -s -- --version <tag>
