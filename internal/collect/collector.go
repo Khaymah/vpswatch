@@ -11,6 +11,7 @@ type Options struct {
 	ClockTicks    uint64
 	SlowEvery     time.Duration
 	CmdlineFilter func([]string) []string
+	StatFS        StatFS
 }
 
 type procPrev struct {
@@ -38,6 +39,11 @@ type Collector struct {
 	pss         map[model.ProcKey]uint64
 	ports       map[model.ProcKey][]uint16
 	lastSlow    time.Time
+	prevNet     NetCounters
+	prevDisk    DiskCounters
+	hasNet      bool
+	hasDisk     bool
+	disks       []model.DiskUsage
 }
 
 func New(src Source, opts Options) *Collector {
@@ -97,6 +103,7 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 	if !first {
 		snap.Host.CPU = CPUBreakdownBetween(c.prevHost, hs.CPU)
 	}
+	c.collectIO(&snap.Host, interval)
 
 	slow := now.Sub(c.lastSlow) >= c.opts.SlowEvery
 	prevProcs := c.prevProcs
@@ -106,8 +113,10 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 	}
 	if slow {
 		c.refreshSlow(procs)
+		c.refreshDisks()
 		c.lastSlow = now
 	}
+	snap.Host.Disks = c.disks
 	for i := range procs {
 		procs[i].PSSBytes = c.pss[procs[i].Key]
 		procs[i].Ports = c.ports[procs[i].Key]
@@ -278,4 +287,29 @@ func (c *Collector) collectCgroups(procs []model.Proc, interval time.Duration, c
 	c.prevCgroups = next
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
+}
+
+func (c *Collector) collectIO(h *model.Host, interval time.Duration) {
+	secs := interval.Seconds()
+	if n, err := ReadNetDev(c.src); err == nil {
+		if c.hasNet && secs > 0 {
+			h.Net = model.NetIO{RxBytesPerSec: float64(sub(n.RxBytes, c.prevNet.RxBytes)) / secs, TxBytesPerSec: float64(sub(n.TxBytes, c.prevNet.TxBytes)) / secs}
+		}
+		c.prevNet, c.hasNet = n, true
+	}
+	if d, err := ReadDiskStats(c.src); err == nil {
+		if c.hasDisk && secs > 0 {
+			h.DiskIO = model.DiskIO{ReadBytesPerSec: float64(sub(d.ReadBytes, c.prevDisk.ReadBytes)) / secs, WriteBytesPerSec: float64(sub(d.WriteBytes, c.prevDisk.WriteBytes)) / secs}
+		}
+		c.prevDisk, c.hasDisk = d, true
+	}
+}
+
+func (c *Collector) refreshDisks() {
+	if c.opts.StatFS == nil {
+		return
+	}
+	if disks, err := ReadDisks(c.src, c.opts.StatFS); err == nil {
+		c.disks = disks
+	}
 }
