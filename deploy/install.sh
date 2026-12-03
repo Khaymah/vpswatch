@@ -314,5 +314,5 @@ fi
 if [ "$REMOTE" -eq 1 ]; then
 	echo "log in:  vpswatch login     (prints a one-time link)"
 else
-	echo "open:    vpswatch open ${LOGIN_USER:-root}@<this-host>    (from your laptop)"
+	echo "open:    on your computer run the quick start from the README, or: vpswatch open ${LOGIN_USER:-root}@<this-host>"
 fi

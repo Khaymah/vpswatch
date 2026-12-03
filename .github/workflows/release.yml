@@ -42,7 +42,7 @@ jobs:
       - name: Checksums
         run: |
           cd dist
-          sha256sum ./*.tar.gz ./*.zip ./*.deb ./*.rpm install.sh | sed 's|  \./|  |' > checksums.txt
+          sha256sum ./*.tar.gz ./*.zip ./*.deb ./*.rpm install.sh get.sh get.ps1 | sed 's|  \./|  |' > checksums.txt
           cat checksums.txt
       - name: Image binaries
         run: make build-linux VERSION="$GITHUB_REF_NAME"
@@ -55,6 +55,8 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/install.sh
+            dist/get.sh
+            dist/get.ps1
             dist/checksums.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

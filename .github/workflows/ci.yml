@@ -47,4 +47,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Shellcheck
-        run: shellcheck deploy/install.sh deploy/pkg/*.sh scripts/dist.sh
+        run: shellcheck deploy/install.sh deploy/pkg/*.sh deploy/openrc/vpswatch-update scripts/dist.sh scripts/get.sh

@@ -39,6 +39,6 @@ for target in darwin/amd64 darwin/arm64 windows/amd64 windows/arm64 linux/amd64 
 	rm -rf "$dir"
 done
 
-cp deploy/install.sh "$OUT/install.sh"
-(cd "$OUT" && sha256sum ./*.tar.gz ./*.zip install.sh | sed 's| \./| |; s|  \./|  |' >checksums.txt)
+cp deploy/install.sh scripts/get.sh scripts/get.ps1 "$OUT/"
+(cd "$OUT" && sha256sum ./*.tar.gz ./*.zip install.sh get.sh get.ps1 | sed 's| \./| |; s|  \./|  |' >checksums.txt)
 ls -l "$OUT"
