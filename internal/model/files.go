@@ -60,6 +60,9 @@ const (
 	EventAgentStarted    = "agent_started"
 	EventAgentUpdated    = "agent_updated"
 	EventSettingsChanged = "settings_changed"
+	EventAppRestarted    = "app_restarted"
+	EventAppDeployed     = "app_deployed"
+	EventPackagesChanged = "packages_changed"
 )
 
 const (

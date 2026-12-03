@@ -179,3 +179,81 @@ type ChannelStatus struct {
 func (c ChannelStatus) Failing() bool {
 	return !c.LastErrorAt.IsZero() && c.LastErrorAt.After(c.LastOKAt)
 }
+
+type AppProc struct {
+	PID       int32     `json:"pid"`
+	PPID      int32     `json:"ppid"`
+	Depth     int       `json:"depth"`
+	Name      string    `json:"name"`
+	CPUPct    float64   `json:"cpu_pct"`
+	RSSBytes  uint64    `json:"rss_bytes"`
+	Threads   int       `json:"threads"`
+	FDs       int       `json:"fds"`
+	StartedAt time.Time `json:"started_at"`
+}
+
+type HourTraffic struct {
+	At        time.Time `json:"at"`
+	Requests  int       `json:"requests"`
+	Bots      int       `json:"bots"`
+	Errors5xx int       `json:"errors_5xx"`
+}
+
+type MemoryTrend struct {
+	GrowthBytesPerDay float64 `json:"growth_bytes_per_day"`
+	R2                float64 `json:"r2"`
+	Growing           bool    `json:"growing"`
+	DaysUntilPressure float64 `json:"days_until_pressure"`
+	Text              Text    `json:"text"`
+}
+
+type AppDisk struct {
+	TotalBytes    uint64      `json:"total_bytes"`
+	GrowthBytes7d int64       `json:"growth_bytes_7d"`
+	HasGrowth     bool        `json:"has_growth"`
+	Paths         []PathUsage `json:"paths"`
+	Waste         []Waste     `json:"waste"`
+}
+
+type Trigger struct {
+	Kind     string   `json:"kind"`
+	Text     Text     `json:"text"`
+	Evidence []string `json:"evidence"`
+}
+
+const (
+	TriggerTraffic = "traffic"
+	TriggerCron    = "cron"
+	TriggerChange  = "change"
+	TriggerUnknown = "unknown"
+
+	PatternSteady  = "steady"
+	PatternPeak    = "peak_hour"
+	PatternQuiet   = "quiet"
+	PatternMixed   = "mixed"
+	PatternUnknown = "unknown"
+)
+
+type AppAnalysis struct {
+	AppID          string          `json:"app_id"`
+	At             time.Time       `json:"at"`
+	Processes      []AppProc       `json:"processes"`
+	Heatmap        [7][24]float64  `json:"heatmap"`
+	HeatmapSamples [7][24]int      `json:"heatmap_samples"`
+	Pattern        string          `json:"pattern"`
+	PatternText    Text            `json:"pattern_text"`
+	PeakHour       int             `json:"peak_hour"`
+	Memory         MemoryTrend     `json:"memory"`
+	Disk           AppDisk         `json:"disk"`
+	Traffic        []HourTraffic   `json:"traffic"`
+	ErrorBursts    []HourTraffic   `json:"error_bursts"`
+	Timeline       []Event         `json:"timeline"`
+	LogErrors      []LogErrorGroup `json:"log_errors"`
+}
+
+type LogErrorGroup struct {
+	Source  string    `json:"source"`
+	Message string    `json:"message"`
+	Count   int       `json:"count"`
+	LastAt  time.Time `json:"last_at"`
+}
