@@ -5,15 +5,50 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Khaymah/vpswatch/internal/model"
 )
 
 type pm2Dump struct {
-	Name      string `json:"name"`
-	Script    string `json:"pm_exec_path"`
-	Cwd       string `json:"pm_cwd"`
-	Instances any    `json:"instances"`
+	Name      string         `json:"name"`
+	Script    string         `json:"pm_exec_path"`
+	Cwd       string         `json:"pm_cwd"`
+	Instances any            `json:"instances"`
+	OutLog    string         `json:"pm_out_log_path"`
+	ErrLog    string         `json:"pm_err_log_path"`
+	Restarts  float64        `json:"restart_time"`
+	Port      any            `json:"PORT"`
+	Env       map[string]any `json:"env"`
+}
+
+func (d pm2Dump) port() uint16 {
+	for _, v := range []any{d.Port, d.Env["PORT"]} {
+		var n int
+		switch x := v.(type) {
+		case float64:
+			n = int(x)
+		case string:
+			n, _ = strconv.Atoi(strings.TrimSpace(x))
+		}
+		if n > 0 && n < 65536 {
+			return uint16(n)
+		}
+	}
+	return 0
+}
+
+func lastWrite(fsys FS, paths ...string) time.Time {
+	var last time.Time
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		if fi, err := fsys.Stat(strings.TrimPrefix(p, "/")); err == nil && fi.Size() > 0 && fi.ModTime().After(last) {
+			last = fi.ModTime()
+		}
+	}
+	return last
 }
 
 type pm2Home struct{ owner, dir string }
@@ -91,7 +126,11 @@ func PM2(fsys FS) []model.PM2App {
 			if f, ok := a.Instances.(float64); ok && f > 1 {
 				n = int(f)
 			}
-			out = append(out, model.PM2App{Name: a.Name, Owner: h.owner, Home: "/" + h.dir, Script: a.Script, Cwd: a.Cwd, Instances: n, DaemonRunning: daemon, PIDs: pids[a.Name]})
+			out = append(out, model.PM2App{
+				Name: a.Name, Owner: h.owner, Home: "/" + h.dir, Script: a.Script, Cwd: a.Cwd, Instances: n,
+				DaemonRunning: daemon, PIDs: pids[a.Name], Port: a.port(), Restarts: int(a.Restarts),
+				LastOutputAt: lastWrite(fsys, a.OutLog, a.ErrLog),
+			})
 		}
 	}
 	return out

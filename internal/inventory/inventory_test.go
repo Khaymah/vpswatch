@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -61,6 +62,12 @@ func TestPM2_ReadsUserDumps(t *testing.T) {
 	}
 	if !apps[0].DaemonRunning || !reflect.DeepEqual(apps[0].PIDs, []int32{4242}) {
 		t.Errorf("daemon %v pids %v (pid 4243 is gone)", apps[0].DaemonRunning, apps[0].PIDs)
+	}
+	if apps[0].Port != 3000 || apps[0].Restarts != 3 || apps[0].LastOutputAt.IsZero() {
+		t.Errorf("port %d restarts %d last output %v", apps[0].Port, apps[0].Restarts, apps[0].LastOutputAt)
+	}
+	if b, _ := json.Marshal(apps); strings.Contains(string(b), "must-not-leave-the-agent") {
+		t.Error("env value leaked from the pm2 dump")
 	}
 	if al := PM2Aliases(apps); al[4242] != "pm2:"+apps[0].Name || len(al) != 1 {
 		t.Errorf("aliases %v", al)
