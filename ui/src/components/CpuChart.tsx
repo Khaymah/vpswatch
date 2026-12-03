@@ -61,7 +61,8 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
     return [{ id: i.id, x1: Math.max(M.l, x(s)), x2: Math.min(M.l + plotW, x(e)) }];
   });
 
-  const shown = hover !== null ? buckets[hover] : buckets[buckets.length - 1];
+  const hb = hover !== null ? buckets[hover] : undefined;
+  const shown = hb ?? buckets[buckets.length - 1];
   const fmt = (t: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(t).toISOString()) : clock(new Date(t).toISOString()));
 
   const onMove = (e: PointerEvent<SVGRectElement>) => {
@@ -80,7 +81,6 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
     setHover(best);
   };
 
-  const hb = hover !== null ? buckets[hover] : undefined;
   const rangeLabel = windowMs >= 86400000 ? `${Math.round(windowMs / 86400000)} days` : `${Math.round(windowMs / 3600000)} hours`;
 
   return (

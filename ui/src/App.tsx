@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Shell } from "./components/Shell";
 import { Router, useNav } from "./lib/router";
 import { useSessionExpired } from "./lib/feed";
@@ -13,7 +14,7 @@ import { Settings } from "./pages/Settings";
 import { Soon } from "./pages/Soon";
 import { SessionEnded } from "./pages/SessionEnded";
 
-function Routes() {
+function RoutedPage() {
   const { loc } = useNav();
   const path = normalize(loc.path);
   switch (path) {
@@ -38,6 +39,15 @@ function Routes() {
       return <Soon label={item?.label ?? null} />;
     }
   }
+}
+
+function Routes() {
+  const { loc } = useNav();
+  return (
+    <ErrorBoundary key={normalize(loc.path)}>
+      <RoutedPage />
+    </ErrorBoundary>
+  );
 }
 
 export function App() {

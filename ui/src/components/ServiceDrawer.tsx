@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Async } from "./Async";
 import { KindTag, UsageBadge, VerdictBadge } from "./Parts";
 import { RangeSelect } from "./RangeSelect";
 import { SeriesChart } from "./SeriesChart";
+import { useDialog } from "../lib/dialog";
 import { bytes, pct, relative } from "../lib/format";
 import { RANGE_MS, resolutionNote, useGroupSeries, type Range } from "../lib/ranges";
 import type { GroupSeries, ServiceReport } from "../lib/types";
@@ -27,14 +28,8 @@ export function ServiceDrawer({ svc, hasStore, onClose }: { svc: ServiceReport; 
   const series = useGroupSeries(svc.group_key, range);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    closeRef.current?.focus();
-    const on = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLElement>(null);
+  useDialog(dialogRef, onClose, closeRef);
 
   const findings = svc.findings ?? [];
   const note = series.status === "ok" ? resolutionNote(series.data.resolution_s) : null;
@@ -42,7 +37,7 @@ export function ServiceDrawer({ svc, hasStore, onClose }: { svc: ServiceReport; 
   return (
     <>
       <div className="drawer-scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={`Service ${svc.group_key}`}>
+      <aside className="drawer" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Service ${svc.group_key}`}>
         <div className="drawer-head">
           <h2>{svc.group_key}</h2>
           <button ref={closeRef} type="button" className="icon-btn" aria-label="Close details" onClick={onClose}>

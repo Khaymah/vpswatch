@@ -24,5 +24,6 @@ export function normalize(path: string): string {
 }
 
 export function groupLink(key: string): string {
-  return key.startsWith("host:") ? "/health" : `/services?key=${encodeURIComponent(key)}`;
+  if (key.startsWith("host:")) return `/health?mount=${encodeURIComponent(key.slice(5))}#disks`;
+  return `/services?key=${encodeURIComponent(key)}`;
 }

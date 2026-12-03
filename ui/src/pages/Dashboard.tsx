@@ -4,10 +4,11 @@ import { EventsTimeline } from "../components/EventsTimeline";
 import { Icon } from "../components/Icon";
 import { KpiRow } from "../components/KpiRow";
 import { OverviewCard } from "../components/OverviewCard";
-import { CauseBadge, VerdictBadge, VERDICT_RANK } from "../components/Parts";
+import { CauseBadge, FindingBadge, VERDICT_RANK } from "../components/Parts";
 import { PerformanceCard } from "../components/PerformanceCard";
 import { TopServicesCard } from "../components/TopServicesCard";
 import { Link } from "../lib/router";
+import { dataOf } from "../lib/feed";
 import { useFindings, useIncidents, useLive } from "../lib/hooks";
 import { groupLink } from "../lib/nav";
 import { incidentDuration, isOpen, isZeroTime, pct, relative } from "../lib/format";
@@ -15,7 +16,7 @@ import type { Incident, Live } from "../lib/types";
 
 const waiting = (l: Live) => isZeroTime(l.at);
 
-function Banner({ incident }: { incident: Incident }) {
+function Banner({ incident, stale }: { incident: Incident; stale: boolean }) {
   const top = incident.culprits?.[0];
   return (
     <div className="banner" role="alert">
@@ -23,7 +24,7 @@ function Banner({ incident }: { incident: Incident }) {
         <Icon name="alert" size={16} />
       </span>
       <div className="banner-text">
-        <strong>Incident in progress</strong>
+        <strong>Incident in progress{stale ? " (last known, agent unreachable)" : ""}</strong>
         <span className="num">
           Started {relative(incident.started_at)} · peak {pct(incident.peak_cpu_pct)} · cause {incident.cause}
           {top ? ` · top culprit ${top.group_key}` : ""}
@@ -87,7 +88,7 @@ function Findings() {
                     <span className="row-meta">{f.rule} · {f.evidence}</span>
                   </div>
                   <div className="row-end">
-                    <VerdictBadge verdict={f.verdict} />
+                    <FindingBadge f={f} />
                   </div>
                 </Link>
               ))}
@@ -102,20 +103,24 @@ export function Dashboard() {
   const live = useLive();
   return (
     <>
-      {live.status === "ok" && live.data.open_incident && <Banner incident={live.data.open_incident} />}
+      {dataOf(live)?.open_incident && <Banner incident={dataOf(live)!.open_incident!} stale={live.status === "error"} />}
       <Async state={live} isEmpty={waiting} emptyTitle="Waiting for the first sample" emptyHint="The agent has not reported yet." skeletonHeight={190}>
         {(l) => <KpiRow live={l} />}
       </Async>
       <div className="grid grid-2-1">
-        <PerformanceCard memTotal={live.status === "ok" ? live.data.host.mem.total_bytes : 0} />
-        <Async state={live} isEmpty={waiting} emptyTitle="Waiting for the first sample" skeletonHeight={300}>
-          {(l) => <OverviewCard live={l} />}
-        </Async>
+        <PerformanceCard memTotal={(live.status === "ok" ? live.data : live.status === "error" ? live.data : undefined)?.host.mem.total_bytes ?? 0} />
+        <div className="col">
+          <Async state={live} isEmpty={waiting} emptyTitle="Waiting for the first sample" skeletonHeight={300}>
+            {(l) => <OverviewCard live={l} />}
+          </Async>
+        </div>
       </div>
       <div className="grid grid-3-2">
-        <Async state={live} isEmpty={waiting} emptyTitle="Waiting for the first sample" skeletonHeight={260}>
-          {(l) => <TopServicesCard live={l} />}
-        </Async>
+        <div className="col">
+          <Async state={live} isEmpty={waiting} emptyTitle="Waiting for the first sample" skeletonHeight={260}>
+            {(l) => <TopServicesCard live={l} />}
+          </Async>
+        </div>
         <EventsTimeline />
       </div>
       <div className="grid grid-2">

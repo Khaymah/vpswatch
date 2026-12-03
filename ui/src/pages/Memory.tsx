@@ -53,7 +53,7 @@ function HostBreakdown({ m }: { m: MemReport }) {
 
 function ServiceTable({ groups }: { groups: GroupMem[] }) {
   const rows = [...groups].sort((a, b) => b.mem.anon_bytes - a.mem.anon_bytes);
-  const max = rows[0]?.share_pct || 1;
+  const max = Math.max(1e-9, ...rows.map((g) => g.share_pct));
   return (
     <div className="table-wrap">
       <table className="table" style={{ minWidth: 820 }}>

@@ -1,4 +1,4 @@
-import type { Cause, SignalLevel, Usage, Verdict } from "../lib/types";
+import type { Cause, Finding, SignalLevel, Usage, Verdict } from "../lib/types";
 import { clamp, pct } from "../lib/format";
 
 export function Track({ value, color, label }: { value: number; color: string; label?: string }) {
@@ -71,4 +71,15 @@ export function LevelBadge({ level }: { level: SignalLevel }) {
       {level}
     </span>
   );
+}
+
+export function FindingBadge({ f }: { f: Finding }) {
+  if (f.group_key.startsWith("host:")) {
+    return (
+      <span className="badge" data-tone="bad">
+        {f.rule.replace(/_/g, " ")}
+      </span>
+    );
+  }
+  return <VerdictBadge verdict={f.verdict} />;
 }

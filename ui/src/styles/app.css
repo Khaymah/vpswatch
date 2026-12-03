@@ -417,4 +417,10 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .palette-foot { display: flex; gap: 16px; padding: 10px 18px; border-top: 1px solid var(--border-subtle); font-size: var(--text-2xs); color: var(--text-tertiary); }
 
 @media (max-width: 1023px) { .identity-meta { display: none; } .search-text, .search-btn kbd { display: none; } .search-btn { padding: 0; width: 36px; justify-content: center; height: 36px; } }
-@media (max-width: 767px) { .identity { display: none; } .live-pill b { display: none; } }
+@media (max-width: 767px) { .identity { display: none; } }
+
+.bell-count.is-stale { background: var(--color-surface-raised); border: 1px solid var(--accent-amber); color: var(--text-primary); }
+.seg-btn:disabled { color: var(--text-muted); cursor: not-allowed; opacity: 0.6; }
+.bell-pop:focus { outline: none; }
+
+@media (max-width: 767px) { .bell-wrap { position: static; } .bell-pop { position: fixed; top: 68px; left: 16px; right: 16px; width: auto; } }

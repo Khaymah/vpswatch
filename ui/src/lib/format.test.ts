@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { bytes, durNs, isZeroTime, rate, relative, until } from "./format";
+
+describe("bytes", () => {
+  it("handles zero, negative and NaN", () => {
+    expect(bytes(0)).toBe("0 B");
+    expect(bytes(-5)).toBe("0 B");
+    expect(bytes(Number.NaN)).toBe("0 B");
+    expect(bytes(Number.POSITIVE_INFINITY)).toBe("0 B");
+  });
+  it("formats unit boundaries", () => {
+    expect(bytes(1023)).toBe("1023 B");
+    expect(bytes(1024)).toBe("1.00 KiB");
+    expect(bytes(1048575)).toBe("1.00 MiB");
+    expect(bytes(1048576)).toBe("1.00 MiB");
+    expect(bytes(1e12)).toBe("931 GiB");
+  });
+});
+
+describe("rate", () => {
+  it("appends /s", () => {
+    expect(rate(2048)).toBe("2.00 KiB/s");
+    expect(rate(0)).toBe("0 B/s");
+  });
+});
+
+describe("durNs", () => {
+  it("formats magnitudes", () => {
+    expect(durNs(0)).toBe("0");
+    expect(durNs(Number.NaN)).toBe("0");
+    expect(durNs(500e3)).toBe("500µs");
+    expect(durNs(250e6)).toBe("250ms");
+    expect(durNs(1.5e9)).toBe("1.5s");
+    expect(durNs(30 * 60e9)).toBe("30m");
+    expect(durNs(6 * 3600e9)).toBe("6h");
+    expect(durNs(72 * 3600e9)).toBe("3d");
+  });
+});
+
+describe("time helpers", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z");
+  it("detects zero time", () => {
+    expect(isZeroTime("0001-01-01T00:00:00Z")).toBe(true);
+    expect(isZeroTime(undefined)).toBe(true);
+    expect(isZeroTime("")).toBe(true);
+    expect(isZeroTime("2026-12-03T12:00:00Z")).toBe(false);
+  });
+  it("formats relative past", () => {
+    expect(relative("0001-01-01T00:00:00Z", now)).toBe("never");
+    expect(relative("2026-12-03T11:59:58Z", now)).toBe("just now");
+    expect(relative("2026-12-03T11:59:30Z", now)).toBe("30s ago");
+    expect(relative("2026-12-03T11:55:00Z", now)).toBe("5m ago");
+    expect(relative("2026-12-03T09:30:00Z", now)).toBe("2h 30m ago");
+    expect(relative("2026-12-01T10:00:00Z", now)).toBe("2d 2h ago");
+    expect(relative("garbage", now)).toBe("unknown");
+    expect(relative("2026-12-03T12:10:00Z", now)).toBe("just now");
+  });
+  it("formats until future", () => {
+    expect(until(undefined, now)).toBe("none");
+    expect(until("2026-12-03T11:00:00Z", now)).toBe("due");
+    expect(until("2026-12-03T12:00:30Z", now)).toBe("in 30s");
+    expect(until("2026-12-03T12:05:00Z", now)).toBe("in 5m");
+    expect(until("2026-12-03T14:30:00Z", now)).toBe("in 2h 30m");
+    expect(until("2026-12-05T14:00:00Z", now)).toBe("in 2d 2h");
+    expect(until("garbage", now)).toBe("unknown");
+  });
+});

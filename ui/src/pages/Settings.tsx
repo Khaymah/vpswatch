@@ -26,8 +26,18 @@ function Section({ title, icon, rows }: { title: string; icon: IconName; rows: R
 const s = (v: unknown): string => (v === null || v === undefined || v === "" ? "–" : String(v));
 const n = (v: unknown): number => (typeof v === "number" ? v : 0);
 
-function View({ c }: { c: AppConfig }) {
-  const tg = c.alerts.telegram;
+const EMPTY_TG = { enabled: false, credential_file: "", chat_id: "", api_url: "" };
+
+function View({ c: raw }: { c: AppConfig }) {
+  const c = {
+    agent: raw.agent ?? {},
+    spike: raw.spike ?? {},
+    web: raw.web ?? {},
+    store: raw.store ?? {},
+    files: raw.files ?? {},
+    alerts: raw.alerts ?? {},
+  };
+  const tg = { ...EMPTY_TG, ...raw.alerts?.telegram };
   const watch = c.files.watch_paths ?? [];
   return (
     <>
@@ -86,10 +96,10 @@ function View({ c }: { c: AppConfig }) {
           title="File audit and watch"
           icon="files"
           rows={[
-            ["Audit every", durNs(c.files.audit_every_ns)],
-            ["Max entries per scan", c.files.max_entries.toLocaleString()],
-            ["Watch debounce", durNs(c.files.watch_debounce_ns)],
-            ["Max watches", c.files.max_watches.toLocaleString()],
+            ["Audit every", durNs(n(c.files.audit_every_ns))],
+            ["Max entries per scan", n(c.files.max_entries).toLocaleString()],
+            ["Watch debounce", durNs(n(c.files.watch_debounce_ns))],
+            ["Max watches", n(c.files.max_watches).toLocaleString()],
             ["Watched paths", watch.length === 0 ? "none" : watch.join(", ")],
           ]}
         />
@@ -97,8 +107,8 @@ function View({ c }: { c: AppConfig }) {
           title="Alerts"
           icon="events"
           rows={[
-            ["Minimum severity", c.alerts.min_severity],
-            ["Cooldown", durNs(c.alerts.cooldown_ns)],
+            ["Minimum severity", s(c.alerts.min_severity)],
+            ["Cooldown", durNs(n(c.alerts.cooldown_ns))],
             ["Max per hour", s(c.alerts.max_per_hour)],
             [
               "Telegram",

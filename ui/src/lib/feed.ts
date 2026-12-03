@@ -5,19 +5,37 @@ export type FeedState<T> =
   | { status: "ok"; data: T; at: number }
   | { status: "error"; message: string; data?: T };
 
-interface Feed {
+export interface Feed {
+  key: string;
   url: string;
   everyMs: number;
+  nullAs: unknown;
   state: FeedState<unknown>;
   listeners: Set<() => void>;
-  timer: number | undefined;
+  timer: ReturnType<typeof setInterval> | undefined;
+  cleanup: ReturnType<typeof setTimeout> | undefined;
   inflight: boolean;
-  nullAs: unknown;
+  subscribe: (cb: () => void) => () => void;
+  getSnapshot: () => FeedState<unknown>;
 }
 
+const IDLE_TTL_MS = 60_000;
 const feeds = new Map<string, Feed>();
 const sessionListeners = new Set<() => void>();
 let expired = false;
+
+export function isExpired(): boolean {
+  return expired;
+}
+
+export function resetFeeds(): void {
+  for (const f of feeds.values()) {
+    stop(f);
+    if (f.cleanup !== undefined) clearTimeout(f.cleanup);
+  }
+  feeds.clear();
+  expired = false;
+}
 
 function markExpired() {
   if (expired) return;
@@ -31,72 +49,104 @@ function emit(f: Feed, state: FeedState<unknown>) {
   f.listeners.forEach((l) => l());
 }
 
+function prevData(f: Feed): unknown {
+  return f.state.status === "ok" || f.state.status === "error" ? f.state.data : undefined;
+}
+
+function fail(f: Feed, message: string) {
+  emit(f, { status: "error", message, data: prevData(f) });
+}
+
 async function load(f: Feed) {
   if (f.inflight || expired) return;
   f.inflight = true;
   try {
-    const res = await fetch(f.url, { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const res = await fetch(f.url, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(Math.max(f.everyMs, 5000)),
+    });
     if (res.status === 401) {
       markExpired();
       return;
     }
     if (res.status === 404) {
-      emit(f, { status: "error", message: "Not found" });
+      fail(f, "Not found");
       return;
     }
     if (!res.ok) {
-      const prev = f.state.status === "ok" ? f.state.data : undefined;
-      const msg = res.status === 502 ? "Agent unavailable" : `Request failed (${res.status})`;
-      emit(f, { status: "error", message: msg, data: prev });
+      fail(f, res.status === 502 ? "Agent unavailable" : `Request failed (${res.status})`);
       return;
     }
-    const parsed: unknown = await res.json();
-    const data = parsed ?? f.nullAs;
-    emit(f, { status: "ok", data, at: Date.now() });
+    let parsed: unknown;
+    try {
+      parsed = await res.json();
+    } catch {
+      fail(f, "Invalid response from the server");
+      return;
+    }
+    emit(f, { status: "ok", data: parsed ?? f.nullAs, at: Date.now() });
   } catch {
-    const prev = f.state.status === "ok" ? f.state.data : undefined;
-    emit(f, { status: "error", message: "Cannot reach the server", data: prev });
+    fail(f, "Cannot reach the server");
   } finally {
     f.inflight = false;
   }
 }
 
 function start(f: Feed) {
+  if (f.cleanup !== undefined) {
+    clearTimeout(f.cleanup);
+    f.cleanup = undefined;
+  }
   if (f.timer !== undefined || expired) return;
-  void load(f);
-  f.timer = window.setInterval(() => void load(f), f.everyMs);
+  const fresh = f.state.status === "ok" && Date.now() - f.state.at < f.everyMs;
+  if (!fresh) void load(f);
+  f.timer = setInterval(() => void load(f), f.everyMs);
 }
 
 function stop(f: Feed) {
-  if (f.timer !== undefined) window.clearInterval(f.timer);
+  if (f.timer !== undefined) clearInterval(f.timer);
   f.timer = undefined;
 }
 
-function feedFor(url: string, everyMs: number, nullAs: unknown): Feed {
-  let f = feeds.get(url);
-  if (!f) {
-    f = { url, everyMs, state: { status: "loading" }, listeners: new Set(), timer: undefined, inflight: false, nullAs };
-    feeds.set(url, f);
-  }
-  return f;
-}
-
-const LOADING: FeedState<never> = { status: "loading" };
-
-export function useFeed<T>(url: string | null, everyMs: number, nullAs: unknown = null): FeedState<T> {
-  const f = url ? feedFor(url, everyMs, nullAs) : null;
-  return useSyncExternalStore(
-    (cb) => {
-      if (!f) return () => undefined;
+export function getFeed(url: string, everyMs: number, nullAs: unknown = null): Feed {
+  const key = `${url}|${everyMs}|${JSON.stringify(nullAs)}`;
+  const existing = feeds.get(key);
+  if (existing) return existing;
+  const f: Feed = {
+    key,
+    url,
+    everyMs,
+    nullAs,
+    state: { status: "loading" },
+    listeners: new Set(),
+    timer: undefined,
+    cleanup: undefined,
+    inflight: false,
+    subscribe: (cb) => {
       f.listeners.add(cb);
       start(f);
       return () => {
         f.listeners.delete(cb);
-        if (f.listeners.size === 0) stop(f);
+        if (f.listeners.size > 0) return;
+        stop(f);
+        f.cleanup = setTimeout(() => {
+          if (f.listeners.size === 0 && feeds.get(key) === f) feeds.delete(key);
+        }, IDLE_TTL_MS);
       };
     },
-    () => (f ? (f.state as FeedState<T>) : LOADING),
-  );
+    getSnapshot: () => f.state,
+  };
+  feeds.set(key, f);
+  return f;
+}
+
+const LOADING: FeedState<never> = { status: "loading" };
+const NOOP = () => () => undefined;
+
+export function useFeed<T>(url: string | null, everyMs: number, nullAs: unknown = null): FeedState<T> {
+  const f = url ? getFeed(url, everyMs, nullAs) : null;
+  return useSyncExternalStore(f ? f.subscribe : NOOP, f ? f.getSnapshot : () => LOADING) as FeedState<T>;
 }
 
 export function useSessionExpired(): boolean {
@@ -115,3 +165,7 @@ export const FEEDS = {
   incidents: { url: "/api/incidents", everyMs: 5000 },
   memory: { url: "/api/memory", everyMs: 5000 },
 } as const;
+
+export function dataOf<T>(s: FeedState<T>): T | undefined {
+  return s.status === "ok" ? s.data : s.status === "error" ? s.data : undefined;
+}

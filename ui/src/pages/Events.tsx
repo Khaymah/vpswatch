@@ -51,6 +51,9 @@ export function Events() {
           ))}
         </div>
       </div>
+      {all.length >= 500 && (
+        <p className="note">Showing the newest 500 events. Choose a shorter range or filter to see older ones.</p>
+      )}
       <Card title="Events" icon="events" sub={all.length > 0 ? `${rows.length} of ${all.length}` : undefined}>
         <Async state={events} isEmpty={(l) => l.length === 0} emptyTitle="No events in this range" emptyHint="Try a longer range. Events appear when incidents, findings, failed units or file changes happen." skeletonHeight={300}>
           {() =>

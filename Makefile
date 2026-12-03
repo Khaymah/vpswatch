@@ -5,7 +5,7 @@ BIN     := bin
 
 export CGO_ENABLED := 0
 
-.PHONY: all build build-linux ui ui-dev test lint fmt vet clean
+.PHONY: all build build-linux ui ui-dev ui-test test lint fmt vet clean
 
 all: lint test build
 
@@ -18,6 +18,9 @@ ui:
 
 ui-dev:
 	cd ui && bun run dev
+
+ui-test:
+	cd ui && bun run typecheck && bun run test
 
 # The agent only runs on Linux; this is the artifact to scp to a server.
 build-linux:

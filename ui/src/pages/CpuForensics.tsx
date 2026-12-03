@@ -238,7 +238,7 @@ export function CpuForensics() {
   const incidents = useIncidents();
   const live = useLive();
   const param = useSearchParam("incident");
-  const parsed = param ? Number.parseInt(param, 10) : NaN;
+  const parsed = param && /^\d+$/.test(param) ? Number.parseInt(param, 10) : NaN;
   const list = incidents.status === "ok" ? incidents.data : incidents.status === "error" ? (incidents.data ?? []) : [];
   const selected = Number.isFinite(parsed) && parsed > 0 ? parsed : (list[0]?.id ?? null);
 

@@ -10,8 +10,12 @@ export function bytes(n: number): string {
     v /= 1024;
     i += 1;
   }
-  const digits = i === 0 || v >= 100 ? 0 : v >= 10 ? 1 : 2;
-  return `${v.toFixed(digits)} ${UNITS[i]}`;
+  const digitsFor = (x: number) => (i === 0 || x >= 100 ? 0 : x >= 10 ? 1 : 2);
+  if (i < UNITS.length - 1 && Number(v.toFixed(digitsFor(v))) >= 1024) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v.toFixed(digitsFor(v))} ${UNITS[i]}`;
 }
 
 export function pct(n: number): string {
@@ -32,7 +36,9 @@ export function isOpen(i: Incident): boolean {
 
 export function relative(iso: string, now = Date.now()): string {
   if (isZeroTime(iso)) return "never";
-  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "unknown";
+  const s = Math.max(0, Math.round((now - t) / 1000));
   if (s < 5) return "just now";
   if (s < 60) return `${s}s ago`;
   const m = Math.floor(s / 60);
@@ -57,12 +63,15 @@ export function incidentDuration(i: Incident): string {
 }
 
 export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "–";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 }
 
 export function dateTime(iso: string): string {
   const d = new Date(iso);
-  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+  if (Number.isNaN(d.getTime())) return "–";
+  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
 }
 
 export function activePct(c: CPUBreakdown): number {
@@ -78,12 +87,15 @@ export function cmdline(p: { cmdline?: string[] | null; comm: string }): string 
 }
 
 export function clamp(n: number, lo: number, hi: number): number {
+  if (!Number.isFinite(n)) return lo;
   return Math.min(hi, Math.max(lo, n));
 }
 
 export function until(iso: string | undefined, now = Date.now()): string {
   if (isZeroTime(iso)) return "none";
-  const s = Math.round((new Date(iso as string).getTime() - now) / 1000);
+  const t = new Date(iso as string).getTime();
+  if (Number.isNaN(t)) return "unknown";
+  const s = Math.round((t - now) / 1000);
   if (s <= 0) return "due";
   if (s < 60) return `in ${s}s`;
   const m = Math.floor(s / 60);

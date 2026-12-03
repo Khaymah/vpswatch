@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FocusEvent } from "react";
+import { FindingBadge } from "./Parts";
 import { Icon } from "./Icon";
-import { VerdictBadge } from "./Parts";
 import { Link } from "../lib/router";
+import { dataOf } from "../lib/feed";
 import { useFindings, useLive } from "../lib/hooks";
 import { groupLink } from "../lib/nav";
 import { pct, relative } from "../lib/format";
@@ -11,17 +12,27 @@ export function Bell() {
   const findings = useFindings();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const incident = live.status === "ok" ? live.data.open_incident : undefined;
-  const list = findings.status === "ok" ? findings.data : findings.status === "error" ? (findings.data ?? []) : [];
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const liveData = dataOf(live);
+  const findingData = dataOf(findings);
+  const incident = liveData?.open_incident;
+  const list = findingData ?? [];
+  const stale = live.status === "error" || findings.status === "error";
+  const unknown = liveData === undefined && findingData === undefined;
   const count = list.length + (incident ? 1 : 0);
 
   useEffect(() => {
     if (!open) return;
+    pop.current?.focus();
     const onDown = (e: MouseEvent) => {
       if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        btn.current?.focus();
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -31,16 +42,28 @@ export function Bell() {
     };
   }, [open]);
 
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (open && !wrap.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
+  };
+
+  const label = unknown ? "Notifications, status unknown" : `Notifications, ${count} open${stale ? ", may be out of date" : ""}`;
+
   return (
-    <div className="bell-wrap" ref={wrap}>
-      <button type="button" className="icon-btn bell-btn edge-light" aria-label={`Notifications, ${count} open`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}>
+    <div className="bell-wrap" ref={wrap} onBlur={onBlur}>
+      <button ref={btn} type="button" className="icon-btn bell-btn edge-light" aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
         <Icon name="events" size={18} />
-        {count > 0 && <span className="bell-count num">{count > 99 ? "99+" : count}</span>}
+        {(unknown || count > 0) && <span className={`bell-count num ${stale ? "is-stale" : ""}`}>{unknown ? "?" : count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
-        <div className="bell-pop" role="region" aria-label="Open findings and incidents">
+        <div className="bell-pop" ref={pop} tabIndex={-1} role="dialog" aria-label="Open findings and incidents">
           <div className="bell-title">Needs attention</div>
-          {count === 0 ? (
+          {stale && (
+            <div className="stale" role="status">
+              <i className="dot bad" />
+              {unknown ? "The agent is unreachable, so the status is unknown." : "The agent is unreachable. Showing the last data received."}
+            </div>
+          )}
+          {unknown ? null : count === 0 ? (
             <div className="state">
               <strong>Nothing open</strong>
               <span>No open incident or finding.</span>
@@ -62,7 +85,7 @@ export function Bell() {
                     <span className="row-title" title={f.group_key}>{f.group_key}</span>
                     <span className="row-meta">{f.rule} · {f.evidence}</span>
                   </div>
-                  <div className="row-end"><VerdictBadge verdict={f.verdict} /></div>
+                  <div className="row-end"><FindingBadge f={f} /></div>
                 </Link>
               ))}
               {list.length > 8 && <p className="card-sub">and {list.length - 8} more in Services</p>}

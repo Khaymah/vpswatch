@@ -33,7 +33,7 @@ export function bucketXY(data: XY[], from: number, to: number, count: number): X
 }
 
 export function niceCeil(peak: number): number {
-  if (peak <= 0) return 1;
+  if (!Number.isFinite(peak) || peak <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(peak)));
   for (const m of [1, 2, 2.5, 5, 10]) if (peak <= m * p) return m * p;
   return 10 * p;
@@ -50,7 +50,7 @@ export function timeTicks(from: number, to: number, plotW: number): { t: number;
   const out: { t: number; label: string }[] = [];
   for (let t = Math.ceil(from / step) * step; t <= to; t += step) {
     const d = new Date(t);
-    const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const label = daily ? d.toLocaleDateString([], { month: "short", day: "numeric" }) : multiDay ? `${d.toLocaleDateString([], { weekday: "short" })} ${hm}` : hm;
     out.push({ t, label });
   }
@@ -82,6 +82,7 @@ export function bucketize(points: HostPoint[], from: number, to: number, count: 
 }
 
 export function niceMax(peak: number): number {
+  if (!Number.isFinite(peak)) return 10;
   for (const m of [10, 25, 50, 100]) if (peak <= m) return m;
-  return Math.ceil(peak / 50) * 50;
+  return 100;
 }

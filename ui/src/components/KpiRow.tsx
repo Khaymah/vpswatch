@@ -1,6 +1,6 @@
 import { Kpi } from "./Card";
 import { Spark } from "./Spark";
-import { change, diskPct, fullestDisk, memUsedPct, netTotal, pointActive, pointDiskUsed, pointMemPct, pointNet, xy, type Change } from "../lib/metrics";
+import { change, diskPct, fullestDisk, memUsedPct, netTotal, pointActive, pointMemPct, pointNet, xy, xyDefined, type Change } from "../lib/metrics";
 import { activePct, busyPct, bytes, pct, rate } from "../lib/format";
 import { useHostSeries } from "../lib/ranges";
 import type { Live } from "../lib/types";
@@ -35,11 +35,10 @@ export function KpiRow({ live }: { live: Live }) {
   const memSeries = xy(points, (p) => pointMemPct(p, h.mem.total_bytes));
   const disk = fullestDisk(h);
   const diskVal = disk ? diskPct(disk) : null;
-  const hasDiskHistory = points.some((p) => p.disk_used_pct !== undefined);
-  const diskSeries = hasDiskHistory ? xy(points, pointDiskUsed) : [];
+  const diskSeries = xyDefined(points, (p) => p.disk_used_pct);
   const net = netTotal(h);
-  const hasNet = h.net !== undefined;
-  const netSeries = hasNet ? xy(points, pointNet) : [];
+  const hasNet = h.net != null;
+  const netSeries = hasNet ? xyDefined(points, (p) => (p.net_rx_bytes_per_sec === undefined && p.net_tx_bytes_per_sec === undefined ? undefined : pointNet(p))) : [];
 
   return (
     <div className="grid grid-kpi">

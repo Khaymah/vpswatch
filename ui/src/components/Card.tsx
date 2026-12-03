@@ -10,11 +10,12 @@ interface CardProps {
   sub?: string;
   children: ReactNode;
   className?: string;
+  id?: string;
 }
 
-export function Card({ title, icon, linkTo, linkLabel, sub, children, className }: CardProps) {
+export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id }: CardProps) {
   return (
-    <section className={`surface-card card ${className ?? ""}`}>
+    <section id={id} className={`surface-card card ${className ?? ""}`}>
       <header className="card-head">
         {icon && (
           <span className="icon-well">

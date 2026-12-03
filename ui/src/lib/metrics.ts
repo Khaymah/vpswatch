@@ -30,12 +30,20 @@ export const diskIoTotal = (h: Host): number => (h.disk_io?.read_bytes_per_sec ?
 
 export const pointActive = (p: HostPoint): number => activePct(p.cpu);
 export const pointMemPct = (p: HostPoint, total: number): number => (total > 0 ? (p.mem_used_bytes / total) * 100 : 0);
-export const pointDiskUsed = (p: HostPoint): number => p.disk_used_pct ?? 0;
 export const pointNet = (p: HostPoint): number => (p.net_rx_bytes_per_sec ?? 0) + (p.net_tx_bytes_per_sec ?? 0);
 export const pointDiskIo = (p: HostPoint): number => (p.disk_read_bytes_per_sec ?? 0) + (p.disk_write_bytes_per_sec ?? 0);
 
 export function xy(points: HostPoint[], f: (p: HostPoint) => number): XY[] {
   return points.map((p) => ({ t: t(p), v: f(p) }));
+}
+
+export function xyDefined(points: HostPoint[], f: (p: HostPoint) => number | undefined): XY[] {
+  const out: XY[] = [];
+  for (const p of points) {
+    const v = f(p);
+    if (v !== undefined && Number.isFinite(v)) out.push({ t: t(p), v });
+  }
+  return out;
 }
 
 export interface Change {
@@ -44,16 +52,24 @@ export interface Change {
   ago: string;
 }
 
+const BASE_WINDOW_MS = 30_000;
+const ONE_HOUR_MS = 3_600_000;
+
 export function change(points: XY[], now: number, kind: "pct" | "rate"): Change | null {
   if (points.length < 3) return null;
-  const head = points.slice(0, Math.min(10, points.length));
-  const base = head.reduce((s, p) => s + p.v, 0) / head.length;
-  const mins = Math.round((points[points.length - 1]!.t - points[0]!.t) / 60000);
-  if (mins < 1) return null;
+  const last = points[points.length - 1]!.t;
+  const target = last - ONE_HOUR_MS;
+  let anchor = points[0]!;
+  for (const p of points) if (Math.abs(p.t - target) < Math.abs(anchor.t - target)) anchor = p;
+  const ageMs = last - anchor.t;
+  if (ageMs < 60_000) return null;
+  const near = points.filter((p) => Math.abs(p.t - anchor.t) <= BASE_WINDOW_MS);
+  const base = near.reduce((sum, p) => sum + p.v, 0) / near.length;
   const d = now - base;
   const flat = kind === "pct" ? Math.abs(d) < 0.05 : Math.abs(d) < 1;
-  const text = kind === "pct" ? `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts` : signedBytes(d) + "/s";
-  return { text: flat ? "no change" : text, dir: flat ? "flat" : d > 0 ? "up" : "down", ago: mins >= 55 ? "1h ago" : `${mins}m ago` };
+  const text = kind === "pct" ? `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts` : `${signedBytes(d)}/s`;
+  const mins = Math.round(ageMs / 60_000);
+  return { text: flat ? "no change" : text, dir: flat ? "flat" : d > 0 ? "up" : "down", ago: ageMs >= 55 * 60_000 ? "1h ago" : `${mins}m ago` };
 }
 
 export function signalValue(unit: string, v: number): string {

@@ -59,7 +59,8 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
   const fmtT = (tm: number) => (windowMs > 86400000 * 1.2 ? dateTime(new Date(tm).toISOString()) : clock(new Date(tm).toISOString()));
 
   const nearest = (b: XY[], tm: number) => b.reduce<XY | undefined>((best, p) => (!best || Math.abs(p.t - tm) < Math.abs(best.t - tm) ? p : best), undefined);
-  const ht = hover !== null ? ref0[hover]?.t : ref0[ref0.length - 1]?.t;
+  const hovered = hover !== null ? ref0[hover] : undefined;
+  const ht = hovered ? hovered.t : ref0[ref0.length - 1]?.t;
 
   const onMove = (e: PointerEvent<SVGRectElement>) => {
     if (ref0.length === 0) return;
@@ -149,7 +150,7 @@ export function SeriesChart({ lines, windowMs, to, format, formatRight, height =
                 <text key={tk.t} x={x(tk.t)} y={height - 6} textAnchor="middle">{tk.label}</text>
               ))}
             </g>
-            {hover !== null && ht !== undefined && <line x1={x(ht)} x2={x(ht)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}
+            {hovered && ht !== undefined && <line x1={x(ht)} x2={x(ht)} y1={M.t} y2={M.t + plotH} stroke="var(--text-secondary)" strokeDasharray="3 3" />}
             <rect x={M.l} y={M.t} width={plotW} height={plotH} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
           </svg>
         )}

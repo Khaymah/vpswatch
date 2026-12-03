@@ -14,7 +14,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
         e.preventDefault();
         setPalette((v) => !v);
       }

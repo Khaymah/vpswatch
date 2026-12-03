@@ -315,15 +315,15 @@ export interface VpsEvent {
 }
 
 export interface AppConfig {
-  agent: Record<string, string | number | null>;
-  spike: Record<string, number>;
-  web: Record<string, string | number>;
-  store: Record<string, string | number>;
-  files: { audit_every_ns: number; max_entries: number; watch_paths: string[] | null; watch_debounce_ns: number; max_watches: number };
-  alerts: {
+  agent?: Record<string, string | number | null>;
+  spike?: Record<string, number>;
+  web?: Record<string, string | number>;
+  store?: Record<string, string | number>;
+  files?: Partial<{ audit_every_ns: number; max_entries: number; watch_paths: string[] | null; watch_debounce_ns: number; max_watches: number }>;
+  alerts?: Partial<{
     min_severity: string;
     cooldown_ns: number;
     max_per_hour: number;
-    telegram: { enabled: boolean; credential_file: string; chat_id: string; api_url: string };
-  };
+    telegram: Partial<{ enabled: boolean; credential_file: string; chat_id: string; api_url: string }>;
+  }>;
 }

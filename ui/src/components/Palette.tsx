@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon, type IconName } from "./Icon";
+import { useDialog } from "../lib/dialog";
 import { useNav } from "../lib/router";
 import { useFileAudit, useServices } from "../lib/hooks";
 import { NAV } from "../lib/nav";
@@ -23,10 +24,8 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialog(dialogRef, onClose, inputRef);
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -60,16 +59,13 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((i) => Math.min(items.length - 1, i + 1));
+      setActive((i) => Math.max(0, Math.min(items.length - 1, i + 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(0, i - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
       go(items[active]);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
     }
   };
 
@@ -77,7 +73,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="drawer-scrim" onClick={onClose} />
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKey}>
+      <div className="palette" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKey}>
         <div className="palette-input">
           <Icon name="search" size={18} />
           <input
