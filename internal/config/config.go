@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -169,6 +170,8 @@ func (c Config) Validate() error {
 		return errors.New("config: alerts.min_severity must be info, warning or critical")
 	case c.Alerts.Telegram.Enabled && (c.Alerts.Telegram.ChatID == "" || c.Alerts.Telegram.CredentialFile == ""):
 		return errors.New("config: alerts.telegram needs chat_id and credential_file when enabled")
+	case c.Alerts.Telegram.Enabled && !strings.HasPrefix(c.Alerts.Telegram.APIURL, "https://"):
+		return errors.New("config: alerts.telegram.api_url must use https")
 	}
 	return nil
 }

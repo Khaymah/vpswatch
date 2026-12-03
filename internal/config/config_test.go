@@ -65,4 +65,8 @@ func TestValidate_TelegramNeedsChatID(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	c.Alerts.Telegram.APIURL = "http://api.telegram.org"
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected error for plain http")
+	}
 }

@@ -24,11 +24,20 @@ type Limiter struct {
 	sent []time.Time
 }
 
-func (l *Limiter) Allow(key string, now time.Time) bool {
+const pruneAbove = 256
+
+func (l *Limiter) Allow(key string, now time.Time, urgent bool) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.last == nil {
 		l.last = map[string]time.Time{}
+	}
+	if len(l.last) > pruneAbove {
+		for k, t := range l.last {
+			if now.Sub(t) >= l.Cooldown {
+				delete(l.last, k)
+			}
+		}
 	}
 	if t, ok := l.last[key]; ok && now.Sub(t) < l.Cooldown {
 		return false
@@ -38,7 +47,7 @@ func (l *Limiter) Allow(key string, now time.Time) bool {
 		cut++
 	}
 	l.sent = l.sent[cut:]
-	if l.MaxPerHour > 0 && len(l.sent) >= l.MaxPerHour {
+	if !urgent && l.MaxPerHour > 0 && len(l.sent) >= l.MaxPerHour {
 		return false
 	}
 	l.last[key] = now
@@ -62,7 +71,11 @@ func (n *Notifier) Notify(e model.Event) {
 	if model.SeverityRank(e.Severity) < n.minSeverity {
 		return
 	}
-	if !n.limiter.Allow(e.Kind+"|"+e.GroupKey+"|"+e.Path, e.At) {
+	if len(n.queue) == cap(n.queue) {
+		slog.Warn("alert queue full, dropping alert", "kind", e.Kind)
+		return
+	}
+	if !n.limiter.Allow(e.Kind+"|"+e.GroupKey+"|"+e.Path, e.At, e.Severity == model.SeverityCritical) {
 		slog.Debug("alert suppressed by rate limit", "kind", e.Kind, "group_key", e.GroupKey)
 		return
 	}

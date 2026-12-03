@@ -20,6 +20,13 @@ type Telegram struct {
 }
 
 func NewTelegram(apiURL, credentialFile, chatID string) (*Telegram, error) {
+	fi, err := os.Stat(credentialFile)
+	if err != nil {
+		return nil, fmt.Errorf("alert: telegram credential file: %w", err)
+	}
+	if fi.Mode().Perm()&0o007 != 0 {
+		return nil, fmt.Errorf("alert: telegram credential file %s is readable by others; chmod 0640", credentialFile)
+	}
 	b, err := os.ReadFile(credentialFile)
 	if err != nil {
 		return nil, fmt.Errorf("alert: read telegram credential file: %w", err)
