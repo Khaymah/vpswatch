@@ -45,7 +45,8 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 ## الوصول والحماية (ADR-0001)
 
 1. **مفيش TCP port على السيرفر.** ‏`vpswatch web` بيسمع على unix socket بس.
-2. `vpswatch open` بيفتح SSH tunnel من port عشوائي على اللابتوب للـ socket، وبيطلب عبر SSH **launch token**: ‏128-bit، صالح 60 ثانية، ويتستخدم مرة واحدة.
+2. `vpswatch open` بيفتح SSH tunnel من port عشوائي على اللابتوب لـ `web.sock`، وبيشغّل عبر SSH ‏`vpswatch launch --port <port>` اللي بيكلم `launch.sock` ويطلب **launch token**: ‏128-bit، صالح 60 ثانية، ويتستخدم مرة واحدة، ومربوط بالـ Host ‏`127.0.0.1:<port>`. الـ connection بتفضل مفتوحة، ولما تتقفل كل الـ sessions بتاعتها بتتلغي.
+   - **Fallback ‏`--stdio`:** لو الـ OpenSSH client مش بيدعم forwarding لـ unix socket (أو الـ forward فشل)، كل TCP connection على اللابتوب بتتوصّل بـ `ssh host vpswatch bridge` اللي بيوصّل stdin/stdout بـ `web.sock`.
 3. المتصفح بيفتح على `http://127.0.0.1:<port>/?t=<token>`، والـ token بيتبدّل بـ session cookie (HttpOnly و SameSite=Strict) ويتحرق.
 4. Host header allowlist علشان DNS rebinding. والـ session بتموت مع الـ tunnel، أو بعد 15 دقيقة idle.
 5. ‏API read-only. ‏Redaction للـ secrets في الـ cmdlines (`-p…`, `--password=`, `--token=`, `*_KEY=`). ومحتوى `.env` عمره ما يتقري، الـ metadata بس.
@@ -61,7 +62,11 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 | `analyze` | spike detection و incidents و memory breakdown و rules | أي I/O، لازم يكون pure |
 | `redact` | شيل الـ secrets من الـ cmdlines والـ env قبل ما تخرج من الـ agent | — |
 | `ring` / `live` | آخر N ثانية في الرام + آخر view | — |
-| `store` | SQLite: incidents و samples و rollups | — |
+| `store` | SQLite: incidents و samples و rollups و findings و path sizes و events | — |
+| `inventory` | ‏systemd units و timers و cron و pm2 و nginx vhosts (بيشغّل `systemctl show` read-only) | أي أمر بيغيّر حالة |
+| `files` | ‏ownership للـ directories و sizes و staleness و waste detectors | قراءة محتوى الملفات (غير sample hash للـ duplicates) |
+| `watch` | ‏inotify على الـ watch paths، metadata بس، مع debounce | قراءة محتوى الملفات |
+| `alert` | ‏Telegram مع cooldown لكل key و حد أقصى في الساعة | — |
 | `ipc` | الـ protocol والـ server والـ client بين الـ agent والـ web | — |
 | `web` | ‏HTTP handlers و launch tokens و sessions و host check، وبيعمل serve للـ SPA | import لـ `collect` أو `store` أو `classify` أو `analyze` |
 | `opener` | جانب اللابتوب: ‏ssh tunnel و token و فتح المتصفح | — |
@@ -111,9 +116,41 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | collector (slow) | 10s | ‏PSS و sockets و cmdline للـ processes الجديدة |
 | analyzer | كل snapshot | ‏spike detection ← incidents |
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
+| inventory | أول مرة بعد 15s، وبعدين كل 5m | ‏units و timers و cron و pm2 و vhosts، وبيطلّع event ‏`unit_failed` |
+| evaluate | أول مرة بعد 30s، وبعدين كل 5m | ‏baselines من الـ store و rules و usage verdicts، وبيطلّع events للـ findings |
+| file audit | أول مرة بعد 2m، وبعدين كل 6h (`files.audit_every`) | ‏walk بحد أقصى 200k entry لكل root، وحفظ size يومي، و growth من 7 أيام |
+| watch | inotify | ‏`file_changed` events كل 2s debounce |
+| alerts | queue | ‏Telegram للـ events اللي severity بتاعتها ≥ `alerts.min_severity` |
 | ipc server | لكل connection | بيقرا من `live` تحت RWMutex |
 
 الـ UI بيعمل poll على `/api/live` كل 2s. مفيش WebSocket في v1، لأن الـ poll كفاية لمستخدم واحد.
+
+### نسبة الـ CPU
+
+كل `CPUPct` (process أو group أو host) هي **نسبة من سعة الـ host كلها**: ‏100% يعني كل الـ cores مشغولة. الـ process: ‏`ticks / CLK_TCK / seconds / cpuCount × 100`، والـ group: ‏delta ‏`usage_usec` بنفس القسمة.
+
+### التخزين (SQLite)
+
+| Table | المحتوى | الـ retention |
+|---|---|---|
+| `host_samples` | ‏res 1 كل ثانية، و res 60 و 3600 rollups | ‏raw 24h، minute 7d، hour 90d |
+| `group_samples` | ‏raw كل 10s، ونفس الـ rollups | نفس اللي فوق |
+| `incidents` | الـ incident كامل JSON، بيتحدّث كل 10s وهو مفتوح | ‏hour retention |
+| `findings` | ‏upsert لكل `(group_key, rule)` مفتوح، و resolved لما الـ rule تبطل | الـ resolved بتتمسح بعد الـ hour retention |
+| `path_sizes` | حجم كل root يومياً، لحساب الـ growth | ‏hour retention |
+| `events` | الـ events feed | ‏hour retention |
+
+الـ range بيختار الـ resolution: ‏≤1h raw، ‏≤48h minute، غير كده hour.
+
+### الـ events
+
+| Kind | Severity | المصدر |
+|---|---|---|
+| `incident_opened` / `incident_closed` | warning / info | الـ spike detector |
+| `finding_opened` / `finding_resolved` | warning للـ leaking و unstable و starved، غير كده info | الفرق بين الـ findings المفتوحة في كل evaluate (أول evaluate بعد الـ start بيعمل seed من غير events) |
+| `unit_failed` | critical | انتقال unit لـ `failed` بين inventory والتاني |
+| `file_changed` | info | ‏`watch` |
+| `agent_started` | info | الـ start |
 
 ### ليه cgroup accounting
 
@@ -133,13 +170,15 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 | الحاجة | الاختيار | السبب |
 |---|---|---|
-| `/proc` | `github.com/prometheus/procfs` | ناضجة، وبتغطي smaps_rollup و PSI |
+| `/proc` | parsers داخلية في `collect` | محتاجين fields قليلة، والـ parsers بتتختبر على `testdata/root`، ومن غير dependency |
 | cgroup v2 | reader داخلي صغير | المكتبات الموجودة تقيلة أو v1 بس |
 | SQLite | `modernc.org/sqlite` | ‏pure Go، و `CGO_ENABLED=0` |
 | HTTP | `net/http` (Go 1.22+ routing) | مفيش داعي لـ framework |
 | UI | React + Vite + TypeScript، بيتبني بـ bun | الـ default بتاع الـ owner للـ dashboards |
 | UI design | Aurora Dark tokens + reference prototype | الـ prototype المعتمد |
-| Config | `gopkg.in/yaml.v3` | |
+| Config | `gopkg.in/yaml.v3` | الـ path من `VPSWATCH_CONFIG` أو `/etc/vpswatch/config.yaml` |
+| File watch | ‏`syscall` inotify | من غير dependency، و fanotify محتاج `CAP_SYS_ADMIN` |
+| Telegram | ‏`net/http` | الـ credential بيتقري من `alerts.telegram.credential_file`، وعمره ما بيظهر في الـ config API ولا في الـ errors |
 
 ## المراحل
 
