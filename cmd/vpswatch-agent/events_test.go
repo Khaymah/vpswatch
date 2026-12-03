@@ -115,3 +115,12 @@ func TestFindingSeverity_DiskCriticalIsCritical(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestAgent_Record_UniqueIDsWithoutStore(t *testing.T) {
+	a := &agent{view: live.New(10, 10)}
+	a.record([]model.Event{{Kind: "a"}, {Kind: "b"}})
+	evs := a.view.Events(time.Time{}, 10)
+	if len(evs) != 2 || evs[0].ID == 0 || evs[0].ID == evs[1].ID {
+		t.Errorf("got %+v", evs)
+	}
+}

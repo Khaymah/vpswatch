@@ -44,6 +44,9 @@ func (a *agent) record(batch []model.Event) {
 		}
 	}
 	for _, e := range batch {
+		if e.ID == 0 {
+			e.ID = -a.localEventID.Add(1)
+		}
 		a.view.AddEvent(e)
 		if a.notifier != nil {
 			a.notifier.Notify(e)

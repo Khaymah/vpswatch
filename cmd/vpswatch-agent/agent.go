@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/alert"
@@ -37,6 +38,8 @@ type agent struct {
 	restarts  *analyze.RestartTracker
 	notifier  *alert.Notifier
 	eventCh   chan model.Event
+
+	localEventID atomic.Int64
 
 	mu          sync.Mutex
 	nextID      int64
