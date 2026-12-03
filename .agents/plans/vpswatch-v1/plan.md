@@ -28,7 +28,7 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [ ] ui: Dashboard page (KPIs, CPU chart with incidents, top memory, services summary, events)
 - [ ] ui: CPU Forensics page
 - [ ] ui: Memory Analysis page
-- [ ] deploy: systemd units (agent, web), users, socket dirs, install.sh
+- [x] deploy: systemd units (agent, web), users, socket dirs, install.sh
 - [ ] verify on a real VPS: CPU burn → incident with correct culprit; agent RAM/CPU budget
 
 ## Phase 2: Phase 2 Services intelligence
