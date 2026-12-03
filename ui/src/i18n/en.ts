@@ -1178,4 +1178,8 @@ export const en: Record<Key, string> = {
   "cpu.idle": "Idle",
   "report.noProjectHelp": "\"No project\" means apps you have not put in a project yet. You can name projects in the advanced settings.",
   "db.unnamed": "PostgreSQL database number {n}",
+  "reason.unit_disabled": "A service you added that is not running; we do not count that as a problem.",
+  "reason.unit_not_started": "A service you added that is not running now.",
+  "reason.unit_stopped": "A service you added that is not running now.",
+  "kind.insight.stopped_units": "Enabled services that are not running",
 };

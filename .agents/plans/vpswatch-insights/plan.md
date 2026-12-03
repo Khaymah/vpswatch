@@ -41,7 +41,7 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 - [x] nginx access logs as aggregates only, per vhost: last request, requests/hour, status classes, top 20 paths without query string, p50/p95 request_time when logged; no client IPs, no raw lines stored; rotated .gz read once for history; incremental by offset+inode
 - [x] last_used per app = max(last request, last CPU activity above idle, last cron run)
 - [x] stop reasons as distinct states with a date: nginx points to a port nobody listens on; pm2 stopped or daemon down (pid files; pm2.log is not read); unit failed with systemd's Result and exit status; crash loop
-- [ ] stop reasons not done yet: "not started since boot" and "disabled on purpose"
+- [x] stop reasons "not started since boot" and "disabled on purpose": services the admin added under `/etc/systemd/system` that are inactive are listed with the reason (disabled on purpose, enabled but not run since boot, stopped after running); oneshot and timer-driven units are left out; a disabled unit raises no insight; pm2 whose daemon was last seen before the boot says so. Not verified on the real server
 - [x] "unused" = running, no requests and no CPU for N days (default 14)
 
 ### D1. First insights (pure, table-driven, fixture tests)
@@ -127,7 +127,7 @@ A person who is not a sysadmin installs it with one command, answers a few quest
 ## Always
 - [ ] Verify every release on the real server: each wrong or unclear insight becomes a fixture and a fix
 - [ ] Budget: agent RAM < 30 MiB and CPU < 1% of host outside audits, with log reading on
-- [ ] Security review for B (log reading), W (write path), S (setup script, key handling), X (login data)
+- [x] Security review for B (log reading), W (write path), S (setup script, key handling), X (login data): two reviews on 2026-12-03 (0.2 backend, then 0.3 to 0.5), fixes and accepted risks recorded in ADR-0004 to ADR-0007; plus a code and UX review of the dashboard writes (import, revision check, timeouts)
 
 ## Notes
 - The host is never changed: actions are commands shown as text. The exceptions are vpswatch's own files: settings (W), its updater (ADR-0003), its installer.

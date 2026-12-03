@@ -111,6 +111,16 @@ func unitFailure(u model.Unit) model.Text {
 	return model.Text{}
 }
 
+func unitStop(u model.Unit) (string, model.Text) {
+	switch {
+	case u.UnitFileState == "disabled" || u.UnitFileState == "masked":
+		return model.ReasonUnitDisabled, model.Text{AR: "معطّلة عمداً، فلا تبدأ مع السيرفر", EN: "disabled on purpose, so it does not start with the server"}
+	case u.StartedAt.IsZero():
+		return model.ReasonUnitNotStart, model.Text{AR: "مفعّلة لكنها لم تعمل منذ آخر تشغيل للسيرفر", EN: "enabled, but it has not run since the server last started"}
+	}
+	return model.ReasonUnitStopped, model.Text{AR: "أُوقفت بعد أن كانت تعمل، ولم تفشل", EN: "it was stopped after running, without a failure"}
+}
+
 func diskName(mount string) model.Text {
 	if mount == "/" {
 		return model.Text{AR: "القرص الرئيسي (/)", EN: "The main disk (/)"}

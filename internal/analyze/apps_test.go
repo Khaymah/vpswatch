@@ -111,3 +111,61 @@ func TestApps_StateSinceAndUnusedFromRegistry(t *testing.T) {
 		t.Error("records")
 	}
 }
+
+func TestApps_StoppedUnitsSayWhy(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	boot := now.Add(-2 * time.Hour)
+	admin := "/etc/systemd/system/"
+	in := AppsInput{Now: now, BootAt: boot, Inventory: model.Inventory{
+		Units: []model.Unit{
+			{Name: "queue.service", ActiveState: "inactive", UnitFileState: "enabled", FragmentPath: admin + "queue.service"},
+			{Name: "legacy.service", ActiveState: "inactive", UnitFileState: "disabled", FragmentPath: admin + "legacy.service"},
+			{Name: "worker.service", ActiveState: "inactive", UnitFileState: "enabled", FragmentPath: admin + "worker.service", StartedAt: now.Add(-time.Hour)},
+			{Name: "job.service", ActiveState: "inactive", UnitFileState: "enabled", FragmentPath: admin + "job.service", Type: "oneshot"},
+			{Name: "report.service", ActiveState: "inactive", UnitFileState: "enabled", FragmentPath: admin + "report.service"},
+			{Name: "distro.service", ActiveState: "inactive", UnitFileState: "enabled", FragmentPath: "/lib/systemd/system/distro.service"},
+			{Name: "cron.service", ActiveState: "inactive", UnitFileState: "enabled", FragmentPath: admin + "cron.service"},
+		},
+		Timers: []model.Timer{{Name: "report.timer", Activates: "report.service"}},
+		PM2: []model.PM2App{
+			{Name: "api", Owner: "www", DaemonSeenAt: boot.Add(-24 * time.Hour)},
+			{Name: "site", Owner: "sab", DaemonSeenAt: boot.Add(time.Minute)},
+		},
+	}}
+	apps := appsByID(Apps(in))
+	for id, want := range map[string]string{"unit:queue.service": model.ReasonUnitNotStart, "unit:legacy.service": model.ReasonUnitDisabled, "unit:worker.service": model.ReasonUnitStopped} {
+		a, ok := apps[id]
+		if !ok || a.State != model.AppStopped || a.StateReason != want || a.StateDetail.AR == "" || a.StateDetail.EN == "" {
+			t.Errorf("%s: %+v", id, a)
+		}
+	}
+	for _, id := range []string{"unit:job.service", "unit:report.service", "unit:distro.service", "unit:cron.service"} {
+		if _, ok := apps[id]; ok {
+			t.Errorf("%s should not be listed as a stopped app", id)
+		}
+	}
+	if d := apps["pm2:api"].StateDetail; apps["pm2:api"].StateReason != model.ReasonPM2NoDaemon || d.AR == "" {
+		t.Errorf("pm2 that did not come back after the boot: %+v", apps["pm2:api"])
+	}
+	if d := apps["pm2:site"].StateDetail; d.AR != "" {
+		t.Errorf("pm2 seen after the boot must not blame the restart: %+v", d)
+	}
+	list := make([]model.App, 0, len(apps))
+	for _, a := range apps {
+		list = append(list, a)
+	}
+	var found *model.Insight
+	for _, i := range Insights(InsightsInput{Now: now, Apps: list}) {
+		if i.Kind == InsightStoppedUnit {
+			found = &i
+		}
+	}
+	if found == nil || len(found.Items) != 2 || found.Severity != model.SeverityInfo {
+		t.Fatalf("stopped units insight: %+v", found)
+	}
+	for _, it := range found.Items {
+		if it.Subject == "legacy" {
+			t.Error("a unit disabled on purpose raised an insight")
+		}
+	}
+}

@@ -1176,4 +1176,8 @@ export const ar = {
   "cpu.idle": "خامل",
   "report.noProjectHelp": "«بدون مشروع» هي التطبيقات التي لم تضعها في مشروع بعد. يمكنك تسمية المشاريع من الإعدادات المتقدمة.",
   "db.unnamed": "قاعدة PostgreSQL رقم {n}",
+  "reason.unit_disabled": "خدمة أضفتها أنت وهي لا تعمل، ولا نعدّ ذلك مشكلة.",
+  "reason.unit_not_started": "خدمة أضفتها أنت وهي لا تعمل الآن.",
+  "reason.unit_stopped": "خدمة أضفتها أنت وهي لا تعمل الآن.",
+  "kind.insight.stopped_units": "خدمات مفعّلة لا تعمل",
 } as const;

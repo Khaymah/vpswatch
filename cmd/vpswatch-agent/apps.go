@@ -65,7 +65,7 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 	apps := analyze.Apps(analyze.AppsInput{
 		Now: now, Groups: snap.Groups, Stats: stats, Inventory: inv, Traffic: traffic,
 		Known: a.knownApps(ctx), HostMemTotalBytes: snap.Host.Mem.TotalBytes,
-		UnusedAfter: time.Duration(conf.Insights.UnusedAfterDays) * 24 * time.Hour,
+		UnusedAfter: time.Duration(conf.Insights.UnusedAfterDays) * 24 * time.Hour, BootAt: snap.Host.BootTime,
 	})
 	a.detectChanges(now, apps, snap)
 	recs := analyze.AppRecords(apps)

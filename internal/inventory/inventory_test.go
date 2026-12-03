@@ -97,6 +97,27 @@ func TestUnitsAndTimers_FromSystemctl(t *testing.T) {
 	}
 }
 
+func TestUnits_AddsInstalledAdminUnitsThatNeverStarted(t *testing.T) {
+	r := fakeRunner{
+		"systemctl list-units --type=service":      "nginx.service loaded active running nginx\n",
+		"systemctl list-unit-files --type=service": "nginx.service enabled enabled\nqueue.service enabled enabled\nlegacy.service disabled enabled\nfoo@.service enabled enabled\ndistro.service disabled enabled\nstatic.service static -\n",
+		"systemctl show --timestamp=unix -p Id,Description": "Id=nginx.service\nActiveState=active\nFragmentPath=/lib/systemd/system/nginx.service\n\n" +
+			"Id=queue.service\nActiveState=inactive\nUnitFileState=enabled\nFragmentPath=/etc/systemd/system/queue.service\nType=simple\nActiveEnterTimestamp=0\nInactiveEnterTimestamp=0\n\n" +
+			"Id=legacy.service\nActiveState=inactive\nUnitFileState=disabled\nFragmentPath=/etc/systemd/system/legacy.service\nType=simple\nInactiveEnterTimestamp=@1764500000\n\n" +
+			"Id=distro.service\nActiveState=inactive\nUnitFileState=disabled\nFragmentPath=/lib/systemd/system/distro.service\n",
+	}
+	units, err := Units(context.Background(), r)
+	if err != nil || len(units) != 3 {
+		t.Fatalf("units %+v %v", units, err)
+	}
+	if units[1].Name != "queue.service" || units[1].Type != "simple" || !units[1].StartedAt.IsZero() || units[1].UnitFileState != "enabled" {
+		t.Errorf("queue %+v", units[1])
+	}
+	if units[2].Name != "legacy.service" || !units[2].StoppedAt.Equal(time.Unix(1764500000, 0)) {
+		t.Errorf("legacy %+v", units[2])
+	}
+}
+
 func TestParseTimestamp_Formats(t *testing.T) {
 	if got := parseTimestamp("Thu 2026-12-03 08:00:00 UTC"); got.IsZero() {
 		t.Error("human format not parsed")

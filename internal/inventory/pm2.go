@@ -158,6 +158,10 @@ func PM2(fsys FS) []model.PM2App {
 		if len(apps) > maxPM2Apps {
 			apps = apps[:maxPM2Apps]
 		}
+		var daemonSeen time.Time
+		if fi, err := fsys.Stat(path.Join(h.dir, "pm2.pid")); err == nil {
+			daemonSeen = fi.ModTime()
+		}
 		daemonPID, ok := readPID(fsys, path.Join(h.dir, "pm2.pid"))
 		daemon := ok && ownedBy(fsys, daemonPID, h.uid)
 		pids := appPIDs(fsys, h)
@@ -177,8 +181,8 @@ func PM2(fsys FS) []model.PM2App {
 			out = append(out, model.PM2App{
 				Name: name, Owner: h.owner, Home: "/" + h.dir, Script: model.PlainText(a.Script, maxPM2Path), Cwd: model.PlainText(a.Cwd, maxPM2Path), Instances: n,
 				DaemonRunning: daemon, PIDs: pids[a.Name], Port: a.port(), Restarts: restarts,
-				LastOutputAt: lastWrite(fsys, a.OutLog, a.ErrLog),
-				ErrLog:       model.PlainText(a.ErrLog, maxPM2Path), OutLog: model.PlainText(a.OutLog, maxPM2Path), LogUID: h.uid,
+				LastOutputAt: lastWrite(fsys, a.OutLog, a.ErrLog), DaemonSeenAt: daemonSeen,
+				ErrLog: model.PlainText(a.ErrLog, maxPM2Path), OutLog: model.PlainText(a.OutLog, maxPM2Path), LogUID: h.uid,
 			})
 			if owners[name] == nil {
 				owners[name] = map[string]bool{}

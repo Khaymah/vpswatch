@@ -116,7 +116,7 @@ type settingsView struct {
 }
 
 var insightKinds = []string{
-	analyze.InsightBrokenSites, analyze.InsightStoppedApps, analyze.InsightFailedUnits, analyze.InsightUnusedApps, analyze.InsightDiskFilling,
+	analyze.InsightBrokenSites, analyze.InsightStoppedApps, analyze.InsightStoppedUnit, analyze.InsightFailedUnits, analyze.InsightUnusedApps, analyze.InsightDiskFilling,
 	analyze.InsightDiskWaste, analyze.InsightPressure, analyze.InsightNotifyFail, analyze.RuleMemoryLeak, analyze.RuleCPUSpin, analyze.RuleFDLeak,
 	analyze.RuleCrashLoop, analyze.RuleStarved, analyze.InsightSiteDown, analyze.InsightSiteDNS, analyze.InsightCertExpiring, analyze.InsightCertProblem,
 	analyze.InsightExposed, analyze.InsightSSHPassword, analyze.InsightSSHRoot, analyze.InsightSSHNewLogin, analyze.InsightUpdates, analyze.InsightEOL,

@@ -36,6 +36,9 @@ const (
 	ReasonPM2NoDaemon  = "pm2_daemon_down"
 	ReasonUnitFailed   = "unit_failed"
 	ReasonUpstreamDown = "upstream_down"
+	ReasonUnitDisabled = "unit_disabled"
+	ReasonUnitNotStart = "unit_not_started"
+	ReasonUnitStopped  = "unit_stopped"
 )
 
 type AppDomain struct {

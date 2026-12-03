@@ -17,6 +17,8 @@ type Unit struct {
 	StartedAt      time.Time `json:"started_at,omitempty"`
 	Result         string    `json:"result,omitempty"`
 	ExitStatus     int       `json:"exit_status,omitempty"`
+	Type           string    `json:"type,omitempty"`
+	StoppedAt      time.Time `json:"stopped_at,omitempty"`
 }
 
 type Timer struct {
@@ -46,6 +48,7 @@ type PM2App struct {
 	Port          uint16    `json:"port,omitempty"`
 	Restarts      int       `json:"restarts"`
 	LastOutputAt  time.Time `json:"last_output_at"`
+	DaemonSeenAt  time.Time `json:"daemon_seen_at,omitempty"`
 	NameShared    bool      `json:"name_shared,omitempty"`
 	ErrLog        string    `json:"-"`
 	OutLog        string    `json:"-"`

@@ -9,7 +9,38 @@ import (
 	"github.com/Khaymah/vpswatch/internal/model"
 )
 
-const showBatch = 64
+const (
+	showBatch     = 64
+	maxUnitFiles  = 128
+	adminUnitsDir = "/etc/systemd/system/"
+)
+
+func installedUnitNames(ctx context.Context, r Runner, loaded []string) []string {
+	out, err := r.Run(ctx, "systemctl", "list-unit-files", "--type=service", "--no-legend", "--no-pager", "--plain")
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, n := range loaded {
+		seen[n] = true
+	}
+	var names []string
+	for _, line := range strings.Split(string(out), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 || !strings.HasSuffix(f[0], ".service") || strings.Contains(f[0], "@.") || seen[f[0]] {
+			continue
+		}
+		if f[1] != "enabled" && f[1] != "disabled" {
+			continue
+		}
+		seen[f[0]] = true
+		names = append(names, f[0])
+		if len(names) == maxUnitFiles {
+			break
+		}
+	}
+	return names
+}
 
 func listUnitNames(ctx context.Context, r Runner, typ string) ([]string, error) {
 	out, err := r.Run(ctx, "systemctl", "list-units", "--type="+typ, "--all", "--no-legend", "--no-pager", "--plain")
@@ -84,9 +115,17 @@ func Units(ctx context.Context, r Runner) ([]model.Unit, error) {
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
-	rows, err := showUnits(ctx, r, names, "Id,Description,ActiveState,SubState,UnitFileState,NRestarts,MainPID,MemoryMax,WorkingDirectory,User,FragmentPath,ActiveEnterTimestamp,Result,ExecMainStatus")
+	loaded := map[string]bool{}
+	for _, n := range names {
+		loaded[n] = true
+	}
+	names = append(names, installedUnitNames(ctx, r, names)...)
+	rows, err := showUnits(ctx, r, names, "Id,Description,ActiveState,SubState,UnitFileState,NRestarts,MainPID,MemoryMax,WorkingDirectory,User,FragmentPath,ActiveEnterTimestamp,Result,ExecMainStatus,Type,InactiveEnterTimestamp")
 	units := make([]model.Unit, 0, len(rows))
 	for _, m := range rows {
+		if !loaded[m["Id"]] && !strings.HasPrefix(m["FragmentPath"], adminUnitsDir) {
+			continue
+		}
 		u := model.Unit{
 			Name:          m["Id"],
 			Description:   m["Description"],
@@ -98,6 +137,8 @@ func Units(ctx context.Context, r Runner) ([]model.Unit, error) {
 			FragmentPath:  m["FragmentPath"],
 			StartedAt:     parseTimestamp(m["ActiveEnterTimestamp"]),
 			Result:        m["Result"],
+			Type:          m["Type"],
+			StoppedAt:     parseTimestamp(m["InactiveEnterTimestamp"]),
 		}
 		u.NRestarts, _ = strconv.Atoi(m["NRestarts"])
 		u.ExitStatus, _ = strconv.Atoi(m["ExecMainStatus"])

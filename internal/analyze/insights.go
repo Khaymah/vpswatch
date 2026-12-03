@@ -12,6 +12,7 @@ import (
 const (
 	InsightBrokenSites = "broken_sites"
 	InsightStoppedApps = "stopped_apps"
+	InsightStoppedUnit = "stopped_units"
 	InsightFailedUnits = "failed_units"
 	InsightUnusedApps  = "unused_apps"
 	InsightDiskFilling = "disk_filling"
@@ -62,6 +63,7 @@ func Insights(in InsightsInput) []model.Insight {
 	}
 	add(brokenSites(in))
 	add(stoppedApps(in))
+	add(stoppedUnits(in))
 	add(failedUnits(in))
 	add(unusedApps(in))
 	add(diskFilling(in))
@@ -157,6 +159,9 @@ func stoppedApps(in InsightsInput) (model.Insight, bool) {
 		detail := join(model.Text{AR: "متوقف", EN: "stopped"}, sinceText(in.Now, a.StateSince, a.SinceExact), " ", " ")
 		if a.StateReason == model.ReasonPM2NoDaemon {
 			detail = model.Text{AR: "محفوظ في pm2 لكن pm2 نفسه لا يعمل لهذا المستخدم", EN: "saved in pm2 but the pm2 daemon of this user is not running"}
+			if a.StateDetail.AR != "" {
+				detail = a.StateDetail
+			}
 		}
 		if len(a.Domains) > 0 {
 			detail = join(detail, model.Text{AR: "وله موقع: " + a.Domains[0].Name, EN: "and it has a site: " + a.Domains[0].Name}, "، ", ", ")
@@ -186,6 +191,42 @@ func stoppedApps(in InsightsInput) (model.Insight, bool) {
 	i.Action = model.Text{
 		AR: "ادخل بحساب المستخدم صاحب التطبيق، ثم شغّل ما تحتاجه بالأمر الأول، واحذف ما انتهى استخدامه بالأمر الثاني حتى تبقى القائمة واضحة.",
 		EN: "Log in as the user that owns the app, then restart the ones you need with the first command; delete retired ones with the second so the list stays clean.",
+	}
+	return i, true
+}
+
+func stoppedUnits(in InsightsInput) (model.Insight, bool) {
+	i := model.Insight{Kind: InsightStoppedUnit, Severity: model.SeverityInfo, Confidence: 0.8}
+	for _, a := range in.Apps {
+		if a.Kind != model.AppKindSystemd || a.State != model.AppStopped || a.StateReason == model.ReasonUnitDisabled {
+			continue
+		}
+		detail := a.StateDetail
+		if len(a.Domains) > 0 {
+			detail = join(detail, model.Text{AR: "ولها موقع: " + a.Domains[0].Name, EN: "and it has a site: " + a.Domains[0].Name}, "، ", ", ")
+			i.Severity = model.SeverityWarning
+		}
+		i.Items = append(i.Items, model.InsightItem{Subject: a.Name, AppID: a.ID, Detail: detail, Since: a.StateSince})
+		if arg, ok := shellArg(a.Name); ok && len(i.Commands) < 6 {
+			i.Commands = append(i.Commands, "systemctl status "+arg+" --no-pager", "sudo systemctl start "+arg)
+		}
+		i.Since = earliest(i.Since, a.StateSince)
+	}
+	n := len(i.Items)
+	if n == 0 {
+		return i, false
+	}
+	i.Title = model.Text{
+		AR: arCount(n, "خدمة واحدة أضفتها لا تعمل", "خدمتان أضفتهما لا تعملان", "خدمات أضفتها لا تعمل", "خدمة أضفتها لا تعمل"),
+		EN: fmt.Sprintf("%d service(s) you added are not running", n),
+	}
+	i.Why = model.Text{
+		AR: "هذه خدمات عرّفتها أنت في النظام، وهي مفعّلة لكنها لا تعمل الآن ولم تفشل. قد يكون أحد أوقفها، أو لم تبدأ بعد إعادة تشغيل السيرفر.",
+		EN: "These are services you defined yourself. They are enabled but not running, and they did not fail. Someone may have stopped them, or they did not start after the server restarted.",
+	}
+	i.Action = model.Text{
+		AR: "انظر حالة كل خدمة بالأمر الأول، ثم شغّلها بالأمر الثاني إن كنت تحتاجها. وإن انتهى استخدامها فعطّلها حتى لا تظهر هنا.",
+		EN: "Check each service with the first command, then start it with the second if you still need it. If it is retired, disable it so it no longer shows here.",
 	}
 	return i, true
 }

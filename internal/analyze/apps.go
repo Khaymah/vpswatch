@@ -23,7 +23,10 @@ type AppsInput struct {
 	Known             map[string]model.AppRecord
 	HostMemTotalBytes uint64
 	UnusedAfter       time.Duration
+	BootAt            time.Time
 }
+
+const adminUnitsDir = "/etc/systemd/system/"
 
 var systemUnits = []string{
 	"systemd-", "ssh", "cron", "dbus", "polkit", "rsyslog", "snapd", "getty@", "serial-getty@", "user@", "networkd-dispatcher",
@@ -141,6 +144,12 @@ func (b *appBuilder) fromPM2() {
 			a.State, a.StateReason = model.AppStopped, model.ReasonPM2Stopped
 		default:
 			a.State, a.StateReason = model.AppStopped, model.ReasonPM2NoDaemon
+			if !b.in.BootAt.IsZero() && !p.DaemonSeenAt.IsZero() && p.DaemonSeenAt.Before(b.in.BootAt) {
+				a.StateDetail = model.Text{
+					AR: "لم يعمل pm2 منذ إعادة تشغيل السيرفر، والأرجح أن تشغيله التلقائي (pm2 startup) غير مضبوط",
+					EN: "pm2 has not run since the server restarted; its autostart (pm2 startup) is probably not set up",
+				}
+			}
 		}
 	}
 }
@@ -166,6 +175,20 @@ func (b *appBuilder) fromUnits() {
 			continue
 		}
 		b.add(model.App{ID: "unit:" + u.Name, Name: strings.TrimSuffix(u.Name, ".service"), Kind: model.AppKindSystemd, Owner: u.User, Dir: u.WorkingDir, Restarts: u.NRestarts, State: model.AppFailed, StateReason: model.ReasonUnitFailed, StateDetail: unitFailure(u), System: isSystemUnit(u.Name)})
+	}
+	timed := map[string]bool{}
+	for _, t := range b.in.Inventory.Timers {
+		timed[t.Activates] = true
+	}
+	for _, u := range b.in.Inventory.Units {
+		if u.ActiveState != "inactive" || u.Type == "oneshot" || timed[u.Name] || isSystemUnit(u.Name) || !strings.HasPrefix(u.FragmentPath, adminUnitsDir) {
+			continue
+		}
+		if _, ok := b.apps["unit:"+u.Name]; ok {
+			continue
+		}
+		reason, detail := unitStop(u)
+		b.add(model.App{ID: "unit:" + u.Name, Name: strings.TrimSuffix(u.Name, ".service"), Kind: model.AppKindSystemd, Owner: u.User, Dir: u.WorkingDir, Restarts: u.NRestarts, State: model.AppStopped, StateReason: reason, StateDetail: detail})
 	}
 }
 
