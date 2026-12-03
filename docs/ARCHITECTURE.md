@@ -3,8 +3,10 @@
 > **English summary:** vpswatch is a report-only analyzer for a single Linux VPS. A systemd agent
 > collects `/proc`, cgroup v2 and PSI data, records CPU spike incidents and per-service memory
 > breakdowns, and judges each service. An unprivileged web process serves a React dashboard over a
-> unix socket, reachable only through an SSH tunnel opened by `vpswatch open` with a one-time
-> launch token (ADR-0001). It never changes the host.
+> unix socket, reachable by default only through an SSH tunnel opened by `vpswatch open` with a
+> one-time launch token (ADR-0001). Optional `proxy`, `private` and `direct` modes add one guarded
+> TCP listener, always entered with a one-time token from `vpswatch login` (ADR-0002). It never
+> changes the host.
 
 ## الهدف
 
@@ -42,15 +44,33 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 | `vpswatch web` | السيرفر، systemd | user عادي، بيقرا من `agent.sock` بس | الـ API والـ UI والـ sessions |
 | `vpswatch open` | اللابتوب (Windows / macOS / Linux) | — | بيفتح الـ tunnel، ويطلب launch token، ويفتح المتصفح |
 
-## الوصول والحماية (ADR-0001)
+## الوصول والحماية (ADR-0001 و ADR-0002)
 
-1. **مفيش TCP port على السيرفر.** ‏`vpswatch web` بيسمع على unix socket بس.
+الـ default هو mode ‏`ssh` (ADR-0001)، والنقط من 1 لـ 6 تحت تخصه. ADR-0002 بيضيف modes اختيارية بـ listener واحد جنب الـ unix socket، وتفاصيلها في القسم اللي بعد النقط.
+
+1. **مفيش TCP port على السيرفر** في الـ default. ‏`vpswatch web` بيسمع على unix socket بس.
 2. `vpswatch open` بيفتح SSH tunnel من port عشوائي على اللابتوب لـ `web.sock`، وبيشغّل عبر SSH ‏`vpswatch launch --port <port>` اللي بيكلم `launch.sock` ويطلب **launch token**: ‏128-bit، صالح 60 ثانية، ويتستخدم مرة واحدة، ومربوط بالـ Host ‏`127.0.0.1:<port>`. الـ connection بتفضل مفتوحة، ولما تتقفل كل الـ sessions بتاعتها بتتلغي.
    - **Fallback ‏`--stdio`:** لو الـ OpenSSH client مش بيدعم forwarding لـ unix socket (أو الـ forward فشل)، كل TCP connection على اللابتوب بتتوصّل بـ `ssh host vpswatch bridge` اللي بيوصّل stdin/stdout بـ `web.sock`.
 3. المتصفح بيفتح على `http://127.0.0.1:<port>/?t=<token>`، والـ token بيتبدّل بـ session cookie (HttpOnly و SameSite=Strict) ويتحرق.
 4. Host header allowlist علشان DNS rebinding. والـ session بتموت مع الـ tunnel، أو بعد 15 دقيقة idle.
 5. ‏API read-only. ‏Redaction للـ secrets في الـ cmdlines (`-p…`, `--password=`, `--token=`, `*_KEY=`). ومحتوى `.env` عمره ما يتقري، الـ metadata بس.
 6. الـ SPA بيتبني ويتعمله embed جوه الـ binary. مفيش CDN ولا third-party scripts، والـ CSP بيمنع أي مصدر خارجي.
+
+### الـ modes (ADR-0002)
+
+الـ mode بيتحدد من الـ config (`Web.Mode()`)، مش من flag منفصل.
+
+| Mode | الـ config | الـ TLS |
+|---|---|---|
+| `ssh` (default) | `web.listen` فاضي. مفيش TCP | SSH |
+| `proxy` | `web.listen` على loopback (مثلاً `127.0.0.1:8787`) و `web.public_url` | الـ reverse proxy |
+| `private` | `web.listen` على IP بتاع VPN، و `web.allow_plain_http: true` | WireGuard أو Tailscale |
+| `direct` | `web.listen: ":443"` و `web.tls.acme_domain` أو `cert_file`/`key_file` | vpswatch نفسه |
+
+- **Guardrails:** الـ config بيفشل في `validate()` (يعني الـ web process مش بيبدأ) لو `web.listen` من غير `web.public_url` صالح، أو الـ listen على عنوان غير loopback من غير TLS ومن غير `allow_plain_http`، أو `web.tls` متضارب (`acme_domain` مع الملفات، أو cert من غير key)، أو `acme_domain` مع port غير 443 أو host مختلف عن `public_url`. الـ host بتاع `public_url` هو الـ Host الوحيد المسموح. ‏`X-Forwarded-*` بيتقري بس من `web.trusted_proxies`.
+- **الدخول:** ‏`vpswatch login` (لازم تكون في group ‏`vpswatch`) بيكلم `launch.sock` وبيطبع `<public_url>/?t=<token>`. الـ token ‏128-bit، صالح `web.login_ttl` (10 دقايق)، ويتستخدم مرة واحدة. بيتبدّل بـ cookie اسمه `__Host-vpswatch` ‏(Secure و HttpOnly و SameSite=Strict). الـ session بتنتهي بعد `web.remote_session_idle` (ساعة) أو `web.session_max` (12 ساعة). ‏`vpswatch sessions` بيعرضها و `vpswatch sessions revoke` بيلغيها كلها. الـ login الفاشل بيتسجّل والـ exchange عليه rate limit.
+- **على systemd:** الـ modes غير `ssh` محتاجة drop-in بيشيل `PrivateNetwork=yes` (`deploy/systemd/web-remote.conf`، و `web-direct.conf` للـ `direct` وفيه `CAP_NET_BIND_SERVICE`).
+- **ممنوع:** أي listener تاني، وأي write في الـ API، وأي password متخزّن.
 
 ## مسؤولية كل package
 
@@ -187,6 +207,14 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | Config | `gopkg.in/yaml.v3` | الـ path من `VPSWATCH_CONFIG` أو `/etc/vpswatch/config.yaml` |
 | File watch | ‏`syscall` inotify | من غير dependency، و fanotify محتاج `CAP_SYS_ADMIN` |
 | Telegram | ‏`net/http` | الـ credential بيتقري من `alerts.telegram.credential_file` (لازم يكون مش readable لـ others)، والـ `api_url` لازم https. الـ credential عمره ما بيظهر في الـ errors، والـ `chat_id` بيتعمله mask في `/api/config`. الـ critical بيعدّي الـ hourly cap بس مش الـ cooldown |
+
+## التوزيع
+
+- **Release CI** (`.github/workflows/release.yml`) بيشتغل على أي tag ‏`v*`: بيشغّل `make test` و `make ui` و `make ui-test`، وبعدين `scripts/dist.sh` بيطلّع `vpswatch_<ver>_linux_<arch>.tar.gz` (الـ agent والـ CLI ومعاهم `deploy/`) و `vpswatch-cli_<ver>_<os>_<arch>` للابتوب (‏`.zip` على Windows)، و nfpm بيطلّع `.deb` و `.rpm`. بعد كده `checksums.txt` بيتوقّع بـ cosign keyless (`checksums.txt.sigstore.json`) وكله بيتنشر في GitHub Release.
+- **`install.sh`** (`deploy/install.sh`) بيتنشر كـ asset في الـ release. بيعرف الـ arch والـ init (systemd أو OpenRC)، وبينزّل الـ tarball ويتأكد من الـ checksum، وبيثبّت الـ binaries والـ units. لو `/etc/vpswatch/config.yaml` موجود بيسيبه زي ما هو.
+- **الحزم** (`deploy/pkg/nfpm.yaml`): الـ binaries في `/usr/bin`، والـ units في `/usr/lib/systemd/system`، والـ drop-ins في `/usr/share/vpswatch/systemd/`، والـ config بـ `noreplace`. الـ `postinstall.sh` بيعمل الـ user والـ group ويشغّل الـ services. مفيش OpenRC في الحزم.
+- **الـ image** (`Dockerfile`): distroless static، بتتبني لـ amd64 و arm64 وبتتنشر على `ghcr.io/khaymah/vpswatch` بـ tag للـ version و `latest`. الـ entrypoint هو `vpswatch-agent`. الـ compose في `deploy/docker/` بيشغّل الـ web في service تاني بـ mode ‏`proxy`. الـ inventory مش شغال جوه container.
+- **`vpswatch update`** بيقارن آخر release بالـ version الحالي وبيطبع أمر الترقية بس. مبيثبّتش حاجة.
 
 ## المراحل
 

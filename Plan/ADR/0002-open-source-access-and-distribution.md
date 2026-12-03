@@ -36,16 +36,16 @@
 - ‏`vpswatch login` على السيرفر (لازم تكون في group ‏`vpswatch`) بيكلم `launch.sock` وبيطبع رابط: `https://vps.example.com/?t=<token>`.
 - الـ token: ‏128-bit، صالح **10 دقايق** (`web.login_ttl`)، ويتستخدم **مرة واحدة**، وبيتخزّن في الرام كـ hash.
 - بيتبدّل بـ session cookie: ‏`__Host-vpswatch` (Secure و HttpOnly و SameSite=Strict). الـ session: ‏idle 1h و absolute 12h، وكلاهما configurable.
-- ‏`vpswatch sessions` بيعرض الـ sessions، و `vpswatch sessions revoke --all` بيلغيها.
+- ‏`vpswatch sessions` بيعرض الـ sessions، و `vpswatch sessions revoke` بيلغيها.
 - مفيش passwords متخزّنة، ومفيش login form ينفع يتعمل عليه brute force. الـ exchange endpoint عليه rate limit (10 لكل IP في الدقيقة) وكل محاولة فاشلة بتتسجّل.
 - ‏`vpswatch open` (الـ SSH mode) شغّال زي ما هو.
 
 ### 3. التثبيت والتوزيع
 
-- **Release CI** (GitHub Actions على `v*` tags): الـ UI بـ bun، و GoReleaser بيطلّع binaries لـ linux amd64/arm64 (الـ agent والـ CLI) وللابتوب (darwin و windows و linux)، و `.deb`/`.rpm` بـ nfpm، و image على `ghcr.io`، و `checksums.txt` موقّع بـ cosign keyless.
+- **Release CI** (GitHub Actions على `v*` tags): الـ UI بـ bun، و `scripts/dist.sh` (`make dist`) بيطلّع archives لـ linux amd64/arm64 (الـ agent والـ CLI) وللابتوب (darwin و windows و linux)، و `.deb`/`.rpm` بـ nfpm، و image على `ghcr.io`، و `checksums.txt` موقّع بـ cosign keyless. اخترنا `dist.sh` بدل GoReleaser علشان الـ build يبقى قابل للتشغيل محلياً من غير أداة إضافية.
 - **‏`install.sh`:** بيعرف الـ distro والـ arch والـ init (systemd، أو OpenRC لـ Alpine)، وبينزّل الـ tarball، وبيتأكد من الـ checksum، وبيثبّت. وفيه flags للـ modes: `--mode proxy --public-url …`.
-- **‏`vpswatch update`:** بيجيب آخر release ويتأكد من الـ checksum ويبدّل الـ binaries ويعمل restart للـ services.
-- **Docker:** استثناء موثّق من قاعدة "ممنوع Docker"، علشان توزيع الـ open source بس. التشغيل بـ `--pid=host` و `-v /proc:/host/proc:ro` و `-v /sys/fs/cgroup:/host/sys/fs/cgroup:ro` و `proc_root: /host`. الـ deployment الافتراضي والموصى بيه هو الـ binary مع systemd.
+- **‏`vpswatch update`:** بيقارن الـ version بآخر release ويطبع أمر الترقية (إعادة تشغيل `install.sh`، وده بيحافظ على الـ config). الأداة مش بتبدّل نفسها ولا بتعمل restart لأي service من جوه الـ binary، علشان تفضل report-only.
+- **Docker:** استثناء موثّق من قاعدة "ممنوع Docker"، علشان توزيع الـ open source بس. التشغيل بـ `pid: host` و `-v /:/host:ro,rslave` و `proc_root: /host` (`deploy/docker/compose.yaml`)، والـ inventory عن طريق `systemctl` مش متاح جوه الـ container. الـ deployment الافتراضي والموصى بيه هو الـ binary مع systemd.
 
 ### 4. الـ open source
 

@@ -1,76 +1,273 @@
 # vpswatch
 
-> **English summary:** a lightweight, report-only monitor and analyzer for a single Linux VPS with
-> a web UI reached only over SSH: CPU spike forensics, per-service memory attribution, service
-> inventory and verdicts, file audit, change watch and Telegram alerts. Build with
-> `make build-linux`; requires cgroup v2 and kernel 4.20+.
+[English](README.en.md)
 
-أداة خفيفة لمراقبة وتحليل VPS واحد، وليها web UI بتتفتح من اللابتوب عبر SSH بس (مفيش port مفتوح على السيرفر).
+أداة مراقبة وتحليل لـ VPS لينكس واحد. بتقولك مين عمل الـ CPU spike، ومين ماسك الرام فعلاً، وإيه اللي شغال ومحدش بيستخدمه، والملفات تبع مين. الـ dashboard بيتفتح من اللابتوب عبر SSH من غير ما تفتح أي port على السيرفر، وفيه modes تانية للـ reverse proxy و VPN و HTTPS مباشر.
 
-- **Spike forensics:** لما الـ CPU ينط من 20% لـ 80%، الأداة بتسجّل أنهي خدمة السبب، وإيه الـ processes اللي بدأت، وهل كان شغل حقيقي ولا disk wait ولا hypervisor steal.
+**الأداة report وتوصيات فقط.** عمرها ما بتعمل kill ولا renice ولا restart ولا delete لأي حاجة على السيرفر.
+
+الـ screenshots هتبقى في `docs/screenshots/` (لسه مفيش صور).
+
+## بتعمل إيه
+
+- **Spike forensics:** لما الـ CPU ينط، بتسجّل `Incident` فيه الخدمة السبب والـ processes اللي بدأت، وهل السبب شغل حقيقي ولا disk wait (iowait) ولا hypervisor steal.
 - **Memory attribution:** الرام لكل خدمة متقسمة بين اللي ماسكاه فعلاً (anon) والـ page cache القابل للتحرير و tmpfs/shm والـ kernel والـ swap.
-- **Service inventory:** ‏systemd units و timers و cron و pm2 و ports و nginx vhosts، وأنهي منهم مستخدم فعلاً (Active / Idle / Orphan / Dead)، و findings زي memory leak و crash loop.
-- **File audit:** كل directory تبع أنهي خدمة، وإيه اللي بيكبر، وإيه اللي محدش بيلمسه، والـ waste (logs من غير rotation، backups، node_modules، ملفات ممسوحة لسه مفتوحة، duplicates).
-- **Events + alerts:** تغييرات `/etc` و `/var/www` و cron، والـ incidents والـ findings والـ units اللي وقعت، و Telegram alerts بـ rate limit.
+- **Services:** ‏systemd units و timers و cron و pm2 و ports و nginx vhosts، وحكم على كل خدمة (Active / Idle / Orphan / Dead)، و findings زي memory leak و crash loop.
+- **File audit:** كل directory تبع أنهي خدمة، وإيه اللي بيكبر، وإيه اللي محدش بيلمسه، والـ waste (logs من غير rotation، backups، `node_modules`، ملفات ممسوحة لسه مفتوحة، duplicates). محتوى الملفات عمره ما بيتقري.
+- **Events + Telegram:** تغييرات `/etc` و `/var/www` و cron، والـ incidents والـ findings والـ units اللي وقعت، و Telegram alerts بـ cooldown وحد أقصى في الساعة.
+- **Dashboard:** صفحات Dashboard و CPU Forensics و Memory و Services و System Health و File Audit و Events و Settings (قراءة فقط).
 
-الأداة report وتوصيات فقط، عمرها ما بتغيّر حاجة على السيرفر.
+## المتطلبات
 
-## الحالة
-
-‏Phases 1 و 2 و 3 متنفذين ومتختبرين محلياً؛ لسه محتاجين تجربة على VPS حقيقي. التفاصيل في [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## الـ Build
-
-محتاج Go 1.24 أو أحدث.
-
-```bash
-make build-linux
-```
-
-الـ binaries بتطلع في `bin/linux-amd64/` و `bin/linux-arm64/`: ‏`vpswatch-agent` (الـ daemon) و `vpswatch` (‏`web` على السيرفر و `open` على اللابتوب).
-
-## متطلبات السيرفر
-
-- ‏Linux عليه cgroup v2 (الـ default في systemd من حوالي 2021). اتأكد بالأمر ده، والمفروض يطلع `cgroup2fs`:
+- Linux على السيرفر، بـ systemd أو OpenRC (Alpine).
+- cgroup v2. اتأكد إن الأمر ده بيطلّع `cgroup2fs`:
 
 ```bash
 stat -fc %T /sys/fs/cgroup
 ```
 
-- ‏Kernel 4.20 أو أحدث علشان PSI (`/proc/pressure`).
+- Kernel 4.20 أو أحدث علشان PSI (`/proc/pressure`). من غيره الـ pressure بيفضل صفر.
+- معمارية amd64 أو arm64.
 
-## التثبيت على السيرفر
+## التثبيت
+
+### 1. سكربت واحد (الموصى بيه)
+
+بيعرف الـ arch والـ init، وبينزّل الـ tarball، وبيتأكد من الـ checksum قبل ما يثبّت.
 
 ```bash
-make ui build-linux
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
+```
+
+ده الـ mode الـ default (`ssh`): مفيش أي port مفتوح. لباقي الـ modes مرّر الـ flags بعد `-s --`:
+
+```bash
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode proxy --public-url https://vps.example.com
 ```
 
 ```bash
-ssh user@vps mkdir -p /tmp/vpswatch
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode private --listen 100.64.1.2:8787
 ```
 
 ```bash
-scp -r bin deploy user@vps:/tmp/vpswatch/
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode direct --public-url https://vps.example.com --acme-email you@example.com
+```
+
+الـ flags الكاملة: `--mode ssh|proxy|private|direct` و `--public-url` و `--listen HOST:PORT` و `--acme-email` و `--version vX.Y.Z`.
+
+- الـ installer بيكتب قيم الـ mode في `/etc/vpswatch/config.yaml` لو الملف جديد بس. لو الملف موجود، بيطبع note وما بيغيّرش حاجة، وانت اللي تظبط `web.listen` و `web.public_url` بإيدك.
+- لو شغّلته بـ `sudo` من user عادي، بيضيف الـ user ده لـ group ‏`vpswatch`. اعمل logout وlogin علشان يتطبّق.
+- على systemd، الـ modes التانية غير `ssh` بتاخد drop-in في `/etc/systemd/system/vpswatch-web.service.d/remote.conf` بيشيل `PrivateNetwork=yes`.
+
+### 2. ‏`.deb` أو `.rpm`
+
+نزّل الحزمة المناسبة من صفحة الـ release (`https://github.com/Khaymah/vpswatch/releases/latest`) وثبّتها (الأوامر دي untested):
+
+```bash
+sudo apt install ./vpswatch_*.deb
 ```
 
 ```bash
-ssh user@vps sudo sh /tmp/vpswatch/deploy/install.sh
+sudo dnf install ./vpswatch-*.rpm
 ```
 
-الـ config في `/etc/vpswatch/config.yaml` (مثال في `deploy/config.example.yaml`). علشان Telegram alerts: حط الـ bot credential في `/etc/vpswatch/telegram.secret` (‏`0640 root:vpswatch`)، وفعّل `alerts.telegram` مع `chat_id`.
+الحزمة بتثبّت الـ binaries في `/usr/bin` وتشغّل الـ services. الـ mode الـ default هو `ssh`. للـ modes التانية:
 
-## الفتح من اللابتوب
+1. عدّل `web.listen` و `web.public_url` (والـ `web.tls` لو `direct`) في `/etc/vpswatch/config.yaml`.
+2. انسخ الـ drop-in من `/usr/share/vpswatch/systemd/`. استخدم `web-remote.conf` للـ `proxy` و `private`، و `web-direct.conf` للـ `direct` (بيضيف `CAP_NET_BIND_SERVICE` علشان port 443):
 
 ```bash
-vpswatch open user@vps
+sudo install -D -m 0644 /usr/share/vpswatch/systemd/web-remote.conf /etc/systemd/system/vpswatch-web.service.d/remote.conf
 ```
 
-بيفتح SSH tunnel على port عشوائي ويفتح المتصفح. لو الـ SSH client مش بيدعم unix socket forwarding، استخدم `--stdio`.
+```bash
+sudo systemctl daemon-reload && sudo systemctl restart vpswatch-web
+```
+
+الحزمة بتدعم systemd بس. على OpenRC استخدم السكربت.
+
+### 3. Docker compose
+
+استثناء موثّق للمستخدمين اللي عايزينه. الـ deployment الموصى بيه هو الـ binary مع systemd.
+
+الـ agent محتاج يشوف الـ host كله، فالـ compose بيشغّله بـ `pid: host` ويعمل mount لـ `/` على `/host` بـ `ro`، و `proc_root: /host` في الـ config. الـ web بيشتغل في container تاني بـ mode `proxy`: بيسمع على `127.0.0.1:8787` في الـ host، وانت اللي بتحط قدامه reverse proxy بـ TLS.
+
+الـ `compose.yaml` و `config.yaml` موجودين في `deploy/docker/` جوه الـ tarball (أو الـ repo). حطهم جنب بعض، وعدّل `web.public_url` و `web.trusted_proxies` في `config.yaml`، وبعدين:
+
+```bash
+docker compose up -d
+```
+
+الـ login:
+
+```bash
+docker compose exec web vpswatch login
+```
+
+حدود لازم تعرفها:
+
+- الـ inventory (systemd units و timers) **مش متاح** جوه container، لأن `systemctl` مش شايف systemd بتاع الـ host.
+- الأرقام ممكن تبقى أقل دقة (الـ cgroup paths والـ mount namespace).
+- الـ image بتتنشر على `ghcr.io/khaymah/vpswatch` بـ tags للـ version و `latest`.
+
+### 4. يدوي من الـ tarball
+
+نزّل `vpswatch_<ver>_linux_<arch>.tar.gz` و `checksums.txt` من الـ release. اتأكد من الـ checksum (راجع "التحقق من الـ releases") وبعدين:
+
+```bash
+tar -xzf vpswatch_<ver>_linux_<arch>.tar.gz
+```
+
+```bash
+sudo sh vpswatch_<ver>_linux_<arch>/deploy/install.sh
+```
+
+السكربت لما بيلاقي الـ binaries جنبه بيثبّتها من غير ما ينزّل حاجة. فيه كمان `VPSWATCH_INIT=systemd|openrc` لو عايز تفرض الـ init، و `BIN_DIR` (الـ default ‏`/usr/local/bin`).
+
+لو مفيش systemd ولا OpenRC، شغّل `vpswatch-agent` و `vpswatch web` بنفسك. الـ config من `--config` أو `VPSWATCH_CONFIG`، والـ default هو `/etc/vpswatch/config.yaml`.
+
+## الوصول للـ dashboard
+
+مفيش login form ولا passwords. الدخول دايماً بـ token لمرة واحدة.
+
+| Mode | الـ config | الـ TLS | مناسب لـ |
+|---|---|---|---|
+| `ssh` (default) | مفيش `web.listen`. مفيش TCP port خالص | SSH | اللابتوب بس |
+| `proxy` | `web.listen: "127.0.0.1:8787"` و `web.public_url: "https://vps.example.com"` و `web.trusted_proxies: [...]` | الـ reverse proxy (nginx أو Caddy أو Cloudflare Tunnel) | موقع عام ورا proxy |
+| `private` | `web.listen: "100.64.1.2:8787"` و `web.public_url: "http://100.64.1.2:8787"` و `web.allow_plain_http: true` | WireGuard أو Tailscale | شبكة خاصة |
+| `direct` | `web.listen: ":443"` و `web.public_url: "https://vps.example.com"` و `web.tls.acme_domain` (+ `acme_email`) أو `web.tls.cert_file` و `web.tls.key_file` | vpswatch نفسه (Let's Encrypt أو ملفات) | من غير proxy |
+
+الـ web process **يرفض يبدأ** لو:
+
+- `web.listen` متحدد و `web.public_url` ناقص أو مش `http(s)://host[:port]` من غير path. الـ host بتاعه هو الـ Host الوحيد المسموح (حماية من DNS rebinding).
+- الـ listen على عنوان غير loopback من غير TLS، إلا لو كتبت `web.allow_plain_http: true` صراحة (لـ Tailscale مثلاً).
+- `web.tls` فيه `acme_domain` مع `cert_file`/`key_file` مع بعض، أو `cert_file` من غير `key_file`.
+- `web.tls` متحدد و `public_url` مش `https`.
+- `acme_domain` مع `listen` على غير port 443، أو host الـ `public_url` مش نفس `acme_domain`.
+- `login_ttl` برّه من 30s لـ 1h، أو `session_max` أصغر من `session_idle` أو `remote_session_idle`.
+
+وفيه: ‏`X-Forwarded-*` بيتقري بس لو الـ peer في `web.trusted_proxies` (IPs أو CIDRs). الـ exchange endpoint عليه rate limit.
+
+### الـ login في الـ remote modes
+
+على السيرفر (لازم تكون في group ‏`vpswatch`):
+
+```bash
+vpswatch login
+```
+
+بيطبع رابط زي `https://vps.example.com/?t=<token>`. الـ token صالح 10 دقايق (`web.login_ttl`) ويتستخدم مرة واحدة، والمتصفح بيبدّله بـ session cookie ‏(`__Host-vpswatch`, Secure, HttpOnly, SameSite=Strict). الـ session بتقفل بعد ساعة idle (`web.remote_session_idle`) أو 12 ساعة إجمالاً (`web.session_max`).
+
+لو `web.listen` فاضي، الأمر بيرفض ويقولك تستخدم `vpswatch open`.
+
+```bash
+vpswatch sessions
+```
+
+بيعرض الـ sessions (ID و KIND و HOST و STARTED و LAST SEEN).
+
+```bash
+vpswatch sessions revoke
+```
+
+بيلغي كل الـ sessions.
+
+### من اللابتوب عبر SSH (الـ mode الـ default)
+
+نزّل الـ CLI للابتوب من صفحة الـ release: `vpswatch-cli_<ver>_<os>_<arch>` حيث `<os>` هو `linux` أو `darwin` أو `windows`، و `<arch>` هو `amd64` أو `arm64`. الامتداد `.tar.gz` (و `.zip` على Windows). فيه binary واحد اسمه `vpswatch`.
+
+```bash
+vpswatch open user@host
+```
+
+بيفتح SSH tunnel من port عشوائي على `127.0.0.1` للـ socket اللي على السيرفر، ويطلب launch token (صالح 60 ثانية ولمرة واحدة)، ويفتح المتصفح. لما تقفل الأمر (Ctrl+C) الـ session بتموت.
+
+Flags (قبل الـ host): ‏`--ssh <binary>` و `--remote-cmd <path>` و `--remote-socket <path>` و `--stdio` و `--no-browser`. أي حاجة بعد `--` بتتمرّر لـ `ssh`. لو الـ OpenSSH client مش بيدعم forwarding لـ unix socket (غالباً على Windows)، استخدم `--stdio`:
+
+```bash
+vpswatch open --stdio user@host
+```
+
+**بديل من غير ما تنزّل حاجة على اللابتوب:** OpenSSH عادي بس. الأمر بيطبع سطر `token <token>`، وانت تفتح `http://127.0.0.1:8080/?t=<token>` في المتصفح وتسيب الـ ssh شغال:
+
+```bash
+ssh -t -L 127.0.0.1:8080:/run/vpswatch/web.sock user@host vpswatch launch --port 8080
+```
+
+## Telegram alerts
+
+1. اعمل bot من `@BotFather`، وخد الـ chat id بتاعك.
+2. حط الـ bot credential في ملف بصلاحية `0640` وملكية `root:vpswatch` (الصق الـ credential واضغط Ctrl+D):
+
+```bash
+sudo install -m 0640 -o root -g vpswatch /dev/stdin /etc/vpswatch/telegram.secret
+```
+
+3. في `/etc/vpswatch/config.yaml`:
+
+```yaml
+alerts:
+  min_severity: warning
+  telegram:
+    enabled: true
+    credential_file: /etc/vpswatch/telegram.secret
+    chat_id: "123456789"
+    api_url: https://api.telegram.org
+```
+
+4. اعمل restart:
+
+```bash
+sudo systemctl restart vpswatch-agent
+```
+
+الـ agent بيرفض الـ credential لو الملف readable لـ others، و `api_url` لازم يكون `https`. الـ events اللي severity بتاعها `critical` بتعدّي الـ hourly cap (`alerts.max_per_hour`) بس مش الـ cooldown (`alerts.cooldown`).
+
+## الترقية
+
+```bash
+vpswatch update
+```
+
+بيشوف آخر release وبيطبع أمر الترقية. **ما بيثبّتش حاجة بنفسه.** الأمر هو نفس السكربت، وبيحافظ على `/etc/vpswatch/config.yaml`:
+
+```bash
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
+```
+
+لو ثبّتّ بـ `.deb` أو `.rpm`، رقّي بـ apt أو dnf من الحزمة الجديدة. لو Docker: `docker compose pull && docker compose up -d`.
+
+## التحقق من الـ releases
+
+كل release فيها `checksums.txt` موقّع بـ cosign keyless (`checksums.txt.sigstore.json`). اتأكد من التوقيع، وبعدين من الـ checksum للملف اللي نزّلته:
+
+```bash
+cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/Khaymah/vpswatch/.github/workflows/release.yml@refs/tags/v.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+```
+
+```bash
+sha256sum --check --ignore-missing checksums.txt
+```
 
 ## التطوير
 
-```bash
-make lint test
-```
+محتاج Go 1.24 أو أحدث، و bun للـ UI، و golangci-lint v2. الـ release builds بـ `CGO_ENABLED=0`.
 
-قواعد الكود في [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+| الأمر | بيعمل إيه |
+|---|---|
+| `make build` | بيبني الـ binaries للجهاز الحالي في `bin/` |
+| `make build-linux` | بيبني `vpswatch-agent` و `vpswatch` لـ amd64 و arm64 في `bin/linux-<arch>/` |
+| `make ui` | بيبني الـ React SPA في `internal/web/dist` (Go بيعمله embed). شغّله قبل `make build` |
+| `make ui-dev` | Vite dev server للـ UI |
+| `make ui-test` | typecheck واختبارات الـ UI |
+| `make test` | اختبارات Go بـ `-race` |
+| `make lint` | ‏golangci-lint |
+| `make dist` | بيبني الـ UI وبعدين الـ tarballs والـ zips والـ `checksums.txt` في `dist/` |
+
+قبل أي PR: `make lint test ui-test`. القواعد في [CONTRIBUTING.md](CONTRIBUTING.md) و [docs/CONVENTIONS.md](docs/CONVENTIONS.md)، والمعمارية في [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). للإبلاغ عن ثغرة: [SECURITY.md](SECURITY.md).
+
+الحالة: Phases 1 و 2 و 3 متنفذين ومتختبرين محلياً، ولسه محتاجين تجربة على VPS حقيقي (الخطوات في `Plan/vps-verification.md`).
+
+## الرخصة
+
+Apache-2.0. راجع [LICENSE](LICENSE).

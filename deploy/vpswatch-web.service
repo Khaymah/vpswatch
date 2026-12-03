@@ -1,5 +1,5 @@
 [Unit]
-Description=vpswatch web (dashboard on a unix socket, reached only over SSH)
+Description=vpswatch web (dashboard on a unix socket, plus web.listen when remote access is on)
 Documentation=https://github.com/Khaymah/vpswatch
 After=vpswatch-agent.service
 Wants=vpswatch-agent.service
