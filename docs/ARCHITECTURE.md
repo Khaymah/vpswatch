@@ -50,7 +50,10 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 
 1. **مفيش TCP port على السيرفر** في الـ default. ‏`vpswatch web` بيسمع على unix socket بس.
 2. `vpswatch open` بيفتح SSH tunnel من port عشوائي على اللابتوب لـ `web.sock`، وبيشغّل عبر SSH ‏`vpswatch launch --port <port>` اللي بيكلم `launch.sock` ويطلب **launch token**: ‏128-bit، صالح 60 ثانية، ويتستخدم مرة واحدة، ومربوط بالـ Host ‏`127.0.0.1:<port>`. الـ connection بتفضل مفتوحة، ولما تتقفل كل الـ sessions بتاعتها بتتلغي.
-   - **Fallback ‏`--stdio`:** لو الـ OpenSSH client مش بيدعم forwarding لـ unix socket (أو الـ forward فشل)، كل TCP connection على اللابتوب بتتوصّل بـ `ssh host vpswatch bridge` اللي بيوصّل stdin/stdout بـ `web.sock`.
+   - **Fallback ‏`--stdio`:** كل TCP connection على اللابتوب بتتوصّل بـ `ssh host vpswatch bridge`، وده بيوصّل stdin/stdout بـ `web.sock`. بيشتغل في 3 حالات:
+     - **على Windows:** هو الـ default، لأن الـ OpenSSH بتاع Windows بيرجّع `channel open failed` على الـ unix socket forwarding (اتأكدنا منه على سيرفر حقيقي في 2026-12-03).
+     - **لما الـ token ما يوصلش.**
+     - **لما الـ probe يفشل:** `open` بيبعت `HEAD /` عبر الـ tunnel قبل ما يفتح المتصفح، ولو مفيش HTTP reply خلال 10s بيحوّل لـ stdio.
 3. المتصفح بيفتح على `http://127.0.0.1:<port>/?t=<token>`، والـ token بيتبدّل بـ session cookie (HttpOnly و SameSite=Strict) ويتحرق.
 4. Host header allowlist علشان DNS rebinding. والـ session بتموت مع الـ tunnel، أو بعد 15 دقيقة idle.
 5. ‏API read-only. ‏Redaction للـ secrets في الـ cmdlines (`-p…`, `--password=`, `--token=`, `*_KEY=`). ومحتوى `.env` عمره ما يتقري، الـ metadata بس.

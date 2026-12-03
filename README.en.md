@@ -182,7 +182,7 @@ vpswatch open user@host
 
 It opens an SSH tunnel from a random `127.0.0.1` port to the server's socket, requests a launch token (valid 60 seconds, one use), and opens your browser. Stop the command (Ctrl+C) and the session dies.
 
-Flags (before the host): `--ssh <binary>`, `--remote-cmd <path>`, `--remote-socket <path>`, `--stdio`, `--no-browser`. Anything after `--` is passed to `ssh`. If your OpenSSH client cannot forward unix sockets (often Windows), use `--stdio`:
+Flags (before the host): `--ssh <binary>`, `--remote-cmd <path>`, `--remote-socket <path>`, `--stdio`, `--no-browser`. Anything after `--` is passed to `ssh`. On Windows `--stdio` is the default, because Windows OpenSSH cannot forward unix sockets (confirmed on a real server). On other systems `open` probes the tunnel before opening the browser and falls back to stdio by itself. To force it:
 
 ```bash
 vpswatch open --stdio user@host

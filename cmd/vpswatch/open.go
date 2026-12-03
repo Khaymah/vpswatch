@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"runtime"
 
 	"github.com/Khaymah/vpswatch/internal/opener"
 )
@@ -13,7 +14,7 @@ func cmdOpen(ctx context.Context, args []string) error {
 	sshBin := fs.String("ssh", "ssh", "ssh client binary")
 	remoteCmd := fs.String("remote-cmd", "vpswatch", "vpswatch binary on the server")
 	socket := fs.String("remote-socket", "/run/vpswatch/web.sock", "web socket path on the server")
-	stdio := fs.Bool("stdio", false, "skip unix socket forwarding and bridge each connection over ssh stdio")
+	stdio := fs.Bool("stdio", runtime.GOOS == "windows", "bridge each connection over ssh stdio instead of unix socket forwarding (default on Windows, whose OpenSSH cannot forward unix sockets)")
 	noBrowser := fs.Bool("no-browser", false, "print the URL instead of opening a browser")
 	if err := fs.Parse(args); err != nil {
 		return err

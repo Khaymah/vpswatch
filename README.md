@@ -183,7 +183,7 @@ vpswatch open user@host
 
 بيفتح SSH tunnel من port عشوائي على `127.0.0.1` للـ socket اللي على السيرفر، ويطلب launch token (صالح 60 ثانية ولمرة واحدة)، ويفتح المتصفح. لما تقفل الأمر (Ctrl+C) الـ session بتموت.
 
-Flags (قبل الـ host): ‏`--ssh <binary>` و `--remote-cmd <path>` و `--remote-socket <path>` و `--stdio` و `--no-browser`. أي حاجة بعد `--` بتتمرّر لـ `ssh`. لو الـ OpenSSH client مش بيدعم forwarding لـ unix socket (غالباً على Windows)، استخدم `--stdio`:
+Flags (قبل الـ host): ‏`--ssh <binary>` و `--remote-cmd <path>` و `--remote-socket <path>` و `--stdio` و `--no-browser`. أي حاجة بعد `--` بتتمرّر لـ `ssh`. على Windows الـ `--stdio` هو الـ default، لأن الـ OpenSSH بتاع Windows مش بيعمل forwarding لـ unix socket (اتجرّب على سيرفر حقيقي). وعلى أي OS تاني، `open` بيجرّب الـ tunnel قبل ما يفتح المتصفح، ولو فشل بيحوّل لـ stdio لوحده. ولو عايز تحدده بنفسك:
 
 ```bash
 vpswatch open --stdio user@host

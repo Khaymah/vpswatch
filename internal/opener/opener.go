@@ -15,7 +15,10 @@ import (
 	"time"
 )
 
-var ErrNoToken = errors.New("opener: no launch token")
+var (
+	ErrNoToken       = errors.New("opener: no launch token")
+	ErrForwardFailed = errors.New("opener: unix socket forwarding does not reach the dashboard")
+)
 
 type Options struct {
 	Target       string
@@ -51,7 +54,7 @@ func Open(ctx context.Context, o Options) error {
 	}
 	if !o.Stdio {
 		err := openTunnel(ctx, o, port)
-		if !errors.Is(err, ErrNoToken) {
+		if !errors.Is(err, ErrNoToken) && !errors.Is(err, ErrForwardFailed) {
 			return err
 		}
 		_, _ = fmt.Fprintln(o.Out, "unix socket forwarding failed, falling back to stdio bridge")
@@ -71,7 +74,7 @@ func launchCmd(o Options, port int) []string {
 
 func openTunnel(ctx context.Context, o Options, port int) error {
 	cmd := exec.CommandContext(ctx, o.SSH, TunnelArgs(o, port)...)
-	return runLaunch(ctx, o, port, cmd, nil)
+	return runLaunch(ctx, o, port, cmd, nil, true)
 }
 
 func openStdio(ctx context.Context, o Options, port int) error {
@@ -82,10 +85,10 @@ func openStdio(ctx context.Context, o Options, port int) error {
 	defer func() { _ = ln.Close() }()
 	args := append(append([]string{}, o.SSHArgs...), "-T", o.Target)
 	cmd := exec.CommandContext(ctx, o.SSH, append(args, launchCmd(o, port)...)...)
-	return runLaunch(ctx, o, port, cmd, func() { go acceptBridges(ctx, o, ln) })
+	return runLaunch(ctx, o, port, cmd, func() { go acceptBridges(ctx, o, ln) }, false)
 }
 
-func runLaunch(ctx context.Context, o Options, port int, cmd *exec.Cmd, onToken func()) error {
+func runLaunch(ctx context.Context, o Options, port int, cmd *exec.Cmd, onToken func(), probe bool) error {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return fmt.Errorf("opener: %w", err)
@@ -104,6 +107,13 @@ func runLaunch(ctx context.Context, o Options, port int, cmd *exec.Cmd, onToken 
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return err
+	}
+	if probe {
+		if err := ProbeTunnel(port, 10*time.Second); err != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			return fmt.Errorf("%w: %w", ErrForwardFailed, err)
+		}
 	}
 	if onToken != nil {
 		onToken()
@@ -183,4 +193,36 @@ func freePort() (int, error) {
 	port := ln.Addr().(*net.TCPAddr).Port
 	_ = ln.Close()
 	return port, nil
+}
+
+func ProbeTunnel(port int, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	var last error
+	for time.Now().Before(deadline) {
+		if last = probeOnce(port, time.Until(deadline)); last == nil {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return last
+}
+
+func probeOnce(port int, timeout time.Duration) error {
+	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), timeout)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(min(timeout, 5*time.Second)))
+	if _, err := fmt.Fprintf(conn, "HEAD / HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\n\r\n", port); err != nil {
+		return err
+	}
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil {
+		return err
+	}
+	if !strings.HasPrefix(line, "HTTP/") {
+		return fmt.Errorf("unexpected reply %q", strings.TrimSpace(line))
+	}
+	return nil
 }

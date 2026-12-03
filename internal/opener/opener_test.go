@@ -2,7 +2,11 @@ package opener
 
 import (
 	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,5 +34,35 @@ func TestReadToken_ErrorsAreNoToken(t *testing.T) {
 		if _, err := ReadToken(strings.NewReader(in), time.Second); !errors.Is(err, ErrNoToken) {
 			t.Errorf("%q: got %v", in, err)
 		}
+	}
+}
+
+func TestProbeTunnel(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer srv.Close()
+	_, portStr, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+	if err := ProbeTunnel(port, time.Second); err != nil {
+		t.Errorf("healthy tunnel: %v", err)
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+	_, portStr, _ = net.SplitHostPort(ln.Addr().String())
+	port, _ = strconv.Atoi(portStr)
+	if err := ProbeTunnel(port, 700*time.Millisecond); err == nil {
+		t.Error("broken forward (closed connections) passed the probe")
 	}
 }
