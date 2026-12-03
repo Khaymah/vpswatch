@@ -5,7 +5,7 @@ BIN     := bin
 
 export CGO_ENABLED := 0
 
-.PHONY: all build build-linux ui ui-dev ui-test test lint fmt vet clean
+.PHONY: all build build-linux dist ui ui-dev ui-test test lint fmt vet clean
 
 all: lint test build
 
@@ -27,6 +27,9 @@ build-linux:
 	GOOS=linux GOARCH=amd64 go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $(BIN)/linux-amd64/ ./cmd/...
 	GOOS=linux GOARCH=arm64 go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $(BIN)/linux-arm64/ ./cmd/...
 
+dist: ui
+	sh scripts/dist.sh $(VERSION)
+
 # -race needs cgo, so it is enabled for tests only.
 test:
 	CGO_ENABLED=1 go test -race -count=1 ./...
@@ -41,4 +44,4 @@ vet:
 	go vet ./...
 
 clean:
-	rm -rf $(BIN) coverage.out
+	rm -rf $(BIN) dist coverage.out

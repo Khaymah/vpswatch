@@ -1,0 +1,25 @@
+#!/sbin/openrc-run
+
+name="vpswatch web"
+description="vpswatch dashboard"
+command="/usr/local/bin/vpswatch"
+command_args="web --config /etc/vpswatch/config.yaml"
+command_user="vpswatch-web:vpswatch"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+capabilities="^cap_net_bind_service"
+umask=0007
+output_log="/var/log/vpswatch/web.log"
+error_log="/var/log/vpswatch/web.log"
+
+depend() {
+	need localmount
+	after vpswatch-agent
+	want vpswatch-agent
+}
+
+start_pre() {
+	checkpath -d -m 0770 -o vpswatch:vpswatch /run/vpswatch
+	checkpath -d -m 0770 -o vpswatch:vpswatch /var/log/vpswatch
+	checkpath -d -m 0700 -o vpswatch-web:vpswatch /var/lib/vpswatch-web
+}

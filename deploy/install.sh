@@ -1,68 +1,252 @@
 #!/bin/sh
 set -eu
 
+REPO=${VPSWATCH_REPO:-Khaymah/vpswatch}
+VERSION=${VPSWATCH_VERSION:-latest}
+DESTDIR=${DESTDIR:-}
 BIN_DIR=${BIN_DIR:-/usr/local/bin}
-SRC_DIR=$(cd "$(dirname "$0")" && pwd)
-ARCH=$(uname -m)
-case "$ARCH" in
-  x86_64) GOARCH=amd64 ;;
-  aarch64|arm64) GOARCH=arm64 ;;
-  *) echo "unsupported arch: $ARCH" >&2; exit 1 ;;
-esac
+MODE=""
+LISTEN=""
+PUBLIC_URL=""
+ACME_EMAIL=""
 
-if [ "$(id -u)" -ne 0 ]; then
-  echo "run as root: sudo $0" >&2
-  exit 1
-fi
+usage() {
+	cat <<'USAGE'
+usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen HOST:PORT] [--acme-email EMAIL] [--version vX.Y.Z]
 
-if [ "$(stat -fc %T /sys/fs/cgroup)" != "cgroup2fs" ]; then
-  echo "warning: cgroup v2 not mounted at /sys/fs/cgroup; per-service cpu and memory will fall back to process sums" >&2
-fi
-if [ ! -r /proc/pressure/cpu ]; then
-  echo "warning: /proc/pressure missing (kernel < 4.20 or psi=0); pressure stays at zero" >&2
-fi
+  ssh      dashboard only over "vpswatch open user@host" (default, nothing listens on the network)
+  proxy    listen on 127.0.0.1:8787 behind nginx/Caddy/Cloudflare Tunnel; needs --public-url https://...
+  private  listen on a VPN address (Tailscale/WireGuard); needs --listen 100.x.y.z:8787
+  direct   serve HTTPS on :443 with Let's Encrypt; needs --public-url https://your.domain
 
-find_bin() {
-  for candidate in "$SRC_DIR/$1" "$SRC_DIR/../bin/linux-$GOARCH/$1" "$SRC_DIR/bin/linux-$GOARCH/$1"; do
-    if [ -x "$candidate" ]; then
-      echo "$candidate"
-      return 0
-    fi
-  done
-  echo "binary $1 not found next to install.sh or in bin/linux-$GOARCH/ (run make build-linux)" >&2
-  return 1
+Re-running the script upgrades in place and keeps /etc/vpswatch/config.yaml.
+USAGE
 }
 
-AGENT_BIN=$(find_bin vpswatch-agent)
-CLI_BIN=$(find_bin vpswatch)
+die() {
+	echo "install.sh: $*" >&2
+	exit 1
+}
 
-getent group vpswatch >/dev/null || groupadd --system vpswatch
-id vpswatch >/dev/null 2>&1 || useradd --system --gid vpswatch --no-create-home --home-dir /var/lib/vpswatch --shell /usr/sbin/nologin vpswatch
-id vpswatch-web >/dev/null 2>&1 || useradd --system --gid vpswatch --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin vpswatch-web
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--mode) MODE=${2:-}; shift 2 ;;
+	--public-url) PUBLIC_URL=${2:-}; shift 2 ;;
+	--listen) LISTEN=${2:-}; shift 2 ;;
+	--acme-email) ACME_EMAIL=${2:-}; shift 2 ;;
+	--version) VERSION=${2:-}; shift 2 ;;
+	-h | --help) usage; exit 0 ;;
+	*) usage >&2; die "unknown argument: $1" ;;
+	esac
+done
 
-install -m 0755 "$AGENT_BIN" "$BIN_DIR/vpswatch-agent"
-install -m 0755 "$CLI_BIN" "$BIN_DIR/vpswatch"
+if [ -z "$DESTDIR" ]; then
+	[ "$(id -u)" -eq 0 ] || die "run as root (sudo sh install.sh ...)"
+fi
+[ "$(uname -s)" = "Linux" ] || die "the agent runs on Linux only"
 
-install -d -m 0750 -o root -g vpswatch /etc/vpswatch
-if [ ! -f /etc/vpswatch/config.yaml ]; then
-  install -m 0640 -o root -g vpswatch "$SRC_DIR/config.example.yaml" /etc/vpswatch/config.yaml
+case "$(uname -m)" in
+x86_64 | amd64) ARCH=amd64 ;;
+aarch64 | arm64) ARCH=arm64 ;;
+*) die "unsupported architecture: $(uname -m)" ;;
+esac
+
+if [ -n "${VPSWATCH_INIT:-}" ]; then
+	INIT=$VPSWATCH_INIT
+elif [ -d /run/systemd/system ]; then
+	INIT=systemd
+elif command -v openrc-run >/dev/null 2>&1; then
+	INIT=openrc
+else
+	die "no systemd or OpenRC found; run the binaries yourself (see README)"
 fi
 
-install -m 0644 "$SRC_DIR/vpswatch.tmpfiles.conf" /usr/lib/tmpfiles.d/vpswatch.conf
-systemd-tmpfiles --create /usr/lib/tmpfiles.d/vpswatch.conf
-install -m 0644 "$SRC_DIR/vpswatch-agent.service" /etc/systemd/system/vpswatch-agent.service
-install -m 0644 "$SRC_DIR/vpswatch-web.service" /etc/systemd/system/vpswatch-web.service
+case "$MODE" in
+"" | ssh) ;;
+proxy)
+	[ -n "$PUBLIC_URL" ] || die "--mode proxy needs --public-url https://your.domain"
+	[ -n "$LISTEN" ] || LISTEN=127.0.0.1:8787
+	;;
+private)
+	[ -n "$LISTEN" ] || die "--mode private needs --listen <vpn-ip>:8787"
+	[ -n "$PUBLIC_URL" ] || PUBLIC_URL="http://$LISTEN"
+	;;
+direct)
+	case "$PUBLIC_URL" in https://*) ;; *) die "--mode direct needs --public-url https://your.domain" ;; esac
+	[ -n "$LISTEN" ] || LISTEN=":443"
+	;;
+*) die "unknown mode: $MODE" ;;
+esac
 
-SSH_USER=${SUDO_USER:-}
-if [ -n "$SSH_USER" ] && [ "$SSH_USER" != "root" ]; then
-  usermod -aG vpswatch "$SSH_USER"
-  echo "added $SSH_USER to group vpswatch (log in again for it to apply)"
+fetch() {
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q -O "$2" "$1"
+	else
+		die "curl or wget is required"
+	fi
+}
+
+sha256() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | cut -d' ' -f1
+	else
+		shasum -a 256 "$1" | cut -d' ' -f1
+	fi
+}
+
+SCRIPT_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
+SRC=""
+for d in "$SCRIPT_DIR/.." "$SCRIPT_DIR/../bin/linux-$ARCH" "$SCRIPT_DIR"; do
+	if [ -x "$d/vpswatch-agent" ] && [ -x "$d/vpswatch" ]; then
+		SRC=$(cd "$d" && pwd)
+		break
+	fi
+done
+DEPLOY="$SCRIPT_DIR"
+
+if [ -z "$SRC" ] || [ ! -f "$DEPLOY/vpswatch-agent.service" ]; then
+	TMP=$(mktemp -d)
+	trap 'rm -rf "$TMP"' EXIT
+	if [ "$VERSION" = "latest" ]; then
+		fetch "https://api.github.com/repos/$REPO/releases/latest" "$TMP/release.json"
+		VERSION=$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$TMP/release.json" | head -n1)
+		[ -n "$VERSION" ] || die "could not find the latest release of $REPO"
+	fi
+	NAME="vpswatch_${VERSION#v}_linux_$ARCH"
+	BASE="https://github.com/$REPO/releases/download/$VERSION"
+	echo "downloading $NAME.tar.gz"
+	fetch "$BASE/$NAME.tar.gz" "$TMP/$NAME.tar.gz"
+	fetch "$BASE/checksums.txt" "$TMP/checksums.txt"
+	WANT=$(grep " $NAME.tar.gz\$" "$TMP/checksums.txt" | cut -d' ' -f1)
+	[ -n "$WANT" ] || die "$NAME.tar.gz is not listed in checksums.txt"
+	[ "$(sha256 "$TMP/$NAME.tar.gz")" = "$WANT" ] || die "checksum mismatch for $NAME.tar.gz"
+	tar -xzf "$TMP/$NAME.tar.gz" -C "$TMP"
+	SRC="$TMP/$NAME"
+	DEPLOY="$SRC/deploy"
 fi
 
-systemctl daemon-reload
-systemctl enable --now vpswatch-agent.service vpswatch-web.service
-systemctl restart vpswatch-agent.service vpswatch-web.service
+if [ "$INIT" = "systemd" ] && [ "$(stat -fc %T /sys/fs/cgroup 2>/dev/null)" != "cgroup2fs" ]; then
+	echo "warning: cgroup v2 is not mounted; per-service CPU and memory fall back to process sums" >&2
+fi
+[ -r /proc/pressure/cpu ] || echo "warning: /proc/pressure is missing (kernel < 4.20 or psi=0); pressure stays at zero" >&2
+
+add_group() {
+	getent group "$1" >/dev/null 2>&1 && return 0
+	if command -v groupadd >/dev/null 2>&1; then groupadd --system "$1"; else addgroup -S "$1"; fi
+}
+
+add_user() {
+	id "$1" >/dev/null 2>&1 && return 0
+	if command -v useradd >/dev/null 2>&1; then
+		useradd --system --gid vpswatch --no-create-home --home-dir "$2" --shell /sbin/nologin "$1"
+	else
+		adduser -S -D -H -h "$2" -G vpswatch -s /sbin/nologin "$1"
+	fi
+}
+
+OWN="-o root -g vpswatch"
+if [ -n "$DESTDIR" ]; then
+	OWN=""
+else
+	add_group vpswatch
+	add_user vpswatch /var/lib/vpswatch
+	add_user vpswatch-web /var/lib/vpswatch-web
+fi
+
+install -d "$DESTDIR$BIN_DIR"
+install -m 0755 "$SRC/vpswatch-agent" "$DESTDIR$BIN_DIR/vpswatch-agent"
+install -m 0755 "$SRC/vpswatch" "$DESTDIR$BIN_DIR/vpswatch"
+
+install -d -m 0750 $OWN "$DESTDIR/etc/vpswatch"
+CONFIG=$DESTDIR/etc/vpswatch/config.yaml
+NEW_CONFIG=0
+if [ ! -f "$CONFIG" ]; then
+	install -m 0640 $OWN "$DEPLOY/config.example.yaml" "$CONFIG"
+	NEW_CONFIG=1
+fi
+
+set_web() {
+	sed -i "s|^  $1: .*|  $1: $2|" "$CONFIG"
+}
+
+if [ -n "$MODE" ] && [ "$MODE" != "ssh" ]; then
+	if [ "$NEW_CONFIG" -eq 1 ]; then
+		set_web listen "\"$LISTEN\""
+		set_web public_url "\"$PUBLIC_URL\""
+		[ "$MODE" = "private" ] && set_web allow_plain_http true
+		if [ "$MODE" = "direct" ]; then
+			DOMAIN=$(echo "$PUBLIC_URL" | sed 's|^https://||; s|[:/].*$||')
+			sed -i "s|^    acme_domain: .*|    acme_domain: \"$DOMAIN\"|; s|^    acme_email: .*|    acme_email: \"$ACME_EMAIL\"|" "$CONFIG"
+		fi
+	else
+		echo "note: $CONFIG already exists and was not changed; set web.listen and web.public_url there for --mode $MODE" >&2
+	fi
+fi
+
+REMOTE=0
+has_value() {
+	grep -Eq "^$1: *(\"[^\"]+\"|[^\" #][^ ]*)" "$CONFIG"
+}
+if has_value "  listen"; then
+	REMOTE=1
+fi
+DIRECT=0
+if has_value "    acme_domain" || has_value "    cert_file"; then
+	DIRECT=1
+fi
+
+run() {
+	if [ -n "$DESTDIR" ]; then
+		echo "skipped (DESTDIR): $*"
+	else
+		"$@"
+	fi
+}
+
+if [ "$INIT" = "systemd" ]; then
+	UNITS=$DESTDIR/etc/systemd/system
+	install -d "$UNITS" "$DESTDIR/usr/lib/tmpfiles.d"
+	sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/vpswatch-agent.service" >"$UNITS/vpswatch-agent.service"
+	sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/vpswatch-web.service" >"$UNITS/vpswatch-web.service"
+	install -m 0644 "$DEPLOY/vpswatch.tmpfiles.conf" "$DESTDIR/usr/lib/tmpfiles.d/vpswatch.conf"
+	run systemd-tmpfiles --create /usr/lib/tmpfiles.d/vpswatch.conf
+	DROPIN=$UNITS/vpswatch-web.service.d
+	rm -f "$DROPIN/remote.conf"
+	if [ "$REMOTE" -eq 1 ]; then
+		install -d "$DROPIN"
+		if [ "$DIRECT" -eq 1 ]; then
+			install -m 0644 "$DEPLOY/systemd/web-direct.conf" "$DROPIN/remote.conf"
+		else
+			install -m 0644 "$DEPLOY/systemd/web-remote.conf" "$DROPIN/remote.conf"
+		fi
+	fi
+	run systemctl daemon-reload
+	run systemctl enable vpswatch-agent.service vpswatch-web.service
+	run systemctl restart vpswatch-agent.service vpswatch-web.service
+else
+	install -d "$DESTDIR/etc/init.d"
+	for s in vpswatch-agent vpswatch-web; do
+		sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/openrc/$s" >"$DESTDIR/etc/init.d/$s"
+		chmod 0755 "$DESTDIR/etc/init.d/$s"
+		run rc-update add "$s" default
+	done
+	run rc-service vpswatch-agent restart
+	run rc-service vpswatch-web restart
+fi
+
+LOGIN_USER=${SUDO_USER:-}
+if [ -z "$DESTDIR" ] && [ -n "$LOGIN_USER" ] && [ "$LOGIN_USER" != "root" ]; then
+	if command -v usermod >/dev/null 2>&1; then usermod -aG vpswatch "$LOGIN_USER"; else addgroup "$LOGIN_USER" vpswatch; fi
+	echo "added $LOGIN_USER to group vpswatch (log in again for it to apply)"
+fi
 
 echo
-echo "installed. check: systemctl status vpswatch-agent vpswatch-web && vpswatch status"
-echo "from your laptop: vpswatch open ${SSH_USER:-root}@<this-host>"
+echo "vpswatch $("$DESTDIR$BIN_DIR/vpswatch" version) installed ($INIT)."
+echo "check:   vpswatch status"
+if [ "$REMOTE" -eq 1 ]; then
+	echo "log in:  vpswatch login     (prints a one-time link)"
+else
+	echo "open:    vpswatch open ${LOGIN_USER:-root}@<this-host>    (from your laptop)"
+fi
