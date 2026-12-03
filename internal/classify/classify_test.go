@@ -56,7 +56,7 @@ func TestKeyFor_Table(t *testing.T) {
 	}{
 		{model.Proc{IsKernelThread: true}, KernelGroupKey, false},
 		{model.Proc{CgroupPath: "/system.slice/nginx.service", Exe: "/usr/sbin/nginx"}, "nginx.service", true},
-		{model.Proc{CgroupPath: "/user.slice/user-1000.slice/session-3.scope"}, "session-3.scope", true},
+		{model.Proc{CgroupPath: "/user.slice/user-1000.slice/session-3.scope", Exe: "/usr/bin/dash"}, "exe:/usr/bin/dash", false},
 		{model.Proc{CgroupPath: "/system.slice/docker-ab.scope/init"}, "docker-ab.scope", true},
 		{model.Proc{CgroupPath: "/", Exe: "/usr/bin/app"}, "exe:/usr/bin/app", false},
 		{model.Proc{Comm: "zombie"}, "comm:zombie", false},
@@ -97,9 +97,21 @@ func TestGrouper_Group_UsesCgroupAccounting(t *testing.T) {
 }
 
 func TestGrouper_Group_SessionScopeKind(t *testing.T) {
-	procs := []model.Proc{{Comm: "bash", Exe: "/usr/bin/bash", CgroupPath: "/user.slice/user-0.slice/session-1.scope"}}
-	g := New(DefaultSignatures()).Group(procs, nil)
-	if g[0].Kind != model.KindUserSession {
-		t.Errorf("got %s", g[0].Kind)
+	procs := []model.Proc{
+		{Key: model.ProcKey{PID: 10}, Comm: "bash", Exe: "/usr/bin/bash", CgroupPath: "/user.slice/user-0.slice/session-1.scope", CPUPct: 1},
+		{Key: model.ProcKey{PID: 11}, Comm: "sh", Exe: "/usr/bin/dash", CgroupPath: "/user.slice/user-0.slice/session-1.scope", CPUPct: 90},
+	}
+	cgroups := []model.Cgroup{{Path: "/user.slice/user-0.slice/session-1.scope", CPUPct: 95}}
+	g := New(DefaultSignatures()).Group(procs, cgroups)
+	if len(g) != 2 {
+		t.Fatalf("session not split by executable: %+v", g)
+	}
+	for _, x := range g {
+		if x.Kind != model.KindUserSession {
+			t.Errorf("%s kind %s", x.Key, x.Kind)
+		}
+		if x.Key == "exe:/usr/bin/dash" && x.CPUPct != 90 {
+			t.Errorf("dash cpu %v", x.CPUPct)
+		}
 	}
 }

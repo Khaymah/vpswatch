@@ -107,7 +107,7 @@ func KeyFor(p model.Proc) (key, unit, cgroup string) {
 		return KernelGroupKey, "", ""
 	}
 	cg := p.CgroupPath
-	if u := unitOf(cg); u != "" {
+	if u := unitOf(cg); u != "" && !isSessionScope(cg) {
 		return u, u, cg
 	}
 	if p.Exe != "" {
