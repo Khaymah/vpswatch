@@ -23,6 +23,7 @@ server:
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
 
+  update                           check for a newer release and print the upgrade command
   version                          print version
 `
 
@@ -56,6 +57,8 @@ func dispatch(ctx context.Context, cmd string, args []string) error {
 		return cmdLaunch(ctx, args)
 	case "bridge":
 		return cmdBridge(ctx, args)
+	case "update":
+		return cmdUpdate(ctx, args)
 	case "version", "--version", "-version":
 		fmt.Println(version)
 		return nil
