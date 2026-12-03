@@ -301,7 +301,7 @@ update:
 
 ## التحقق من الـ releases
 
-كل release فيها `checksums.txt` موقّع بـ cosign keyless (`checksums.txt.sigstore.json`). الـ `install.sh` بيتأكد من التوقيع لوحده لو `cosign` متثبّت، وإلا بيتأكد من الـ sha256 بس وبيقولك كده. للتأكد يدوياً:
+كل release فيها `checksums.txt` موقّع مرتين: بمفتاح الـ release (`checksums.txt.sig`، توقيع SSH) وبـ cosign keyless (`checksums.txt.sigstore.json`). الـ `install.sh` و `get.sh` و `get.ps1` و `vpswatch setup` بيتأكدوا من التوقيع قبل أي تثبيت، ولو التحقق فشل أو مفيش أداة تحقق (‏`cosign` أو `ssh-keygen` من OpenSSH 8.1 أو أحدث) بيرفضوا يكمّلوا. لو عايز تكمّل بالـ sha256 بس وعلى مسؤوليتك: `--allow-unsigned` في `install.sh`، أو `VPSWATCH_ALLOW_UNSIGNED=1` في `get.sh` و `get.ps1`. للتأكد يدوياً:
 
 ```bash
 cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/Khaymah/vpswatch/.github/workflows/release.yml@refs/tags/v.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt

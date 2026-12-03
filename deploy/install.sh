@@ -10,10 +10,12 @@ LISTEN=""
 PUBLIC_URL=""
 ACME_EMAIL=""
 AUTO_UPDATE=1
+ALLOW_UNSIGNED=${VPSWATCH_ALLOW_UNSIGNED:-0}
+RELEASE_KEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBLXE/w/YzXrTqjT9rJ4Y1CC0p8pSRX6+cSvXbb8dekn'
 
 usage() {
 	cat <<'USAGE'
-usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen HOST:PORT] [--acme-email EMAIL] [--version vX.Y.Z] [--no-auto-update]
+usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen HOST:PORT] [--acme-email EMAIL] [--version vX.Y.Z] [--no-auto-update] [--allow-unsigned]
 
   ssh      dashboard only over "vpswatch open user@host" (default, nothing listens on the network)
   proxy    listen on 127.0.0.1:8787 behind nginx/Caddy/Cloudflare Tunnel; needs --public-url https://...
@@ -21,6 +23,8 @@ usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen
   direct   serve HTTPS on :443 with Let's Encrypt; needs --public-url https://your.domain
 
 Re-running the script upgrades in place and keeps /etc/vpswatch/config.yaml.
+The download is refused unless the release signature verifies (cosign, or
+ssh-keygen from OpenSSH 8.1+). --allow-unsigned checks the sha256 only.
 Auto-update is on: a daily timer installs signed releases from the same channel
 (rc installs follow rc releases, stable installs follow stable ones).
 USAGE
@@ -39,6 +43,7 @@ while [ $# -gt 0 ]; do
 	--acme-email) ACME_EMAIL=${2:-}; shift 2 ;;
 	--version) VERSION=${2:-}; shift 2 ;;
 	--no-auto-update) AUTO_UPDATE=0; shift ;;
+	--allow-unsigned) ALLOW_UNSIGNED=1; shift ;;
 	-h | --help) usage; exit 0 ;;
 	*) usage >&2; die "unknown argument: $1" ;;
 	esac
@@ -66,7 +71,7 @@ else
 fi
 
 valid() {
-	printf '%s' "$1" | grep -Eq "$2"
+	[ "$(printf '%s' "$1" | wc -l)" -eq 0 ] && printf '%s' "$1" | grep -Eq "$2"
 }
 
 [ -z "$PUBLIC_URL" ] || valid "$PUBLIC_URL" '^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$' || die "--public-url must look like https://host[:port]"
@@ -145,8 +150,20 @@ if [ -z "$SRC" ]; then
 			--certificate-oidc-issuer https://token.actions.githubusercontent.com \
 			"$TMP/checksums.txt" >/dev/null 2>&1 || die "checksums.txt signature does not verify"
 		echo "signature of checksums.txt verified with cosign"
+	elif command -v ssh-keygen >/dev/null 2>&1 && [ "$REPO" = "Khaymah/vpswatch" ]; then
+		fetch "$BASE/checksums.txt.sig" "$TMP/checksums.txt.sig" || [ "$ALLOW_UNSIGNED" = "1" ] || die "this release has no checksums.txt.sig; pass --allow-unsigned to check the sha256 only"
+		printf 'vpswatch-release %s\n' "$RELEASE_KEY" >"$TMP/signers"
+		if ssh-keygen -Y verify -f "$TMP/signers" -I vpswatch-release -n vpswatch-release -s "$TMP/checksums.txt.sig" <"$TMP/checksums.txt" >/dev/null 2>&1; then
+			echo "signature of checksums.txt verified with the release key"
+		elif [ "$ALLOW_UNSIGNED" = "1" ]; then
+			echo "warning: the release signature was NOT verified (--allow-unsigned); checking sha256 only" >&2
+		else
+			die "the release signature does not verify (needs OpenSSH 8.1+ or cosign); nothing was installed. --allow-unsigned checks the sha256 only"
+		fi
+	elif [ "$ALLOW_UNSIGNED" = "1" ]; then
+		echo "warning: no cosign or ssh-keygen; the release signature was NOT verified (--allow-unsigned)" >&2
 	else
-		echo "note: cosign not found; checking sha256 only (see README to verify the signature)" >&2
+		die "cannot verify the release signature: install cosign or OpenSSH 8.1+ (ssh-keygen), or pass --allow-unsigned to check the sha256 only"
 	fi
 	WANT=$(grep " $NAME.tar.gz\$" "$TMP/checksums.txt" | cut -d' ' -f1)
 	[ -n "$WANT" ] || die "$NAME.tar.gz is not listed in checksums.txt"

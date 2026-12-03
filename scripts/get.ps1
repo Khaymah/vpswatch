@@ -11,7 +11,7 @@ $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' 
 if ($Version -eq 'latest') {
     $Version = (Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases/latest").tag_name
 }
-if ($Version -notmatch '^v\d+\.\d+\.\d+(-rc\.\d+)?$') { throw "version must look like v1.2.3" }
+if ($Version -notmatch '\Av\d+\.\d+\.\d+(-rc\.\d+)?\z') { throw "version must look like v1.2.3" }
 
 $Base = if ($env:VPSWATCH_BASE_URL) { $env:VPSWATCH_BASE_URL } else { "https://github.com/$Repo/releases/download/$Version" }
 $Name = "vpswatch-cli_$($Version.TrimStart('v'))_windows_$Arch"
@@ -23,13 +23,16 @@ try {
     Invoke-WebRequest -UseBasicParsing "$Base/$Name.zip" -OutFile "$Tmp\$Name.zip"
     Invoke-WebRequest -UseBasicParsing "$Base/checksums.txt" -OutFile "$Tmp\checksums.txt"
 
+    $AllowUnsigned = $env:VPSWATCH_ALLOW_UNSIGNED -eq '1'
     if (Get-Command ssh-keygen -ErrorAction SilentlyContinue) {
         Invoke-WebRequest -UseBasicParsing "$Base/checksums.txt.sig" -OutFile "$Tmp\checksums.txt.sig"
         [IO.File]::WriteAllText("$Tmp\signers", "vpswatch-release $ReleaseKey`n")
-        cmd /c "ssh-keygen -Y verify -f `"$Tmp\signers`" -I vpswatch-release -n vpswatch-release -s `"$Tmp\checksums.txt.sig`" < `"$Tmp\checksums.txt`" > NUL 2>&1"
-        if ($LASTEXITCODE -ne 0) { throw "the release signature does not verify; nothing was installed" }
-    } else {
-        Write-Warning "ssh-keygen not found, checking sha256 only"
+        $Verify = Start-Process -FilePath 'ssh-keygen' -NoNewWindow -Wait -PassThru `
+            -ArgumentList @('-Y', 'verify', '-f', 'signers', '-I', 'vpswatch-release', '-n', 'vpswatch-release', '-s', 'checksums.txt.sig') `
+            -WorkingDirectory $Tmp -RedirectStandardInput "$Tmp\checksums.txt" -RedirectStandardOutput "$Tmp\verify.out" -RedirectStandardError "$Tmp\verify.err"
+        if ($Verify.ExitCode -ne 0 -and -not $AllowUnsigned) { throw "the release signature does not verify; nothing was installed" }
+    } elseif (-not $AllowUnsigned) {
+        throw "ssh-keygen is needed to verify the release signature (Settings > Apps > Optional features > OpenSSH Client); nothing was installed"
     }
 
     $Line = Get-Content "$Tmp\checksums.txt" | Where-Object { $_ -match "\s$([regex]::Escape($Name))\.zip$" } | Select-Object -First 1

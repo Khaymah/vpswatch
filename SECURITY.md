@@ -21,7 +21,7 @@ Only the latest minor release gets security fixes. Upgrade first, then report if
 - The web process is unprivileged and talks to the agent only through a unix socket.
 - Default `ssh` mode opens no TCP port. Access depends on your SSH keys.
 - Remote modes (`proxy`, `private`, `direct`) rely on one-time login tokens (128-bit, 10 minutes by default, stored only as a hash in memory) and a session cookie. The token exchange endpoint is rate limited. A Host allowlist (from `web.public_url`) protects against DNS rebinding.
-- Releases are verified with a cosign-signed `checksums.txt`. Instructions are in the README.
+- Releases are verified with a signed `checksums.txt` (SSH signature with the release key, and cosign). The installers refuse an unverified release unless told otherwise. Instructions are in the README.
 
 Reports about a misconfigured reverse proxy, an exposed `web.allow_plain_http` listener, or a stolen SSH key are usually out of scope. Reports about bypassing redaction, the token or session logic, or the read-only guarantee are in scope.
 

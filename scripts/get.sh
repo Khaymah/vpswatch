@@ -48,6 +48,7 @@ if [ "$VERSION" = "latest" ]; then
 	VERSION=$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$TMP/release.json" | head -n1)
 	[ -n "$VERSION" ] || die "could not find the latest release"
 fi
+[ "$(printf '%s' "$VERSION" | wc -l)" -eq 0 ] || die "version must look like v1.2.3"
 printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || die "version must look like v1.2.3"
 
 BASE=${VPSWATCH_BASE_URL:-https://github.com/$REPO/releases/download/$VERSION}
@@ -61,9 +62,10 @@ if command -v ssh-keygen >/dev/null 2>&1; then
 	fetch "$BASE/checksums.txt.sig" "$TMP/checksums.txt.sig"
 	printf 'vpswatch-release %s\n' "$RELEASE_KEY" >"$TMP/signers"
 	ssh-keygen -Y verify -f "$TMP/signers" -I vpswatch-release -n vpswatch-release -s "$TMP/checksums.txt.sig" <"$TMP/checksums.txt" >/dev/null 2>&1 ||
-		die "the release signature does not verify; nothing was installed"
-else
-	echo "note: ssh-keygen not found, checking sha256 only" >&2
+		[ "${VPSWATCH_ALLOW_UNSIGNED:-}" = "1" ] ||
+		die "the release signature does not verify (needs OpenSSH 8.1+); nothing was installed. VPSWATCH_ALLOW_UNSIGNED=1 checks the sha256 only"
+elif [ "${VPSWATCH_ALLOW_UNSIGNED:-}" != "1" ]; then
+	die "ssh-keygen is needed to verify the release signature; nothing was installed. VPSWATCH_ALLOW_UNSIGNED=1 checks the sha256 only"
 fi
 
 WANT=$(grep " $NAME.tar.gz\$" "$TMP/checksums.txt" | cut -d' ' -f1)

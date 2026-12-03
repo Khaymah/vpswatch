@@ -300,7 +300,7 @@ Auto-update skips `.deb`/`.rpm` installs (use apt or dnf), Docker (`docker compo
 
 ## Verifying releases
 
-Each release has a `checksums.txt` signed with cosign keyless (`checksums.txt.sigstore.json`). `install.sh` verifies the signature itself when `cosign` is installed, and otherwise checks sha256 only and says so. To verify by hand:
+Each release has a `checksums.txt` signed twice: with the release key (`checksums.txt.sig`, an SSH signature) and with cosign keyless (`checksums.txt.sigstore.json`). `install.sh`, `get.sh`, `get.ps1` and `vpswatch setup` verify the signature before installing anything, and refuse to continue when it fails or when no verifier is present (`cosign`, or `ssh-keygen` from OpenSSH 8.1 or newer). To continue with sha256 only, at your own risk: `--allow-unsigned` for `install.sh`, or `VPSWATCH_ALLOW_UNSIGNED=1` for `get.sh` and `get.ps1`. To verify by hand:
 
 ```bash
 cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity-regexp 'https://github.com/Khaymah/vpswatch/.github/workflows/release.yml@refs/tags/v.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
