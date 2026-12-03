@@ -88,3 +88,10 @@ func TestPick_ChannelsStaySeparate(t *testing.T) {
 		t.Error("resolve channel")
 	}
 }
+
+func TestTrustedKeys_Parse(t *testing.T) {
+	keys, err := ParseTrustedKeys(TrustedKeys)
+	if err != nil || len(keys) != 1 || keys[0].Type() != "ssh-ed25519" {
+		t.Fatalf("compiled-in release key: %v %v", keys, err)
+	}
+}

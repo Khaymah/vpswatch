@@ -32,12 +32,12 @@ Acceptance: a stranger can install vpswatch on any mainstream distro with one co
 - SSH mode stays the default and unchanged.
 
 ## Phase 9: Auto-update (owner approved 2026-12-03)
-- [ ] update: semver with rc ordering; channel from installed version (rc follows rc only, stable follows stable only); config update.channel auto|stable|rc|off
-- [ ] update: SSH signature (SSHSIG, namespace vpswatch-release) over checksums.txt verified against a public key compiled into the binary; refuse when missing or invalid
-- [ ] update: download, sha256 check, extract the two binaries, self-test, atomic swap, restart, health check on agent.status version, rollback on failure
-- [ ] update: skip package-managed (/usr/bin), container and dev builds
-- [ ] deploy: vpswatch-update.service + .timer (daily, randomized), OpenRC periodic script; installer enables by default, --no-auto-update turns it off
-- [ ] ci: sign checksums.txt with ssh-keygen -Y sign from the RELEASE_SIGNING_KEY secret
-- [ ] agent: emit agent_updated when the version changes across restarts
-- [ ] rules: CLAUDE.md allows only the updater to restart vpswatch's own services; ADR-0003
-- [ ] owner: create the release key, add the secret, send the public key
+- [x] update: semver with rc ordering; channel from installed version (rc follows rc only, stable follows stable only); config update.channel auto|stable|rc|off
+- [x] update: SSH signature (SSHSIG, namespace vpswatch-release) over checksums.txt verified against a public key compiled into the binary; refuse when missing or invalid
+- [x] update: download, sha256 check, extract the two binaries, self-test, atomic swap, restart, health check on agent.status version, rollback on failure
+- [x] update: skip package-managed (/usr/bin), container and dev builds
+- [x] deploy: vpswatch-update.service + .timer (daily, randomized), OpenRC periodic script; installer enables by default, --no-auto-update turns it off
+- [x] ci: sign checksums.txt with ssh-keygen -Y sign from the RELEASE_SIGNING_KEY secret
+- [x] agent: emit agent_updated when the version changes across restarts
+- [x] rules: CLAUDE.md allows only the updater to restart vpswatch's own services; ADR-0003
+- [x] owner: create the release key, add the secret, send the public key
