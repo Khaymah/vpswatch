@@ -1,0 +1,18 @@
+[Unit]
+Description=vpswatch self-update (signed releases on the installed channel)
+Documentation=https://github.com/Khaymah/vpswatch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vpswatch update --apply --config /etc/vpswatch/config.yaml
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes

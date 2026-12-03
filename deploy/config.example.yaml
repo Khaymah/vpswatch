@@ -39,6 +39,9 @@ store:
   minute_retention: 168h
   hour_retention: 2160h
 
+update:
+  channel: auto
+
 inventory:
   panel: auto
   nginx_conf_dirs: []

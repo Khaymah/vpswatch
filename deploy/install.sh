@@ -9,10 +9,11 @@ MODE=""
 LISTEN=""
 PUBLIC_URL=""
 ACME_EMAIL=""
+AUTO_UPDATE=1
 
 usage() {
 	cat <<'USAGE'
-usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen HOST:PORT] [--acme-email EMAIL] [--version vX.Y.Z]
+usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen HOST:PORT] [--acme-email EMAIL] [--version vX.Y.Z] [--no-auto-update]
 
   ssh      dashboard only over "vpswatch open user@host" (default, nothing listens on the network)
   proxy    listen on 127.0.0.1:8787 behind nginx/Caddy/Cloudflare Tunnel; needs --public-url https://...
@@ -20,6 +21,8 @@ usage: install.sh [--mode ssh|proxy|private|direct] [--public-url URL] [--listen
   direct   serve HTTPS on :443 with Let's Encrypt; needs --public-url https://your.domain
 
 Re-running the script upgrades in place and keeps /etc/vpswatch/config.yaml.
+Auto-update is on: a daily timer installs signed releases from the same channel
+(rc installs follow rc releases, stable installs follow stable ones).
 USAGE
 }
 
@@ -35,6 +38,7 @@ while [ $# -gt 0 ]; do
 	--listen) LISTEN=${2:-}; shift 2 ;;
 	--acme-email) ACME_EMAIL=${2:-}; shift 2 ;;
 	--version) VERSION=${2:-}; shift 2 ;;
+	--no-auto-update) AUTO_UPDATE=0; shift ;;
 	-h | --help) usage; exit 0 ;;
 	*) usage >&2; die "unknown argument: $1" ;;
 	esac
@@ -215,6 +219,13 @@ if [ -n "$MODE" ] && [ "$MODE" != "ssh" ]; then
 	fi
 fi
 
+if ! grep -q '^update:' "$CONFIG"; then
+	printf '\nupdate:\n  channel: auto\n' >>"$CONFIG"
+fi
+if [ "$AUTO_UPDATE" -eq 0 ]; then
+	sed -i 's|^  channel: .*|  channel: off|' "$CONFIG"
+fi
+
 REMOTE=0
 has_value() {
 	grep -Eq "^$1: *(\"[^\"]+\"|[^\" #][^ ]*)" "$CONFIG"
@@ -256,8 +267,15 @@ if [ "$INIT" = "systemd" ]; then
 			printf 'SocketBindAllow=tcp:%s\nSocketBindDeny=any\n' "$PORT" >>"$DROPIN/remote.conf"
 		fi
 	fi
+	sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/systemd/vpswatch-update.service" >"$UNITS/vpswatch-update.service"
+	install -m 0644 "$DEPLOY/systemd/vpswatch-update.timer" "$UNITS/vpswatch-update.timer"
 	run systemctl daemon-reload
 	run systemctl enable vpswatch-agent.service vpswatch-web.service
+	if [ "$AUTO_UPDATE" -eq 1 ]; then
+		run systemctl enable --now vpswatch-update.timer
+	else
+		run systemctl disable --now vpswatch-update.timer
+	fi
 	run systemctl restart vpswatch-agent.service vpswatch-web.service
 else
 	install -d "$DESTDIR/etc/init.d"
@@ -270,6 +288,13 @@ else
 		chmod 0755 "$DESTDIR/etc/init.d/$s"
 		run rc-update add "$s" default
 	done
+	install -d "$DESTDIR/etc/periodic/daily"
+	if [ "$AUTO_UPDATE" -eq 1 ]; then
+		sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/openrc/vpswatch-update" >"$DESTDIR/etc/periodic/daily/vpswatch-update"
+		chmod 0755 "$DESTDIR/etc/periodic/daily/vpswatch-update"
+	else
+		rm -f "$DESTDIR/etc/periodic/daily/vpswatch-update"
+	fi
 	run rc-service vpswatch-agent restart
 	run rc-service vpswatch-web restart
 fi
@@ -283,6 +308,9 @@ fi
 echo
 echo "vpswatch $("$DESTDIR$BIN_DIR/vpswatch" version) installed ($INIT)."
 echo "check:   vpswatch status"
+if [ "$AUTO_UPDATE" -eq 1 ]; then
+	echo "updates: daily, signed releases only (turn off with --no-auto-update or update.channel: off)"
+fi
 if [ "$REMOTE" -eq 1 ]; then
 	echo "log in:  vpswatch login     (prints a one-time link)"
 else
