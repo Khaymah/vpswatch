@@ -41,7 +41,7 @@ func ParsePHPSlow(r io.Reader, now time.Time, roots []string) model.PHPSlow {
 	out := model.PHPSlow{Known: true, Top: []model.PHPSlowFunc{}}
 	counts := map[string]int{}
 	var at time.Time
-	mine, wantFrame := false, false
+	wantFrame := false
 	br := bufio.NewReaderSize(r, maxLine)
 	long := false
 	for {
@@ -55,11 +55,10 @@ func ParsePHPSlow(r io.Reader, now time.Time, roots []string) model.PHPSlow {
 			switch {
 			case phpSlowHeadRe.MatchString(s):
 				at, _ = time.ParseInLocation(phpSlowStamp, phpSlowHeadRe.FindStringSubmatch(s)[1], time.Local)
-				mine, wantFrame = false, false
+				wantFrame = false
 			case strings.HasPrefix(s, phpScriptKey):
-				mine = !at.IsZero() && !at.After(now) && now.Sub(at) < 24*time.Hour && underRoot(strings.TrimPrefix(s, phpScriptKey), roots)
-				wantFrame = mine
-				if mine {
+				wantFrame = !at.IsZero() && !at.After(now) && now.Sub(at) < 24*time.Hour && underRoot(strings.TrimPrefix(s, phpScriptKey), roots)
+				if wantFrame {
 					out.Count24h++
 					if at.After(out.LastAt) {
 						out.LastAt = at
