@@ -51,7 +51,7 @@ Acceptance: Disk is attributed to owners with flags and reclaimable totals, watc
 - [x] files: change watch on /etc, /var/www, cron (fanotify or inotify), metadata only
 - [x] events feed in the agent
 - [x] alerts: Telegram with rate limiting
-- [ ] ui: File Audit page, Recent events, Settings (read-only view of config)
+- [x] ui: File Audit page, Recent events, Settings (read-only view of config)
 
 ## Notes
 - Owner wants laptop-only access; no mobile, no public exposure (ADR-0001).

@@ -118,7 +118,8 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
 | inventory | أول مرة بعد 15s، وبعدين كل 5m | ‏units و timers و cron و pm2 و vhosts، وبيطلّع event ‏`unit_failed` |
 | evaluate | أول مرة بعد 30s، وبعدين كل 5m | ‏baselines من الـ store و rules و usage verdicts، وبيطلّع events للـ findings |
-| file audit | أول مرة بعد 2m، وبعدين كل 6h (`files.audit_every`) | ‏walk بحد أقصى 200k entry لكل root، وحفظ size يومي، و growth من 7 أيام |
+| file audit | أول مرة بعد 2m، وبعدين كل 6h (`files.audit_every`) | ‏walk بحد أقصى 200k entry لكل root، بيقرا الـ directories على batches، وما بيعديش لـ mount تاني (NFS أو fuse)، والـ owners المتداخلة بتتحسب مرة واحدة. بيحفظ size يومي، والـ growth بيتقارن بقراءة عمرها من 6 لـ 8 أيام |
+| events | queue (1024) | ‏insert على batches في transaction واحدة. أكتر من 20 تغيير في الـ debounce الواحد بيتجمعوا في event واحد لكل watch path |
 | watch | inotify | ‏`file_changed` events كل 2s debounce |
 | alerts | queue | ‏Telegram للـ events اللي severity بتاعتها ≥ `alerts.min_severity` |
 | ipc server | لكل connection | بيقرا من `live` تحت RWMutex |
@@ -178,7 +179,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | UI design | Aurora Dark tokens + reference prototype | الـ prototype المعتمد |
 | Config | `gopkg.in/yaml.v3` | الـ path من `VPSWATCH_CONFIG` أو `/etc/vpswatch/config.yaml` |
 | File watch | ‏`syscall` inotify | من غير dependency، و fanotify محتاج `CAP_SYS_ADMIN` |
-| Telegram | ‏`net/http` | الـ credential بيتقري من `alerts.telegram.credential_file`، وعمره ما بيظهر في الـ config API ولا في الـ errors |
+| Telegram | ‏`net/http` | الـ credential بيتقري من `alerts.telegram.credential_file` (لازم يكون مش readable لـ others)، والـ `api_url` لازم https. الـ credential عمره ما بيظهر في الـ errors، والـ `chat_id` بيتعمله mask في `/api/config`. الـ critical بيعدّي الـ hourly cap بس مش الـ cooldown |
 
 ## المراحل
 
