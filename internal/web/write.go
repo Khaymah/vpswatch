@@ -19,10 +19,11 @@ const (
 )
 
 var writePaths = map[string]bool{
-	"/api/settings":        true,
-	"/api/settings/reset":  true,
-	"/api/settings/test":   true,
-	"/api/insights/ignore": true,
+	"/api/settings":         true,
+	"/api/settings/reset":   true,
+	"/api/settings/test":    true,
+	"/api/insights/ignore":  true,
+	"/api/insights/explain": true,
 }
 
 type actorKey struct{}
@@ -116,6 +117,19 @@ func (s *Server) handleChannelTest(w http.ResponseWriter, r *http.Request) {
 	}
 	var out json.RawMessage
 	err := s.agent.Call(r.Context(), ipc.MethodChannelTest, map[string]any{"id": body.ID}, &out)
+	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleExplain(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID   string `json:"id"`
+		Lang string `json:"lang"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	var out json.RawMessage
+	err := s.agent.Call(r.Context(), ipc.MethodInsightExplain, map[string]any{"id": body.ID, "lang": body.Lang}, &out)
 	s.writeResult(w, err, out)
 }
 

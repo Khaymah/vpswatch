@@ -59,6 +59,16 @@ type Checks struct {
 	BackupDirs []string `yaml:"backup_dirs" json:"backup_dirs"`
 }
 
+type AI struct {
+	Enabled      bool     `yaml:"enabled" json:"enabled"`
+	Model        string   `yaml:"model" json:"model"`
+	PrivatePaths []string `yaml:"private_paths" json:"private_paths"`
+	KeySet       bool     `yaml:"-" json:"key_set"`
+	Key          string   `yaml:"-" json:"key,omitempty"`
+}
+
+const AISecretID = "_ai"
+
 type Project struct {
 	Name string   `yaml:"name" json:"name"`
 	Apps []string `yaml:"apps" json:"apps"`
@@ -110,6 +120,7 @@ type Settings struct {
 	Projects  []Project     `yaml:"projects" json:"projects"`
 	Update    Update        `yaml:"update" json:"update"`
 	Checks    Checks        `yaml:"checks" json:"checks"`
+	AI        AI            `yaml:"ai" json:"ai"`
 }
 
 func (c Config) Settings() Settings {
@@ -117,7 +128,7 @@ func (c Config) Settings() Settings {
 		Language: c.Language, Onboarded: c.Onboarded, Spike: c.Spike,
 		Alerts:    AlertSettings{MinSeverity: c.Alerts.MinSeverity, Cooldown: c.Alerts.Cooldown, MaxPerHour: c.Alerts.MaxPerHour, Channels: c.Alerts.Channels, Digest: c.Alerts.Digest},
 		Files:     FileSettings{ExtraRoots: c.Files.ExtraRoots, WatchPaths: c.Files.WatchPaths, AuditEvery: c.Files.AuditEvery},
-		Inventory: c.Inventory, Insights: c.Insights, Projects: c.Projects, Update: c.Update, Checks: c.Checks,
+		Inventory: c.Inventory, Insights: c.Insights, Projects: c.Projects, Update: c.Update, Checks: c.Checks, AI: c.AI,
 	}
 }
 
@@ -126,7 +137,8 @@ func (c Config) WithSettings(s Settings) Config {
 	c.Alerts.MinSeverity, c.Alerts.Cooldown, c.Alerts.MaxPerHour = s.Alerts.MinSeverity, s.Alerts.Cooldown, s.Alerts.MaxPerHour
 	c.Alerts.Channels, c.Alerts.Digest = s.Alerts.Channels, s.Alerts.Digest
 	c.Files.ExtraRoots, c.Files.WatchPaths, c.Files.AuditEvery = s.Files.ExtraRoots, s.Files.WatchPaths, s.Files.AuditEvery
-	c.Inventory, c.Insights, c.Projects, c.Update, c.Checks = s.Inventory, s.Insights, s.Projects, s.Update, s.Checks
+	c.Inventory, c.Insights, c.Projects, c.Update, c.Checks, c.AI = s.Inventory, s.Insights, s.Projects, s.Update, s.Checks, s.AI
+	c.AI.Key, c.AI.KeySet = "", false
 	return c
 }
 
@@ -152,6 +164,8 @@ var (
 	channelIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	kindRe      = regexp.MustCompile(`^[a-z][a-z_]{0,39}$`)
 	clockRe     = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	modelRe     = regexp.MustCompile(`^claude-[a-z0-9-]{3,60}$`)
+	aiKeyRe     = regexp.MustCompile(`^sk-ant-[A-Za-z0-9_-]{20,300}$`)
 	chatIDRe    = regexp.MustCompile(`^-?[0-9]{1,20}$|^@[A-Za-z0-9_]{5,32}$`)
 )
 
@@ -232,6 +246,8 @@ func (c Config) validateSettings() error {
 		return fmt.Errorf("config: at most %d ignored insights", maxIgnored)
 	case len(c.Projects) > maxProjects:
 		return fmt.Errorf("config: at most %d projects", maxProjects)
+	case !modelRe.MatchString(c.AI.Model):
+		return errors.New("config: ai.model must be a Claude model id such as claude-opus-5-5")
 	}
 	seen := map[string]bool{}
 	for _, ch := range c.Alerts.Channels {
@@ -260,7 +276,7 @@ func (c Config) validateSettings() error {
 			}
 		}
 	}
-	for what, list := range map[string][]string{"files.extra_roots": c.Files.ExtraRoots, "files.watch_paths": c.Files.WatchPaths, "inventory.nginx_conf_dirs": c.Inventory.NginxConfDirs, "checks.backup_dirs": c.Checks.BackupDirs} {
+	for what, list := range map[string][]string{"files.extra_roots": c.Files.ExtraRoots, "files.watch_paths": c.Files.WatchPaths, "inventory.nginx_conf_dirs": c.Inventory.NginxConfDirs, "checks.backup_dirs": c.Checks.BackupDirs, "ai.private_paths": c.AI.PrivatePaths} {
 		if err := validPaths(what, list); err != nil {
 			return err
 		}
@@ -295,6 +311,13 @@ func ValidateSecret(channelType, secret string) error {
 	case ChannelWebhook:
 	default:
 		return errors.New("config: unknown channel type")
+	}
+	return nil
+}
+
+func ValidateAIKey(key string) error {
+	if !aiKeyRe.MatchString(key) {
+		return errors.New("config: that does not look like an Anthropic API key (it starts with sk-ant-)")
 	}
 	return nil
 }

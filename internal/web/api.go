@@ -52,6 +52,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/settings/reset", s.handleSettingsReset)
 	s.mux.HandleFunc("POST /api/settings/test", s.handleChannelTest)
 	s.mux.HandleFunc("POST /api/insights/ignore", s.handleIgnore)
+	s.mux.HandleFunc("POST /api/insights/explain", s.handleExplain)
 	s.mux.HandleFunc("GET /api/history/range", s.handleRange(ipc.MethodHistoryRange))
 	s.mux.HandleFunc("GET /api/groups/{key}/history", s.handleRange(ipc.MethodGroupHistory))
 	s.mux.HandleFunc("GET /api/", func(w http.ResponseWriter, _ *http.Request) {

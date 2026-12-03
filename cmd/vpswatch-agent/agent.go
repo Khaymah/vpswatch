@@ -68,6 +68,7 @@ type agent struct {
 	appMarks       map[string]appMark
 	packagesAt     time.Time
 	post           postureState
+	explain        explainState
 }
 
 func newAgent(cfg, base config.Config) (*agent, error) {

@@ -131,6 +131,7 @@ func (a *agent) settingsView() settingsView {
 		s.Alerts.Channels[n].SecretSet = secrets[s.Alerts.Channels[n].ID] != ""
 		s.Alerts.Channels[n].Secret = ""
 	}
+	s.AI.KeySet, s.AI.Key = secrets[config.AISecretID] != "", ""
 	return settingsView{
 		Settings: s, Channels: a.dispatch.Status(), InsightKinds: insightKinds,
 		Locked:         lockedView{Mode: c.Web.Mode(), Listen: c.Web.Listen, PublicURL: c.Web.PublicURL, ConfigPath: config.Path(), StateDir: c.Agent.StateDir, StorePath: c.Store.Path},
@@ -149,6 +150,10 @@ func changedKeys(old, next config.Settings, secretsChanged []string) []string {
 		}
 	}
 	for _, id := range secretsChanged {
+		if id == config.AISecretID {
+			out = append(out, "ai.key")
+			continue
+		}
 		out = append(out, "alerts.channels."+id+".secret")
 	}
 	sort.Strings(out)
@@ -185,6 +190,19 @@ func (a *agent) saveSettings(next config.Settings, actor string) (settingsView, 
 		}
 		ch.Secret, ch.SecretSet = "", false
 	}
+	switch {
+	case next.AI.Key != "":
+		if err := config.ValidateAIKey(next.AI.Key); err != nil {
+			return settingsView{}, ipc.Invalid(err)
+		}
+		keep[config.AISecretID] = next.AI.Key
+		if secrets[config.AISecretID] != next.AI.Key {
+			secretsChanged = append(secretsChanged, config.AISecretID)
+		}
+	case secrets[config.AISecretID] != "":
+		keep[config.AISecretID] = secrets[config.AISecretID]
+	}
+	next.AI.Key, next.AI.KeySet = "", false
 	for id := range secrets {
 		if _, ok := keep[id]; !ok {
 			secretsChanged = append(secretsChanged, id)

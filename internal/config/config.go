@@ -37,6 +37,7 @@ type Config struct {
 	Insights  Insights  `yaml:"insights" json:"insights"`
 	Projects  []Project `yaml:"projects" json:"projects"`
 	Checks    Checks    `yaml:"checks" json:"checks"`
+	AI        AI        `yaml:"ai" json:"ai"`
 }
 
 type Update struct {
@@ -316,6 +317,7 @@ func Default() Config {
 		Update:    Update{Channel: "auto"},
 		Language:  "ar",
 		Checks:    Checks{Sites: true},
+		AI:        AI{Model: "claude-opus-5-5"},
 		Insights:  Insights{UnusedAfterDays: 14},
 		Alerts: Alerts{
 			MinSeverity: "warning",

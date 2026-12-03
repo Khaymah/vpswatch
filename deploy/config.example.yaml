@@ -73,6 +73,11 @@ alerts:
 
 language: ar
 
+ai:
+  enabled: false
+  model: claude-opus-5-5
+  private_paths: []
+
 checks:
   sites: true
   backup_dirs: []
