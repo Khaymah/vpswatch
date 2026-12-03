@@ -1183,7 +1183,7 @@ export const en: Record<Key, string> = {
   "reason.unit_stopped": "A service you added that is not running now.",
   "kind.insight.stopped_units": "Enabled services that are not running",
   "app.slowPaths": "Slowest pages today",
-  "app.slowTime": "average {avg} · longest {max} · from {n} requests",
+  "app.slowTime": "average {avg} · 95% under {p95} · longest {max} · from {n} requests",
   "app.slowNote": "The time nginx logged for each request; shown only when the log format includes request_time.",
   "an.logHours": "The site logged {n} error lines in the last 24 hours, most of them in the hour {hour} ({m}).",
   "db.slowTitle": "Slow queries (MySQL)",
@@ -1200,4 +1200,5 @@ export const en: Record<Key, string> = {
   "db.slowUnknownPg": "We found no PostgreSQL log, or statement durations are not logged in it. To get these numbers, set log_min_duration_statement in the PostgreSQL settings.",
   "db.slowNotePg": "From the PostgreSQL log we read only the duration and the database name; the statement text is never read or stored.",
   "db.slowRowShort": "{n} statements · average {avg} · longest {max}",
+  "app.speed": "Response speed today: half of the requests are faster than {p50}, and 95% are faster than {p95}.",
 };

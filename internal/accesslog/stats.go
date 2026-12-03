@@ -22,10 +22,43 @@ type bucket struct {
 	err5xx   int
 }
 
+var timeBounds = [...]int{5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000}
+
+type timeHist [len(timeBounds) + 1]uint32
+
+func (h *timeHist) add(ms int) {
+	for i, b := range timeBounds {
+		if ms <= b {
+			h[i]++
+			return
+		}
+	}
+	h[len(timeBounds)]++
+}
+
+func (h *timeHist) quantile(q float64, total, maxMs int) int {
+	if total == 0 {
+		return 0
+	}
+	need := uint32(float64(total)*q + 0.999999)
+	var seen uint32
+	for i, n := range h {
+		seen += n
+		if seen >= need {
+			if i < len(timeBounds) && timeBounds[i] < maxMs {
+				return timeBounds[i]
+			}
+			return maxMs
+		}
+	}
+	return maxMs
+}
+
 type pathCount struct {
 	requests, err5xx int
 	timed, maxMs     int
 	totalMs          int64
+	hist             timeHist
 }
 
 type Stats struct {
@@ -34,6 +67,8 @@ type Stats struct {
 	buckets       [hours]bucket
 	paths         map[string]*pathCount
 	pathsDay      int64
+	timed, maxMs  int
+	hist          timeHist
 }
 
 func newStats() *Stats { return &Stats{paths: map[string]*pathCount{}} }
@@ -69,6 +104,7 @@ func (s *Stats) add(h Hit, now time.Time) {
 			return
 		}
 		s.paths, s.pathsDay = map[string]*pathCount{}, day
+		s.timed, s.maxMs, s.hist = 0, 0, timeHist{}
 	}
 	if h.Bot {
 		return
@@ -89,6 +125,10 @@ func (s *Stats) add(h Hit, now time.Time) {
 		pc.timed++
 		pc.totalMs += int64(h.Millis)
 		pc.maxMs = max(pc.maxMs, h.Millis)
+		pc.hist.add(h.Millis)
+		s.timed++
+		s.maxMs = max(s.maxMs, h.Millis)
+		s.hist.add(h.Millis)
 	}
 }
 
@@ -107,6 +147,10 @@ type Summary = model.Traffic
 
 func (s *Stats) Summary(now time.Time, top int) Summary {
 	out := Summary{LastRequestAt: s.LastRequestAt, LastHumanAt: s.LastHumanAt}
+	if s.timed >= minTimedHits {
+		out.TimedRequests = s.timed
+		out.P50Millis, out.P95Millis = s.hist.quantile(0.5, s.timed, s.maxMs), s.hist.quantile(0.95, s.timed, s.maxMs)
+	}
 	cur := now.Unix() / 3600
 	for _, b := range s.buckets {
 		if b.hour > cur-24 && b.hour <= cur {
@@ -119,6 +163,7 @@ func (s *Stats) Summary(now time.Time, top int) Summary {
 		hit := model.PathHit{Path: p, Requests: c.requests, Errors5xx: c.err5xx}
 		if c.timed > 0 {
 			hit.Timed, hit.AvgMillis, hit.MaxMillis = c.timed, int(c.totalMs/int64(c.timed)), c.maxMs
+			hit.P95Millis = c.hist.quantile(0.95, c.timed, c.maxMs)
 		}
 		out.TopPaths = append(out.TopPaths, hit)
 		if c.timed >= minTimedHits {

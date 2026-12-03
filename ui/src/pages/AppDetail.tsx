@@ -16,7 +16,7 @@ import { iso, t, tx, type Key } from "../i18n";
 import type { App, AppDomain } from "../lib/types";
 
 const SLOW_MS = 500;
-const seconds = (ms: number): string => iso(`${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`);
+const seconds = (ms: number): string => iso(ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`);
 
 function Domain({ d }: { d: AppDomain }) {
   const human = Math.max(0, d.requests_24h - d.bot_requests_24h);
@@ -44,6 +44,7 @@ function Domain({ d }: { d: AppDomain }) {
           </li>
         </ul>
       )}
+      {(d.timed_requests ?? 0) > 0 && <p className="row-meta">{t("app.speed", { p50: seconds(d.p50_millis ?? 0), p95: seconds(d.p95_millis ?? 0) })}</p>}
       {paths.length > 0 && (
         <>
           <h4 className="section-title">{t("app.topPaths")}</h4>
@@ -64,7 +65,7 @@ function Domain({ d }: { d: AppDomain }) {
             {slow.map((p) => (
               <li key={p.path}>
                 <Ltr className="mono">{p.path}</Ltr>
-                <span className="num">{t("app.slowTime", { avg: seconds(p.avg_millis ?? 0), max: seconds(p.max_millis ?? 0), n: count(p.timed ?? 0) })}</span>
+                <span className="num">{t("app.slowTime", { avg: seconds(p.avg_millis ?? 0), p95: seconds(p.p95_millis ?? 0), max: seconds(p.max_millis ?? 0), n: count(p.timed ?? 0) })}</span>
               </li>
             ))}
           </ul>

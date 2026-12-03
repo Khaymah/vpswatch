@@ -386,6 +386,7 @@ export interface PathHit {
   timed?: number;
   avg_millis?: number;
   max_millis?: number;
+  p95_millis?: number;
 }
 
 export interface AppDomain {
@@ -399,6 +400,9 @@ export interface AppDomain {
   errors_5xx_24h: number;
   top_paths?: PathHit[] | null;
   slow_paths?: PathHit[] | null;
+  timed_requests?: number;
+  p50_millis?: number;
+  p95_millis?: number;
   has_traffic: boolean;
   upstream_missing?: number[] | null;
 }

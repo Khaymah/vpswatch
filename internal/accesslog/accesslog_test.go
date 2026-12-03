@@ -275,3 +275,37 @@ func TestStats_SlowestPathsNeedEnoughTimedRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestStats_RequestTimePercentiles(t *testing.T) {
+	now := time.Date(2026, 12, 3, 13, 0, 0, 0, time.UTC)
+	s := newStats()
+	add := func(path string, ms, n int) {
+		for i := 0; i < n; i++ {
+			s.add(Hit{At: now.Add(-time.Minute), Path: path, Status: 200, Millis: ms, Timed: true}, now)
+		}
+	}
+	add("/", 40, 90)
+	add("/report", 3000, 9)
+	add("/export", 45000, 1)
+	sum := s.Summary(now, 10)
+	if sum.TimedRequests != 100 || sum.P50Millis != 50 || sum.P95Millis != 5000 {
+		t.Errorf("site percentiles %+v", sum)
+	}
+	for _, p := range sum.TopPaths {
+		switch p.Path {
+		case "/":
+			if p.P95Millis != 40 {
+				t.Errorf("a percentile above the slowest request: %+v", p)
+			}
+		case "/export":
+			if p.P95Millis != 45000 {
+				t.Errorf("export %+v", p)
+			}
+		}
+	}
+	few := newStats()
+	few.add(Hit{At: now.Add(-time.Minute), Path: "/", Status: 200, Millis: 10, Timed: true}, now)
+	if got := few.Summary(now, 10); got.TimedRequests != 0 || got.P95Millis != 0 {
+		t.Errorf("percentiles from too few requests: %+v", got)
+	}
+}

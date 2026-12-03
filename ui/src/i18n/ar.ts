@@ -1181,7 +1181,7 @@ export const ar = {
   "reason.unit_stopped": "خدمة أضفتها أنت وهي لا تعمل الآن.",
   "kind.insight.stopped_units": "خدمات مفعّلة لا تعمل",
   "app.slowPaths": "أبطأ الصفحات اليوم",
-  "app.slowTime": "المتوسط {avg} · الأقصى {max} · من {n} طلباً",
+  "app.slowTime": "المتوسط {avg} · 95% أسرع من {p95} · الأقصى {max} · من {n} طلباً",
   "app.slowNote": "الوقت كما سجّله nginx لكل طلب، ويظهر فقط إذا كان تنسيق السجل يحتوي request_time.",
   "an.logHours": "سجّل الموقع {n} سطر خطأ في آخر 24 ساعة، وأكثرها في الساعة {hour} ({m}).",
   "db.slowTitle": "الاستعلامات البطيئة (MySQL)",
@@ -1198,4 +1198,5 @@ export const ar = {
   "db.slowUnknownPg": "لم نجد سجل PostgreSQL، أو لا تُسجَّل فيه مدة الاستعلامات. إن أردت هذه الأرقام فاضبط log_min_duration_statement في إعدادات PostgreSQL.",
   "db.slowNotePg": "نقرأ من سجل PostgreSQL المدة واسم القاعدة فقط، ولا نقرأ نص الاستعلام ولا نخزّنه.",
   "db.slowRowShort": "{n} استعلاماً · المتوسط {avg} · الأطول {max}",
+  "app.speed": "سرعة الرد اليوم: نصف الطلبات أسرع من {p50}، و95% منها أسرع من {p95}.",
 } as const;

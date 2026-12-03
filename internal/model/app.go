@@ -52,6 +52,9 @@ type AppDomain struct {
 	Errors5xx24h    int       `json:"errors_5xx_24h"`
 	TopPaths        []PathHit `json:"top_paths,omitempty"`
 	SlowPaths       []PathHit `json:"slow_paths,omitempty"`
+	TimedRequests   int       `json:"timed_requests,omitempty"`
+	P50Millis       int       `json:"p50_millis,omitempty"`
+	P95Millis       int       `json:"p95_millis,omitempty"`
 	HasTraffic      bool      `json:"has_traffic"`
 	UpstreamMissing []uint16  `json:"upstream_missing,omitempty"`
 }
@@ -63,6 +66,7 @@ type PathHit struct {
 	Timed     int    `json:"timed,omitempty"`
 	AvgMillis int    `json:"avg_millis,omitempty"`
 	MaxMillis int    `json:"max_millis,omitempty"`
+	P95Millis int    `json:"p95_millis,omitempty"`
 }
 
 type App struct {
@@ -163,6 +167,9 @@ type Traffic struct {
 	Errors5xx24h   int       `json:"errors_5xx_24h"`
 	TopPaths       []PathHit `json:"top_paths,omitempty"`
 	SlowPaths      []PathHit `json:"slow_paths,omitempty"`
+	TimedRequests  int       `json:"timed_requests,omitempty"`
+	P50Millis      int       `json:"p50_millis,omitempty"`
+	P95Millis      int       `json:"p95_millis,omitempty"`
 }
 
 type AppRecord struct {
