@@ -1,6 +1,7 @@
 package files
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -30,10 +31,10 @@ const (
 
 var backupSuffixes = []string{".bak", ".old", ".orig", ".sql", ".sql.gz", ".dump", ".tar", ".tar.gz", ".tgz", ".zip", ".7z", ".backup"}
 
-func classifyFile(h FileHit) (model.Waste, bool) {
+func classifyFile(h FileHit, exists func(string) bool) (model.Waste, bool) {
 	name := path.Base(h.Path)
 	if strings.HasSuffix(name, ".log") && h.Size >= bigLogBytes {
-		rotated := h.Sibling[name+".1"] || h.Sibling[name+".1.gz"] || h.Sibling[name+".gz"]
+		rotated := exists(h.Path+".1") || exists(h.Path+".1.gz") || exists(h.Path+".gz")
 		if !rotated {
 			return model.Waste{Kind: WasteUnrotatedLog, Path: h.Path, Bytes: h.Size, Detail: "large log with no rotated siblings; add a logrotate rule"}, true
 		}
@@ -69,15 +70,27 @@ func sampledHash(fsys FS, p string, size uint64) (string, error) {
 	return fmt.Sprintf("%x-%d", h.Sum(nil), size), nil
 }
 
-func Duplicates(fsys FS, candidates []FileHit) []model.Waste {
+func Duplicates(ctx context.Context, fsys FS, candidates []FileHit) []model.Waste {
 	bySize := map[uint64][]string{}
+	seenInode := map[[2]uint64]bool{}
 	for _, c := range candidates {
-		if c.Size >= duplicateBytes {
-			bySize[c.Size] = append(bySize[c.Size], c.Path)
+		if c.Size < duplicateBytes {
+			continue
 		}
+		if c.Ino != 0 {
+			id := [2]uint64{c.Dev, c.Ino}
+			if seenInode[id] {
+				continue
+			}
+			seenInode[id] = true
+		}
+		bySize[c.Size] = append(bySize[c.Size], c.Path)
 	}
 	var out []model.Waste
 	for size, paths := range bySize {
+		if ctx.Err() != nil {
+			break
+		}
 		if len(paths) < 2 {
 			continue
 		}
@@ -93,20 +106,23 @@ func Duplicates(fsys FS, candidates []FileHit) []model.Waste {
 			}
 			sort.Strings(same)
 			for _, p := range same[1:] {
-				out = append(out, model.Waste{Kind: WasteDuplicate, Path: p, Bytes: size, Detail: "same size and sampled content as " + same[0]})
+				out = append(out, model.Waste{Kind: WasteDuplicate, Path: p, Bytes: size, Detail: "likely copy of " + same[0] + " (same size, first and last 1 MiB match); compare fully before deleting"})
 			}
 		}
 	}
 	return out
 }
 
-func DeletedOpen(fsys FS, pidGroup map[int32]string) []model.Waste {
+func DeletedOpen(ctx context.Context, fsys FS, pidGroup map[int32]string) []model.Waste {
 	pids, err := fsys.ReadDir("proc")
 	if err != nil {
 		return nil
 	}
 	var out []model.Waste
 	for _, e := range pids {
+		if ctx.Err() != nil {
+			break
+		}
 		pid, err := strconv.ParseInt(e.Name(), 10, 32)
 		if err != nil {
 			continue

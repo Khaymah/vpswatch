@@ -1,11 +1,16 @@
 package files
 
 import (
+	"context"
+	"errors"
+	"io"
 	"io/fs"
 	"path"
 	"strings"
 	"time"
 )
+
+const dirBatch = 512
 
 type Limits struct {
 	MaxEntries int
@@ -15,10 +20,11 @@ type Limits struct {
 func DefaultLimits() Limits { return Limits{MaxEntries: 200_000, MaxDepth: 32} }
 
 type FileHit struct {
-	Path    string
-	Size    uint64
-	ModAt   time.Time
-	Sibling map[string]bool
+	Path  string
+	Size  uint64
+	ModAt time.Time
+	Dev   uint64
+	Ino   uint64
 }
 
 type Summary struct {
@@ -30,19 +36,39 @@ type Summary struct {
 	entries    int
 }
 
+type WalkSpec struct {
+	Root   string
+	Skip   map[string]bool
+	OnFile func(FileHit)
+	OnDir  func(p string, bytes uint64)
+}
+
 type walker struct {
+	ctx    context.Context
 	fsys   FS
 	limits Limits
-	onFile func(FileHit)
-	onDir  func(p string, bytes uint64)
+	spec   WalkSpec
+	dev    uint64
+	hasDev bool
 	sum    *Summary
 }
 
-func Walk(fsys FS, root string, limits Limits, onFile func(FileHit), onDir func(string, uint64)) Summary {
+func Walk(ctx context.Context, fsys FS, limits Limits, spec WalkSpec) Summary {
 	var s Summary
-	w := walker{fsys: fsys, limits: limits, onFile: onFile, onDir: onDir, sum: &s}
-	w.dir(root, 0)
+	w := walker{ctx: ctx, fsys: fsys, limits: limits, spec: spec, sum: &s}
+	if fi, err := fsys.Stat(strings.TrimPrefix(spec.Root, "/")); err == nil {
+		w.dev, _, w.hasDev = fileID(fi)
+	}
+	w.dir(spec.Root, 0)
 	return s
+}
+
+func (w *walker) stop() bool {
+	if w.ctx.Err() != nil || w.sum.entries >= w.limits.MaxEntries {
+		w.sum.Truncated = true
+		return true
+	}
+	return false
 }
 
 func (w *walker) dir(p string, depth int) uint64 {
@@ -50,59 +76,78 @@ func (w *walker) dir(p string, depth int) uint64 {
 		w.sum.Truncated = true
 		return 0
 	}
-	entries, err := w.fsys.ReadDir(strings.TrimPrefix(p, "/"))
+	d, err := w.fsys.OpenDir(strings.TrimPrefix(p, "/"))
 	if err != nil {
 		return 0
 	}
-	var names map[string]bool
+	defer func() { _ = d.Close() }()
 	var total uint64
-	for _, e := range entries {
-		if w.sum.entries >= w.limits.MaxEntries {
-			w.sum.Truncated = true
+	for {
+		if w.stop() {
 			return total
 		}
-		w.sum.entries++
-		child := path.Join(p, e.Name())
-		if e.Type()&fs.ModeSymlink != 0 {
-			continue
-		}
-		if e.IsDir() {
-			if !usable(child) {
-				continue
+		entries, err := d.ReadDir(dirBatch)
+		for _, e := range entries {
+			if w.stop() {
+				return total
 			}
-			sub := w.dir(child, depth+1)
-			total += sub
-			if w.onDir != nil {
-				w.onDir(child, sub)
-			}
-			continue
+			w.sum.entries++
+			total += w.entry(path.Join(p, e.Name()), e, depth)
 		}
-		if !e.Type().IsRegular() {
-			continue
-		}
-		fi, err := e.Info()
 		if err != nil {
-			continue
-		}
-		size := uint64(fi.Size())
-		total += size
-		w.sum.Bytes += size
-		w.sum.Files++
-		if mt := fi.ModTime(); mt.After(w.sum.NewestMod) {
-			w.sum.NewestMod = mt
-		}
-		if at := accessTime(fi); at.After(w.sum.LastAccess) {
-			w.sum.LastAccess = at
-		}
-		if w.onFile != nil {
-			if names == nil {
-				names = make(map[string]bool, len(entries))
-				for _, n := range entries {
-					names[n.Name()] = true
-				}
+			if !errors.Is(err, io.EOF) {
+				w.sum.Truncated = true
 			}
-			w.onFile(FileHit{Path: child, Size: size, ModAt: fi.ModTime(), Sibling: names})
+			return total
 		}
 	}
-	return total
+}
+
+func (w *walker) entry(child string, e fs.DirEntry, depth int) uint64 {
+	if e.Type()&fs.ModeSymlink != 0 {
+		return 0
+	}
+	if e.IsDir() {
+		if !usable(child) || w.spec.Skip[child] || !w.sameDev(e) {
+			return 0
+		}
+		sub := w.dir(child, depth+1)
+		if w.spec.OnDir != nil {
+			w.spec.OnDir(child, sub)
+		}
+		return sub
+	}
+	if !e.Type().IsRegular() {
+		return 0
+	}
+	fi, err := e.Info()
+	if err != nil {
+		return 0
+	}
+	size := uint64(fi.Size())
+	w.sum.Bytes += size
+	w.sum.Files++
+	if mt := fi.ModTime(); mt.After(w.sum.NewestMod) {
+		w.sum.NewestMod = mt
+	}
+	if at := accessTime(fi); at.After(w.sum.LastAccess) {
+		w.sum.LastAccess = at
+	}
+	if w.spec.OnFile != nil {
+		dev, ino, _ := fileID(fi)
+		w.spec.OnFile(FileHit{Path: child, Size: size, ModAt: fi.ModTime(), Dev: dev, Ino: ino})
+	}
+	return size
+}
+
+func (w *walker) sameDev(e fs.DirEntry) bool {
+	if !w.hasDev {
+		return true
+	}
+	fi, err := e.Info()
+	if err != nil {
+		return false
+	}
+	dev, _, ok := fileID(fi)
+	return !ok || dev == w.dev
 }

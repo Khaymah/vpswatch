@@ -16,6 +16,14 @@ func Owners(fsys FS, groups []model.Group, units []model.Unit, vhosts []model.Vh
 	var out []model.PathOwner
 	add := func(p, group, source string) {
 		p = path.Clean(p)
+		if !usable(p) {
+			return
+		}
+		real, err := fsys.RealPath(strings.TrimPrefix(p, "/"))
+		if err != nil {
+			return
+		}
+		p = path.Clean(real)
 		if !usable(p) || seen[p] {
 			return
 		}

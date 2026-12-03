@@ -75,7 +75,7 @@ func TestWalk_TruncatesAtLimit(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		sparse(t, filepath.Join(root, "d", string(rune('a'+i))), 1)
 	}
-	s := Walk(DirFS(root), "/d", Limits{MaxEntries: 3, MaxDepth: 5}, nil, nil)
+	s := Walk(context.Background(), DirFS(root), Limits{MaxEntries: 3, MaxDepth: 5}, WalkSpec{Root: "/d"})
 	if !s.Truncated || s.Files != 3 {
 		t.Errorf("got %+v", s)
 	}
@@ -94,7 +94,17 @@ func TestAtimeMode_LongestMount(t *testing.T) {
 func TestOwners_SkipsSystemPathsAndDedupes(t *testing.T) {
 	units := []model.Unit{{Name: "a.service", WorkingDir: "/srv/a"}, {Name: "b.service", WorkingDir: "/"}, {Name: "c.service", WorkingDir: "/usr/lib/c"}}
 	vhosts := []model.Vhost{{ServerNames: []string{"x.com"}, Root: "/srv/a"}}
-	got := Owners(DirFS(t.TempDir()), nil, units, vhosts)
+	root := t.TempDir()
+	for _, d := range []string{"srv/a", "usr/lib/c", "etc/secret"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "etc"), filepath.Join(root, "srv/link")); err != nil {
+		t.Fatal(err)
+	}
+	units = append(units, model.Unit{Name: "d.service", WorkingDir: "/srv/link/secret"})
+	got := Owners(DirFS(root), nil, units, vhosts)
 	paths := map[string]string{}
 	for _, o := range got {
 		paths[o.Path] = o.GroupKey
@@ -107,6 +117,11 @@ func TestOwners_SkipsSystemPathsAndDedupes(t *testing.T) {
 	}
 	if _, ok := paths["/usr/lib/c"]; ok {
 		t.Error("system path accepted")
+	}
+	for p := range paths {
+		if strings.Contains(p, "link") || strings.HasPrefix(p, "/etc") {
+			t.Errorf("symlink into /etc accepted: %s", p)
+		}
 	}
 }
 
@@ -125,7 +140,7 @@ func TestDeletedOpen_FindsOwnHeldFile(t *testing.T) {
 	_ = os.Remove(f.Name())
 	pid := int32(os.Getpid())
 	found := false
-	for _, w := range DeletedOpen(DirFS("/"), map[int32]string{pid: "me"}) {
+	for _, w := range DeletedOpen(context.Background(), DirFS("/"), map[int32]string{pid: "me"}) {
 		if w.Path == f.Name() && w.GroupKey == "me" && w.Bytes == 2*mib {
 			found = true
 		}
@@ -136,9 +151,53 @@ func TestDeletedOpen_FindsOwnHeldFile(t *testing.T) {
 }
 
 func TestApplyGrowth(t *testing.T) {
-	ps := []model.PathUsage{{Path: "/a", Bytes: 300}, {Path: "/b", Bytes: 5}}
-	ApplyGrowth(ps, map[string]uint64{"/a": 100})
-	if ps[0].GrowthBytes7d != 200 || !ps[0].HasGrowth || ps[1].HasGrowth {
+	ps := []model.PathUsage{{Path: "/a", Bytes: 300}, {Path: "/b", Bytes: 5}, {Path: "/c", Bytes: 1, Truncated: true}}
+	ApplyGrowth(ps, map[string]uint64{"/a": 100, "/c": 900})
+	if ps[0].GrowthBytes7d != 200 || !ps[0].HasGrowth || ps[1].HasGrowth || ps[2].HasGrowth {
 		t.Errorf("got %+v", ps)
+	}
+}
+
+func TestDuplicates_IgnoresHardlinks(t *testing.T) {
+	root := t.TempDir()
+	sparse(t, filepath.Join(root, "a.bin"), 60*mib)
+	if err := os.Link(filepath.Join(root, "a.bin"), filepath.Join(root, "b.bin")); err != nil {
+		t.Fatal(err)
+	}
+	var hits []FileHit
+	ents, _ := os.ReadDir(root)
+	for _, e := range ents {
+		fi, _ := e.Info()
+		dev, ino, _ := fileID(fi)
+		hits = append(hits, FileHit{Path: "/" + e.Name(), Size: uint64(fi.Size()), Dev: dev, Ino: ino})
+	}
+	if got := Duplicates(context.Background(), DirFS(root), hits); len(got) != 0 {
+		t.Errorf("hardlink reported as duplicate: %+v", got)
+	}
+}
+
+func TestAuditor_Run_NestedOwnersCountedOnce(t *testing.T) {
+	root := t.TempDir()
+	sparse(t, filepath.Join(root, "var/lib/x"), 10)
+	sparse(t, filepath.Join(root, "var/lib/mysql/data"), 100)
+	owners := []model.PathOwner{{Path: "/var/lib", Source: "common"}, {Path: "/var/lib/mysql", GroupKey: "mysql.service", Source: "cwd"}}
+	audit := Auditor{FS: DirFS(root), Limits: DefaultLimits()}.Run(context.Background(), owners, nil, time.Unix(1, 0))
+	got := map[string]uint64{}
+	for _, p := range audit.Paths {
+		got[p.Path] = p.Bytes
+	}
+	if got["/var/lib"] != 10 || got["/var/lib/mysql"] != 100 {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestAuditor_Run_StopsOnCancelledContext(t *testing.T) {
+	root := t.TempDir()
+	sparse(t, filepath.Join(root, "srv/a/f"), 10)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	audit := Auditor{FS: DirFS(root), Limits: DefaultLimits()}.Run(ctx, []model.PathOwner{{Path: "/srv/a"}}, nil, time.Unix(1, 0))
+	if len(audit.Errors) == 0 {
+		t.Error("expected cancellation error")
 	}
 }

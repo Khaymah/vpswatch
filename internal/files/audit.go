@@ -29,6 +29,10 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 		}
 		return best
 	}
+	exists := func(p string) bool {
+		_, err := a.FS.Stat(strings.TrimPrefix(p, "/"))
+		return err == nil
+	}
 	var big []FileHit
 	seenWaste := map[string]bool{}
 	addWaste := func(w model.Waste) {
@@ -46,18 +50,24 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 			audit.Errors = append(audit.Errors, "audit cancelled")
 			break
 		}
-		s := Walk(a.FS, o.Path, a.Limits, func(h FileHit) {
-			if w, ok := classifyFile(h); ok {
+		skip := map[string]bool{}
+		for _, other := range owners {
+			if strings.HasPrefix(other.Path, o.Path+"/") {
+				skip[other.Path] = true
+			}
+		}
+		s := Walk(ctx, a.FS, a.Limits, WalkSpec{Root: o.Path, Skip: skip, OnFile: func(h FileHit) {
+			if w, ok := classifyFile(h, exists); ok {
 				addWaste(w)
 			}
 			if h.Size >= duplicateBytes {
 				big = append(big, h)
 			}
-		}, func(dir string, bytes uint64) {
+		}, OnDir: func(dir string, bytes uint64) {
 			if path.Base(dir) == "node_modules" && bytes >= nodeModulesBytes && !strings.Contains(path.Dir(dir), "/node_modules") {
 				addWaste(model.Waste{Kind: WasteNodeModules, Path: dir, Bytes: bytes, Detail: "dependency tree; safe to remove from builds that are not running, reinstall with the package manager"})
 			}
-		})
+		}})
 		audit.Paths = append(audit.Paths, model.PathUsage{
 			Path: o.Path, GroupKey: o.GroupKey, Source: o.Source, Bytes: s.Bytes, Files: s.Files,
 			NewestModAt: s.NewestMod, LastAccessAt: s.LastAccess, AtimeMode: AtimeMode(mounts, o.Path), Truncated: s.Truncated,
@@ -71,7 +81,7 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 	for _, h := range dedup {
 		big = append(big, h)
 	}
-	for _, w := range Duplicates(a.FS, big) {
+	for _, w := range Duplicates(ctx, a.FS, big) {
 		addWaste(w)
 	}
 	pidGroup := map[int32]string{}
@@ -80,8 +90,11 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 			pidGroup[k.PID] = g.Key
 		}
 	}
-	for _, w := range DeletedOpen(a.FS, pidGroup) {
+	for _, w := range DeletedOpen(ctx, a.FS, pidGroup) {
 		addWaste(w)
+	}
+	if ctx.Err() != nil && len(audit.Errors) == 0 {
+		audit.Errors = append(audit.Errors, "audit timed out; results are partial")
 	}
 	for _, w := range audit.Waste {
 		audit.ReclaimableBytes += w.Bytes
@@ -94,6 +107,9 @@ func (a Auditor) Run(ctx context.Context, owners []model.PathOwner, groups []mod
 
 func ApplyGrowth(paths []model.PathUsage, weekAgo map[string]uint64) {
 	for i := range paths {
+		if paths[i].Truncated {
+			continue
+		}
 		if old, ok := weekAgo[paths[i].Path]; ok {
 			paths[i].GrowthBytes7d = int64(paths[i].Bytes) - int64(old)
 			paths[i].HasGrowth = true
