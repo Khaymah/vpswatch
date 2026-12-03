@@ -29,9 +29,35 @@ stat -fc %T /sys/fs/cgroup
 - Kernel 4.20 أو أحدث علشان PSI (`/proc/pressure`). من غيره الـ pressure بيفضل صفر.
 - معمارية amd64 أو arm64.
 
-## التثبيت
+## البداية السريعة (من جهازك)
 
-### 1. سكربت واحد (الموصى بيه)
+أمر واحد على جهازك، وبعده 3 أسئلة: عنوان السيرفر، واسم المستخدم، والـ port. الباقي بيتعمل لوحده: مفتاح SSH لو مش موجود، وتثبيت vpswatch على السيرفر، وفتح الـ Dashboard.
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://github.com/Khaymah/vpswatch/releases/latest/download/get.ps1 | iex
+```
+
+**macOS و Linux:**
+
+```bash
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/get.sh | sh
+```
+
+السكربت بيتأكد من توقيع الـ release ومن الـ sha256 قبل ما يثبّت أي حاجة. وبعد كده:
+
+```bash
+vpswatch
+```
+
+بيفتح الـ Dashboard بتاع السيرفر الافتراضي. و `vpswatch setup` بيضيف سيرفر تاني، و `vpswatch servers` بيعرض المحفوظين، و `vpswatch open <الاسم>` بيفتح واحد منهم.
+
+اللي هتحتاجه: عنوان السيرفر، وكلمة السر بتاعة الـ SSH (مرة واحدة بس) أو مفتاح SSH موجود.
+
+## التثبيت اليدوي على السيرفر
+
+### 1. سكربت واحد
 
 بيعرف الـ arch والـ init، وبينزّل الـ tarball، وبيتأكد من الـ checksum قبل ما يثبّت.
 

@@ -28,7 +28,33 @@ stat -fc %T /sys/fs/cgroup
 
 - Kernel 4.20 or newer for PSI (`/proc/pressure`). Without it, pressure stays at zero.
 
-## Install
+## Quick start (from your computer)
+
+One command on your computer, then three questions: server address, user and port. The rest is automatic: an SSH key if you have none, vpswatch installed on the server, and the dashboard opened.
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://github.com/Khaymah/vpswatch/releases/latest/download/get.ps1 | iex
+```
+
+**macOS and Linux:**
+
+```bash
+curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/get.sh | sh
+```
+
+The script verifies the release signature and the sha256 before installing anything. After that:
+
+```bash
+vpswatch
+```
+
+opens the dashboard of your default server. `vpswatch setup` adds another server, `vpswatch servers` lists them, `vpswatch open <name>` opens one.
+
+You need the server address and its SSH password (once) or an existing SSH key.
+
+## Manual install on the server
 
 ### 1. One-liner (recommended)
 
