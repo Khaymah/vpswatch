@@ -15,7 +15,7 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] collect: cgroup v2 cpu.stat and memory.stat per unit
 - [x] collect: smaps_rollup PSS on the slow tick; net_sockets listening ports to pid
 - [x] collect: loop with fast/slow ticks producing model.Snapshot
-- [ ] redact: cmdline and env secret patterns, table tests
+- [x] redact: cmdline and env secret patterns, table tests
 - [ ] classify: signatures.yaml loader, matcher scoring, grouper by cgroup/unit/exe
 - [ ] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
 - [ ] analyze: host and per-group memory breakdown
