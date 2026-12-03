@@ -9,7 +9,10 @@ import (
 	"time"
 )
 
-var ErrUnsupported = errors.New("watch: not supported on this platform")
+var (
+	ErrUnsupported = errors.New("watch: not supported on this platform")
+	ErrNoPaths     = errors.New("watch: none of the paths exist")
+)
 
 const (
 	OpCreated  = "created"
@@ -17,6 +20,7 @@ const (
 	OpModified = "modified"
 	OpAttrib   = "attrib"
 	OpMoved    = "moved"
+	OpOverflow = "overflow"
 )
 
 type Change struct {

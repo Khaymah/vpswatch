@@ -20,10 +20,11 @@ const mask = syscall.IN_CLOSE_WRITE | syscall.IN_ATTRIB | syscall.IN_CREATE | sy
 const headerLen = syscall.SizeofInotifyEvent
 
 type inotify struct {
-	fd       int
-	dirs     map[int32]string
-	max      int
-	warnedAt bool
+	fd        int
+	dirs      map[int32]string
+	max       int
+	warnedMax bool
+	warnedErr bool
 }
 
 func (w Watcher) listen(ctx context.Context, add func(string, string)) error {
@@ -40,18 +41,25 @@ func (w Watcher) listen(ctx context.Context, add func(string, string)) error {
 	}
 	if len(in.dirs) == 0 {
 		_ = f.Close()
-		return errors.New("watch: none of the paths exist")
+		return ErrNoPaths
 	}
 	buf := make([]byte, 64*1024)
 	for {
 		n, err := f.Read(buf)
 		if err != nil {
+			_ = f.Close()
 			if ctx.Err() != nil {
 				return nil
 			}
 			return fmt.Errorf("watch: read: %w", err)
 		}
 		in.parse(buf[:n], func(full, op string, isDir bool) {
+			if op == OpOverflow {
+				for _, p := range w.Paths {
+					add(p, OpOverflow)
+				}
+				return
+			}
 			if isDir && op == OpCreated {
 				in.addTree(full)
 			}
@@ -66,16 +74,24 @@ func (in *inotify) addTree(root string) {
 			return nil
 		}
 		if len(in.dirs) >= in.max {
-			if !in.warnedAt {
+			if !in.warnedMax {
 				slog.Warn("watch limit reached, deeper directories are not watched", "max_watches", in.max)
-				in.warnedAt = true
+				in.warnedMax = true
 			}
 			return filepath.SkipAll
 		}
 		wd, err := syscall.InotifyAddWatch(in.fd, p, mask)
-		if err == nil {
-			in.dirs[int32(wd)] = p
+		if err != nil {
+			if !in.warnedErr {
+				slog.Warn("cannot watch directory, changes under it are not reported", "path", p, "err", err)
+				in.warnedErr = true
+			}
+			if errors.Is(err, syscall.ENOSPC) {
+				return filepath.SkipAll
+			}
+			return nil
 		}
+		in.dirs[int32(wd)] = p
 		return nil
 	})
 }
@@ -90,6 +106,10 @@ func (in *inotify) parse(b []byte, emit func(string, string, bool)) {
 		}
 		name := string(trimNul(b[headerLen : headerLen+nameLen]))
 		b = b[headerLen+nameLen:]
+		if m&syscall.IN_Q_OVERFLOW != 0 {
+			emit("", OpOverflow, false)
+			continue
+		}
 		dir, ok := in.dirs[wd]
 		if !ok {
 			continue
