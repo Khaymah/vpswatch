@@ -11,11 +11,14 @@ interface CardProps {
   children: ReactNode;
   className?: string;
   id?: string;
+  accent?: Accent;
 }
 
-export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id }: CardProps) {
+type Accent = "blue" | "violet" | "amber" | "coral" | "green";
+
+export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id, accent }: CardProps) {
   return (
-    <section id={id} className={`surface-card card ${className ?? ""}`}>
+    <section id={id} className={`surface-card card ${className ?? ""}`} data-tint={accent}>
       <header className="card-head">
         {icon && (
           <span className="icon-well">
@@ -40,7 +43,7 @@ export function Card({ title, icon, linkTo, linkLabel, sub, children, className,
 interface KpiProps {
   title: string;
   icon: IconName;
-  accent: "blue" | "violet" | "amber" | "coral" | "green";
+  accent: Accent;
   children: ReactNode;
 }
 

@@ -463,7 +463,7 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 @media (max-width: 767px) { [dir="rtl"] .sidebar { box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5); } }
 @media (min-width: 768px) and (max-width: 1023px) { .nav-chev, .nav-sub { display: none; } .nav-toggle { width: 44px; } }
 
-.home, .apps-page, .app-page { width: 100%; max-width: 880px; margin-inline: auto; display: flex; flex-direction: column; gap: 28px; }
+.apps-page, .app-page { width: 100%; max-width: 880px; margin-inline: auto; display: flex; flex-direction: column; gap: 28px; }
 .apps-page, .app-page { gap: 16px; }
 .home-section { display: flex; flex-direction: column; gap: 14px; }
 .home-section h2, .app-section h2 { font-size: var(--text-xl); font-weight: var(--weight-medium); }
@@ -699,3 +699,79 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
   .stack-table td::before { content: attr(data-label); color: var(--text-tertiary); font-size: var(--text-2xs); flex: none; }
 }
 .proc-tree + .chip { align-self: flex-start; }
+
+.app { height: 100vh; height: 100dvh; min-height: 0; }
+.sidebar { min-height: 0; }
+.sidebar-inner { height: 100%; }
+.main { min-height: 0; overflow: hidden; }
+.topbar { position: static; }
+.content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+
+.chip-static { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--color-sidebar); border: 1px solid var(--border-subtle); font-size: var(--text-xs); color: var(--text-secondary); white-space: nowrap; }
+
+.nav-count { margin-inline-start: auto; font-style: normal; font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent-coral) 18%, transparent); color: var(--accent-coral); }
+.nav-item[aria-current="page"] { background: linear-gradient(90deg, #5b4bd6, #3b2f8f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+[dir="rtl"] .nav-item[aria-current="page"] { background: linear-gradient(270deg, #5b4bd6, #3b2f8f); }
+.nav-item[aria-current="page"] .nav-count { background: rgba(255, 255, 255, 0.18); color: var(--text-primary); }
+
+.foot { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 8px 24px; border-top: 1px solid var(--border-subtle); background: var(--color-frame); font-size: var(--text-xs); color: var(--text-secondary); }
+.foot-state { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-success); }
+.foot-state[data-tone="bad"] { color: var(--accent-coral); }
+.foot-state .dot { box-shadow: 0 0 8px currentColor; }
+.foot-keys { margin-inline-start: auto; display: flex; gap: 14px; flex-wrap: wrap; }
+.foot kbd { font: 500 11px var(--font-mono); border: 1px solid var(--border-default); border-radius: 5px; padding: 1px 6px; margin-inline-end: 6px; color: var(--text-primary); background: var(--color-sidebar); }
+
+.scroll-box { max-height: var(--box, 360px); overflow-y: auto; overscroll-behavior: contain; padding-inline-end: 4px; }
+.table-wrap { max-height: var(--box, min(520px, calc(100dvh - 300px))); overflow: auto; overscroll-behavior: contain; }
+.table thead th { position: sticky; top: 0; z-index: 1; }
+.app-list, .content > * > .timeline, .content .card > .timeline { max-height: var(--box, calc(100dvh - 300px)); overflow-y: auto; overscroll-behavior: contain; }
+.scroll-box::-webkit-scrollbar, .table-wrap::-webkit-scrollbar, .app-list::-webkit-scrollbar, .content .timeline::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-box::-webkit-scrollbar-thumb, .table-wrap::-webkit-scrollbar-thumb, .app-list::-webkit-scrollbar-thumb, .content .timeline::-webkit-scrollbar-thumb { background: var(--color-track); border-radius: 9px; }
+
+.home { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.home .home-section { gap: 12px; }
+.home .stack-v { gap: 12px; }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi .kpi-value { font-size: 30px; white-space: nowrap; }
+.kpi .spark { height: 34px; }
+.link-plain { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: var(--text-xs); }
+
+.card[data-tint] > .card-head .icon-well { color: var(--tint); background: color-mix(in srgb, var(--tint) 12%, var(--color-surface-inset)); border-color: color-mix(in srgb, var(--tint) 30%, transparent); }
+.card[data-tint="blue"] { --tint: var(--accent-blue); }
+.card[data-tint="green"] { --tint: var(--accent-success); }
+.card[data-tint="violet"] { --tint: var(--accent-violet-soft); }
+.card[data-tint="amber"] { --tint: var(--accent-amber); }
+.card[data-tint="coral"] { --tint: var(--accent-coral); }
+
+.top-mem { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.top-mem li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; font-size: var(--text-sm); }
+.top-rank { color: var(--text-tertiary); font-size: var(--text-2xs); }
+.top-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-name:hover { color: var(--accent-blue); }
+.top-val { color: var(--text-secondary); white-space: nowrap; }
+.top-bar { grid-column: 2 / -1; }
+
+.insight-action { background: var(--gradient-aurora); color: var(--text-on-light); }
+.insight-action b { color: var(--text-on-light); }
+
+.topbar > .search-btn, .topbar > .lang-btn, .topbar > .live-pill, .topbar > .chip-static { flex: none; white-space: nowrap; }
+@media (max-width: 1599px) { .clock { display: none; } }
+@media (max-width: 1279px) {
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1023px) {
+  .chip-static, .nav-count { display: none; }
+}
+@media (max-width: 767px) {
+  .app, .main { height: auto; overflow: visible; }
+  .content { overflow: visible; }
+  .foot-keys { display: none; }
+  .foot { padding: 8px 16px; }
+  .grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .kpi .kpi-value { font-size: 24px; }
+}
+@media print {
+  .app, .main { height: auto; overflow: visible; }
+  .content, .table-wrap, .scroll-box, .app-list, .content .timeline { max-height: none; overflow: visible; }
+  .foot { display: none; }
+}

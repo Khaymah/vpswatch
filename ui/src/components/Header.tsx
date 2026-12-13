@@ -3,7 +3,8 @@ import { Bell } from "./Bell";
 import { Icon } from "./Icon";
 import { Ltr } from "./Ltr";
 import { useLive, useStatus } from "../lib/hooks";
-import { isZeroTime, relative, uptime } from "../lib/format";
+import { dataOf } from "../lib/feed";
+import { bytes, clock, dateOnly, isZeroTime, relative, uptime } from "../lib/format";
 import { getLang, setLang, t, useLang } from "../i18n";
 
 function LivePill() {
@@ -49,6 +50,25 @@ function Identity() {
   );
 }
 
+function Specs() {
+  const live = dataOf(useLive());
+  if (!live || live.host.cpu_count === 0) return null;
+  return <span className="chip-static num" dir="ltr">{t("header.specs", { n: live.host.cpu_count, mem: bytes(live.host.mem.total_bytes) })}</span>;
+}
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date().toISOString()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <time className="chip-static num clock" dateTime={now}>
+      {dateOnly(now)} {clock(now)}
+    </time>
+  );
+}
+
 export function Header({ title, open, onMenu, onSearch }: { title: string; open: boolean; onMenu: () => void; onSearch: () => void }) {
   const lang = useLang();
   const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
@@ -60,6 +80,8 @@ export function Header({ title, open, onMenu, onSearch }: { title: string; open:
       <h1>{title}</h1>
       <Identity />
       <span className="topbar-spacer" />
+      <Specs />
+      <Clock />
       <button type="button" className="search-btn edge-light" aria-label={t("header.search")} aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}>
         <Icon name="search" size={16} />
         <span className="search-text">{t("header.search")}</span>
