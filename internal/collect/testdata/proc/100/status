@@ -1,0 +1,9 @@
+Name:	nginx
+State:	S
+Pid:	100
+PPid:	1
+Uid:	33	33	33	33
+Gid:	33	33	33	33
+VmRSS:	10240 kB
+VmSwap:	128 kB
+Threads:	2

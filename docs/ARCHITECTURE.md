@@ -96,7 +96,14 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | `Group.Key` | ‏`<unit>` للـ systemd units، و `exe:<path>` للباقي |
 | `MemBreakdown.AnonBytes` | الرقم اللي بنحكم بيه. ‏`FileBytes` عبارة عن page cache قابل للتحرير |
 | `MemBreakdown.PSSBytes` | بيتقري كل 10s، لأن `smaps_rollup` مكلف |
-| `Proc` rates | بتتحسب من الـ sample اللي قبلها لنفس الـ `ProcKey`، وبتبقى صفر أول مرة |
+| `Proc` rates | بتتحسب من الـ sample اللي قبلها لنفس الـ `ProcKey`، وبتبقى صفر أول مرة. الـ process اللي بدأ جوه الـ interval بيتحسب من صفر، علشان الـ burst القصير يبان |
+| `CPUPct` (لـ `Proc` و `Cgroup` و `Group`) | نسبة من كل الـ CPUs مش core واحد، فبتتجمع وبتتقارن مباشرة بـ `Host.CPU.BusyPct()` |
+| `Snapshot.Cgroups` | ‏`collect` بيطلّع الأرقام الخام لكل cgroup فيه process، و `classify` بيبني منها الـ `Group`. الـ cgroup اللي آخر process فيه مات بيفضل tick واحد علشان الـ CPU بتاعه يتحسب |
+| ‏`Proc.Cmdline` و `Proc.ListenPorts` | بيشاركوا الـ memory مع الـ cache جوه `collect`، فـ `redact` لازم يعمل copy قبل ما يعدّل |
+| `Cgroup.CPUPct` هرمي | الـ parent بيشمل الـ children، فممنوع نجمع parent و child |
+| الـ cgroup الجديد بعد أول tick بيبدأ بـ CPU صفر | ممكن يكون cgroup قديم لسه شايفينه، وحساب كل الـ `usage_usec` بتاعه هيعمل spike وهمي |
+| ‏`collect.PartialError` | الـ cgroup أو الـ process اللي اتقرا غلط بيتساب، والـ snapshot بيطلع مع الـ error. الـ rates بتتحسب من وقت آخر sample لكل entry |
+| الـ root cgroup `/` مستبعد | أرقامه هي إجمالي السيرفر، ومش خدمة |
 | `Kind` من نوع `string` | الأنواع جاية من `signatures.yaml` |
 | `Verdict` / `Cause` من نوع `uint8` | ثابتة، وبتتعمل encode في الـ JSON كأسماء |
 | `Incident.EndedAt` بصفر | الـ incident لسه مفتوح (`IsOpen()`) |
@@ -107,8 +114,8 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 | Goroutine | Tick | الشغل |
 |---|---|---|
-| collector (fast) | 1s | ‏host stat و cgroup stats و process stat |
-| collector (slow) | 10s | ‏PSS و sockets و cmdline للـ processes الجديدة |
+| collector (fast) | 1s | ‏host stat و cgroup stats و process stat و io |
+| collector (slow) | 10s | ‏PSS و `status` و cgroup path و fds و listening sockets. الـ process الجديد بيتقري كامل أول ما يظهر، و cmdline و exe بيتقروا مرة واحدة لكل `ProcKey` |
 | analyzer | كل snapshot | ‏spike detection ← incidents |
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
 | ipc server | لكل connection | بيقرا من `live` تحت RWMutex |
