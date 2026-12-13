@@ -11,11 +11,12 @@ const Mask = "[redacted]"
 var (
 	secretName  = regexp.MustCompile(`(?i)(pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth|cookie|session[_-]?key|signing[_-]?key|dsn)`)
 	keySuffix   = regexp.MustCompile(`(?i)(^|[_.\-])key$`)
-	urlUserinfo = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://[^/\s:@]*:)[^/\s@]+@`)
-	knownToken  = regexp.MustCompile(`\b(ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|sk-|sk_live_|rk_live_|xox[abprs]-|AKIA|ASIA)[A-Za-z0-9_\-]{8,}`)
+	urlUserinfo = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.\-]*://[^/\s:@]*:)[^\s@]+@`)
+	knownToken  = regexp.MustCompile(`\b(ghp_|gho_|ghs_|ghu_|github_pat_|glpat-|sk-|sk_live_|sk_test_|rk_live_|rk_test_|xox[abeprs]-|AKIA|ASIA|AIza|npm_|hf_)[A-Za-z0-9_\-]{8,}`)
+	jwt         = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]*`)
 	bearer      = regexp.MustCompile(`(?i)\b(bearer|basic)\s+\S+`)
 	mysqlFamily = map[string]bool{"mysql": true, "mysqldump": true, "mysqladmin": true, "mariadb": true, "mariadb-dump": true, "mariadb-admin": true}
-	userFlags   = map[string]bool{"-u": true, "--user": true}
+	shortSecret = map[string]string{"curl": "-u", "sshpass": "-p", "redis-cli": "-a"}
 	headerFlags = map[string]bool{"-H": true, "--header": true}
 )
 
@@ -24,17 +25,23 @@ func Cmdline(args []string) []string {
 		return nil
 	}
 	out := make([]string, len(args))
-	mysql := mysqlFamily[filepath.Base(args[0])]
-	curl := filepath.Base(args[0]) == "curl"
+	prog := filepath.Base(args[0])
+	p := program{mysql: mysqlFamily[prog], curl: prog == "curl", short: shortSecret[prog]}
 	maskNext := false
 	for i, a := range args {
-		if maskNext {
+		if maskNext && !strings.HasPrefix(a, "--") {
 			out[i], maskNext = Mask, false
 			continue
 		}
-		out[i], maskNext = arg(a, mysql, curl)
+		out[i], maskNext = arg(a, p)
 	}
 	return out
+}
+
+type program struct {
+	mysql bool
+	curl  bool
+	short string
 }
 
 func Env(vars []string) []string {
@@ -48,28 +55,33 @@ func Env(vars []string) []string {
 	return out
 }
 
-func arg(a string, mysql, curl bool) (string, bool) {
+func arg(a string, p program) (string, bool) {
 	switch {
-	case mysql && strings.HasPrefix(a, "-p") && len(a) > 2:
+	case p.mysql && strings.HasPrefix(a, "-p") && len(a) > 2:
 		return "-p" + Mask, false
-	case curl && userFlags[a]:
+	case p.short != "" && a == p.short:
 		return a, true
-	case curl && headerFlags[a]:
+	case p.short != "" && strings.HasPrefix(a, p.short) && len(a) > len(p.short):
+		return p.short + Mask, false
+	case p.curl && a == "--user":
+		return a, true
+	case p.curl && headerFlags[a]:
 		return a, false
 	case strings.HasPrefix(a, "-") && !strings.Contains(a, "="):
 		return a, isSecretFlag(a)
 	case strings.HasPrefix(a, "-"):
-		name, _, _ := strings.Cut(a, "=")
-		if isSecretFlag(name) {
+		name, value, _ := strings.Cut(a, "=")
+		if isSecretFlag(name) || (p.curl && name == "--user") {
 			return name + "=" + Mask, false
 		}
+		return name + "=" + text(pair(value)), false
 	}
 	return text(pair(a)), false
 }
 
 func isSecretFlag(flag string) bool {
 	name := strings.TrimLeft(flag, "-")
-	return len(name) > 1 && isSecretName(name)
+	return len(name) > 1 && !strings.HasPrefix(name, "no-") && isSecretName(name)
 }
 
 func pair(a string) string {
@@ -85,6 +97,7 @@ func pair(a string) string {
 func text(s string) string {
 	s = urlUserinfo.ReplaceAllString(s, "${1}"+Mask+"@")
 	s = knownToken.ReplaceAllString(s, Mask)
+	s = jwt.ReplaceAllString(s, Mask)
 	return bearer.ReplaceAllStringFunc(s, func(m string) string {
 		scheme, _, _ := strings.Cut(m, " ")
 		return scheme + " " + Mask
