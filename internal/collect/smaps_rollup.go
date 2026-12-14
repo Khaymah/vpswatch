@@ -1,14 +1,12 @@
-//go:build linux
-
 package collect
 
-import "github.com/prometheus/procfs"
+import "fmt"
 
-// shortcut: PSS for every proc on each slow tick, limit to top-N by RSS if the VPS budget check fails
-func readPSS(p procfs.Proc) uint64 {
-	r, err := p.ProcSMapsRollup()
+func ReadPSS(src Source, pid int32) (uint64, error) {
+	name := procPath(pid, "smaps_rollup")
+	b, err := src.ReadFile(name)
 	if err != nil {
-		return 0
+		return 0, fmt.Errorf("collect: read %s: %w", name, err)
 	}
-	return r.Pss
+	return parseKB(keyValues(b, ":")["Pss"]), nil
 }

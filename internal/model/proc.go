@@ -34,5 +34,5 @@ type Proc struct {
 	WriteBytesPerSec float64  `json:"write_bytes_per_sec"`
 	FDCount          int      `json:"fd_count"`
 	ThreadCount      int      `json:"thread_count"`
-	ListenPorts      []uint16 `json:"listen_ports,omitempty"`
+	Ports            []uint16 `json:"ports,omitempty"`
 }

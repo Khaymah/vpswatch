@@ -1,0 +1,16 @@
+upstream api_backend {
+    server 127.0.0.1:3000;
+    server 127.0.0.1:3001;
+}
+server {
+    listen 443 ssl; # tls
+    server_name app.example.com www.app.example.com;
+    root /var/www/app/public;
+    access_log /var/log/nginx/app.access.log;
+    location /api/ {
+        proxy_pass http://api_backend;
+    }
+    location /ws {
+        proxy_pass "http://127.0.0.1:4000/ws";
+    }
+}

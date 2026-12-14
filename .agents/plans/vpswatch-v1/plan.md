@@ -16,42 +16,42 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] collect: smaps_rollup PSS on the slow tick; net_sockets listening ports to pid
 - [x] collect: loop with fast/slow ticks producing model.Snapshot
 - [x] redact: cmdline and env secret patterns, table tests
-- [ ] classify: signatures.yaml loader, matcher scoring, grouper by cgroup/unit/exe
-- [ ] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
-- [ ] analyze: host and per-group memory breakdown
-- [ ] ring + live: generic ring buffer and latest view
-- [ ] ipc: protocol, server on agent.sock, client
-- [ ] cmd/vpswatch-agent: wiring, config defaults, signal handling
-- [ ] web: unix socket server, launch token mint/exchange, session, Host allowlist, CSP, read-only API (/api/live, /api/incidents, /api/groups)
-- [ ] opener: vpswatch open (ssh -L to remote socket, token via ssh, open browser); verify Windows OpenSSH supports remote unix socket forwarding, else TCP fallback
-- [ ] ui: Vite + React + TS scaffold with Aurora tokens, built by bun, embedded via go:embed
-- [ ] ui: Dashboard page (KPIs, CPU chart with incidents, top memory, services summary, events)
-- [ ] ui: CPU Forensics page
-- [ ] ui: Memory Analysis page
-- [ ] deploy: systemd units (agent, web), users, socket dirs, install.sh
-- [ ] verify on a real VPS: CPU burn → incident with correct culprit; agent RAM/CPU budget
+- [x] classify: signatures.yaml loader, matcher scoring, grouper by cgroup/unit/exe
+- [x] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
+- [x] analyze: host and per-group memory breakdown
+- [x] ring + live: generic ring buffer and latest view
+- [x] ipc: protocol, server on agent.sock, client
+- [x] cmd/vpswatch-agent: wiring, config defaults, signal handling
+- [x] web: unix socket server, launch token mint/exchange, session, Host allowlist, CSP, read-only API (/api/live, /api/incidents, /api/groups)
+- [x] opener: vpswatch open (ssh -L to remote socket, token via ssh, open browser); verify Windows OpenSSH supports remote unix socket forwarding, else TCP fallback (verified on Linux OpenSSH 9.6 against a real sshd; Windows not testable here, so open falls back automatically to a per-connection ssh stdio bridge, no TCP port on the server)
+- [x] ui: Vite + React + TS scaffold with Aurora tokens, built by bun, embedded via go:embed
+- [x] ui: Dashboard page (KPIs, CPU chart with incidents, top memory, services summary, events)
+- [x] ui: CPU Forensics page
+- [x] ui: Memory Analysis page
+- [x] deploy: systemd units (agent, web), users, socket dirs, install.sh
+- [ ] verify on a real VPS: CPU burn → incident with correct culprit; agent RAM/CPU budget (owner runs `Plan/vps-verification.md`; local container evidence only so far)
 
 ## Phase 2: Phase 2 Services intelligence
 Acceptance: History survives restarts, 6h-7d ranges work, every group has a usage verdict and findings with evidence and advice, Services and System Health pages done
-- [ ] store: SQLite (modernc), migrations, incidents and samples, batch writer
-- [ ] store: rollups 1s→1m→1h and retention
-- [ ] analyze: baselines (EWMA, p95, RSS slope)
-- [ ] analyze: rules memory_leak, cpu_spin, idle_hog, over_provisioned, fd_leak, starved, crash_loop
-- [ ] inventory: systemd units/timers state, crontabs, pm2 list, nginx vhost → upstream port mapping and last request
-- [ ] usage verdicts: Active / Idle / Orphan / Dead
-- [ ] ui: range selector backed by rollups
-- [ ] ui: Services page (search, filters, detail with evidence and advice)
-- [ ] ui: System Health page (PSI, steal history, failed units, agent self-usage)
+- [x] store: SQLite (modernc), migrations, incidents and samples, batch writer
+- [x] store: rollups 1s→1m→1h and retention
+- [x] analyze: baselines (EWMA, p95, RSS slope)
+- [x] analyze: rules memory_leak, cpu_spin, idle_hog, over_provisioned, fd_leak, starved, crash_loop
+- [x] inventory: systemd units/timers state, crontabs, pm2 list, nginx vhost → upstream port mapping and last request
+- [x] usage verdicts: Active / Idle / Orphan / Dead
+- [x] ui: range selector backed by rollups
+- [x] ui: Services page (search, filters, detail with evidence and advice)
+- [x] ui: System Health page (PSI, steal history, failed units, agent self-usage)
 
 ## Phase 3: Phase 3 Files and alerts
 Acceptance: Disk is attributed to owners with flags and reclaimable totals, watched paths report changes, Telegram alert on incidents and findings, Settings page shows config
-- [ ] files: ownership mapping (WorkingDirectory, cwd, nginx root, open files)
-- [ ] files: daily size snapshots and growth, staleness with mount atime accuracy
-- [ ] files: waste detectors (unrotated logs, backups, node_modules, deleted-but-open, duplicates)
-- [ ] files: change watch on /etc, /var/www, cron (fanotify or inotify), metadata only
-- [ ] events feed in the agent
-- [ ] alerts: Telegram with rate limiting
-- [ ] ui: File Audit page, Recent events, Settings (read-only view of config)
+- [x] files: ownership mapping (WorkingDirectory, cwd, nginx root, open files)
+- [x] files: daily size snapshots and growth, staleness with mount atime accuracy
+- [x] files: waste detectors (unrotated logs, backups, node_modules, deleted-but-open, duplicates)
+- [x] files: change watch on /etc, /var/www, cron (fanotify or inotify), metadata only
+- [x] events feed in the agent
+- [x] alerts: Telegram with rate limiting
+- [x] ui: File Audit page, Recent events, Settings (read-only view of config)
 
 ## Notes
 - Owner wants laptop-only access; no mobile, no public exposure (ADR-0001).

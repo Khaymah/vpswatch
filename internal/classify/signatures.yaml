@@ -1,0 +1,70 @@
+signatures:
+  - kind: nginx
+    unit: [nginx.service]
+    exe: ["*/nginx"]
+    comm: [nginx]
+  - kind: apache
+    unit: [apache2.service, httpd.service]
+    exe: ["*/apache2", "*/httpd"]
+    comm: [apache2, httpd]
+  - kind: caddy
+    unit: [caddy.service]
+    exe: ["*/caddy"]
+    comm: [caddy]
+  - kind: postgresql
+    unit: ["postgresql*.service"]
+    exe: ["*/postgres", "*/postmaster"]
+    comm: ["postgres*"]
+  - kind: mysql
+    unit: [mysql.service, mysqld.service, mariadb.service]
+    exe: ["*/mysqld", "*/mariadbd"]
+    comm: [mysqld, mariadbd]
+  - kind: mongodb
+    unit: [mongod.service]
+    exe: ["*/mongod"]
+    comm: [mongod]
+  - kind: redis
+    unit: ["redis*.service"]
+    exe: ["*/redis-server"]
+    comm: [redis-server]
+  - kind: php-fpm
+    unit: ["php*-fpm.service"]
+    exe: ["*/php-fpm*"]
+    comm: ["php-fpm*"]
+  - kind: pm2
+    cmdline: ["PM2 v", "pm2"]
+    comm: ["PM2*"]
+  - kind: node
+    exe: ["*/node", "*/nodejs"]
+    comm: [node, nodejs]
+  - kind: bun
+    exe: ["*/bun"]
+    comm: [bun]
+  - kind: python
+    exe: ["*/python*"]
+    comm: ["python*", gunicorn, uvicorn]
+  - kind: java
+    exe: ["*/java"]
+    comm: [java]
+  - kind: docker
+    unit: [docker.service, containerd.service]
+    exe: ["*/dockerd", "*/containerd*"]
+    comm: [dockerd, containerd, "containerd-shim*"]
+  - kind: sshd
+    unit: [ssh.service, sshd.service]
+    exe: ["*/sshd"]
+    comm: [sshd]
+  - kind: cron
+    unit: [cron.service, crond.service]
+    exe: ["*/cron", "*/crond"]
+    comm: [cron, crond]
+  - kind: systemd
+    unit: [init.scope, "systemd-*.service"]
+    exe: ["*/systemd", "*/systemd-*"]
+    comm: ["systemd*"]
+  - kind: fail2ban
+    unit: [fail2ban.service]
+    cmdline: [fail2ban-server]
+  - kind: vpswatch
+    unit: ["vpswatch*.service"]
+    exe: ["*/vpswatch-agent", "*/vpswatch"]

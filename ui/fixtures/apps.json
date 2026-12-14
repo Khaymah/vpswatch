@@ -1,0 +1,587 @@
+[
+ {
+  "id": "pm2:www:shop-api",
+  "name": "shop-api",
+  "kind": "pm2",
+  "runtime": "node",
+  "owner": "www",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "pm2:shop-api",
+   "exe:/root/.bun/bin/bun"
+  ],
+  "ports": [
+   3001
+  ],
+  "domains": [
+   {
+    "name": "shop.example.com",
+    "file": "/www/server/panel/vhost/nginx/shop.example.com.conf",
+    "upstream_ports": [
+     3001
+    ],
+    "linked_by": "listening port",
+    "last_request_at": "2026-12-03T11:59:24Z",
+    "requests_24h": 4210,
+    "bot_requests_24h": 610,
+    "errors_5xx_24h": 12,
+    "top_paths": [
+     {
+      "path": "/api/products",
+      "requests": 1800,
+      "errors_5xx": 3
+     },
+     {
+      "path": "/api/cart",
+      "requests": 900,
+      "errors_5xx": 9
+     },
+     {
+      "path": "/",
+      "requests": 420,
+      "errors_5xx": 0
+     }
+    ],
+    "has_traffic": true,
+    "upstream_missing": null
+   }
+  ],
+  "dir": "/www/wwwroot/shop-api",
+  "cron": [
+   {
+    "source": "/var/spool/cron/www",
+    "user": "www",
+    "schedule": "0 3 * * *",
+    "command": "/usr/bin/node /www/wwwroot/shop-api/scripts/cleanup.js"
+   }
+  ],
+  "proc_count": 2,
+  "cpu_pct": 12.4,
+  "avg_cpu_pct": 9.8,
+  "mem": {
+   "anon_bytes": 1825361100,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 1642824990
+  },
+  "mem_share_pct": 14.6,
+  "restarts": 3,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "pm2:www:crm",
+  "name": "crm",
+  "kind": "pm2",
+  "runtime": "node",
+  "owner": "www",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "pm2:crm"
+  ],
+  "ports": [
+   3002
+  ],
+  "domains": [
+   {
+    "name": "crm.example.com",
+    "file": "/www/server/panel/vhost/nginx/crm.example.com.conf",
+    "upstream_ports": [
+     3002
+    ],
+    "linked_by": "listening port",
+    "last_request_at": "2026-12-03T11:42:00Z",
+    "requests_24h": 320,
+    "bot_requests_24h": 40,
+    "errors_5xx_24h": 0,
+    "top_paths": null,
+    "has_traffic": true,
+    "upstream_missing": null
+   }
+  ],
+  "dir": "/www/wwwroot/crm",
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 3.1,
+  "avg_cpu_pct": 2.2,
+  "mem": {
+   "anon_bytes": 671088640,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 603979776
+  },
+  "mem_share_pct": 5.4,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "pm2:www:blog",
+  "name": "blog",
+  "kind": "pm2",
+  "runtime": "node",
+  "owner": "www",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "pm2:blog"
+  ],
+  "ports": [
+   3003
+  ],
+  "domains": [
+   {
+    "name": "blog.example.com",
+    "file": "/www/server/panel/vhost/nginx/blog.example.com.conf",
+    "upstream_ports": [
+     3003
+    ],
+    "linked_by": "listening port",
+    "last_request_at": "2026-11-12T12:00:00Z",
+    "requests_24h": 0,
+    "bot_requests_24h": 0,
+    "errors_5xx_24h": 0,
+    "top_paths": null,
+    "has_traffic": false,
+    "upstream_missing": null
+   }
+  ],
+  "dir": "/www/wwwroot/blog",
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0.0,
+  "avg_cpu_pct": 0.0,
+  "mem": {
+   "anon_bytes": 220200960,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 198180864
+  },
+  "mem_share_pct": 1.8,
+  "restarts": 0,
+  "last_request_at": "2026-11-12T12:00:00Z",
+  "last_active_at": "2026-11-12T12:00:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-11-12T12:00:00Z",
+  "unused": true,
+  "system": false
+ },
+ {
+  "id": "pm2:www:old-api",
+  "name": "old-api",
+  "kind": "pm2",
+  "runtime": "node",
+  "owner": "www",
+  "state": "stopped",
+  "state_reason": "pm2_stopped",
+  "state_since": "2026-11-21T12:00:00Z",
+  "since_exact": false,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [],
+  "ports": null,
+  "domains": [
+   {
+    "name": "old.example.com",
+    "file": "/www/server/panel/vhost/nginx/old.example.com.conf",
+    "upstream_ports": [
+     3010
+    ],
+    "linked_by": "listening port",
+    "last_request_at": "2026-11-21T12:00:00Z",
+    "requests_24h": 0,
+    "bot_requests_24h": 0,
+    "errors_5xx_24h": 0,
+    "top_paths": null,
+    "has_traffic": false,
+    "upstream_missing": null
+   }
+  ],
+  "dir": "/www/wwwroot/old-api",
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0,
+  "avg_cpu_pct": 0,
+  "mem": {
+   "anon_bytes": 0,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 0
+  },
+  "mem_share_pct": 0,
+  "restarts": 0,
+  "last_request_at": "2026-11-21T12:00:00Z",
+  "last_active_at": "2026-11-21T12:00:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-11-21T12:00:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "pm2:www:mailer",
+  "name": "mailer",
+  "kind": "pm2",
+  "runtime": "node",
+  "owner": "www",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "pm2:mailer"
+  ],
+  "ports": null,
+  "domains": null,
+  "dir": "/www/wwwroot/mailer",
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0.2,
+  "avg_cpu_pct": 0.1,
+  "mem": {
+   "anon_bytes": 99614720,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 89653248
+  },
+  "mem_share_pct": 0.8,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "pm2:app:notifier",
+  "name": "notifier",
+  "kind": "pm2",
+  "runtime": "bun",
+  "owner": "app",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "pm2:notifier"
+  ],
+  "ports": null,
+  "domains": null,
+  "dir": "/home/app/notifier",
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0.6,
+  "avg_cpu_pct": 0.5,
+  "mem": {
+   "anon_bytes": 136314880,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 122683392
+  },
+  "mem_share_pct": 1.1,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "site:old.example.com",
+  "name": "old.example.com",
+  "kind": "site",
+  "owner": "www",
+  "state": "broken",
+  "state_reason": "upstream_down",
+  "state_since": "2026-11-21T12:00:00Z",
+  "since_exact": false,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [],
+  "ports": null,
+  "domains": [
+   {
+    "name": "old.example.com",
+    "file": "/www/server/panel/vhost/nginx/old.example.com.conf",
+    "upstream_ports": [
+     3010
+    ],
+    "linked_by": "listening port",
+    "last_request_at": "2026-11-21T12:00:00Z",
+    "requests_24h": 0,
+    "bot_requests_24h": 0,
+    "errors_5xx_24h": 0,
+    "top_paths": null,
+    "has_traffic": false,
+    "upstream_missing": [
+     3010
+    ]
+   }
+  ],
+  "dir": null,
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0,
+  "avg_cpu_pct": 0,
+  "mem": {
+   "anon_bytes": 0,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 0
+  },
+  "mem_share_pct": 0,
+  "restarts": 0,
+  "last_request_at": "2026-11-21T12:00:00Z",
+  "last_active_at": "2026-11-21T12:00:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-11-21T12:00:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "site:ghost.example.com",
+  "name": "ghost.example.com",
+  "kind": "site",
+  "owner": "www",
+  "state": "broken",
+  "state_reason": "upstream_down",
+  "state_since": "2026-11-30T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [],
+  "ports": null,
+  "domains": [
+   {
+    "name": "ghost.example.com",
+    "file": "/www/server/panel/vhost/nginx/ghost.example.com.conf",
+    "upstream_ports": [
+     9999
+    ],
+    "linked_by": "listening port",
+    "last_request_at": "2026-12-03T11:00:00Z",
+    "requests_24h": 40,
+    "bot_requests_24h": 10,
+    "errors_5xx_24h": 30,
+    "top_paths": [
+     {
+      "path": "/",
+      "requests": 28,
+      "errors_5xx": 28
+     }
+    ],
+    "has_traffic": true,
+    "upstream_missing": [
+     9999
+    ]
+   }
+  ],
+  "dir": null,
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0,
+  "avg_cpu_pct": 0,
+  "mem": {
+   "anon_bytes": 0,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 0
+  },
+  "mem_share_pct": 0,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:00:00Z",
+  "last_active_at": "2026-12-03T11:00:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:00:00Z",
+  "unused": false,
+  "system": false
+ },
+ {
+  "id": "systemd:mysqld.service",
+  "name": "mysqld",
+  "kind": "systemd",
+  "owner": "mysql",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "mysqld.service"
+  ],
+  "ports": [
+   3306
+  ],
+  "domains": null,
+  "dir": null,
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 2.2,
+  "avg_cpu_pct": 1.9,
+  "mem": {
+   "anon_bytes": 1288490188,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 1159641169
+  },
+  "mem_share_pct": 10.3,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": true
+ },
+ {
+  "id": "systemd:postgresql.service",
+  "name": "postgresql",
+  "kind": "systemd",
+  "owner": "postgres",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "postgresql.service"
+  ],
+  "ports": [
+   5432
+  ],
+  "domains": null,
+  "dir": null,
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0.3,
+  "avg_cpu_pct": 0.3,
+  "mem": {
+   "anon_bytes": 440401920,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 396361728
+  },
+  "mem_share_pct": 3.5,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": true
+ },
+ {
+  "id": "systemd:nginx.service",
+  "name": "nginx",
+  "kind": "systemd",
+  "owner": "root",
+  "state": "running",
+  "state_reason": "ok",
+  "state_since": "2026-11-24T12:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [
+   "nginx.service"
+  ],
+  "ports": [
+   80,
+   443
+  ],
+  "domains": null,
+  "dir": null,
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0.5,
+  "avg_cpu_pct": 0.4,
+  "mem": {
+   "anon_bytes": 94371840,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 84934656
+  },
+  "mem_share_pct": 0.8,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": true
+ },
+ {
+  "id": "systemd:backup.service",
+  "name": "backup",
+  "kind": "systemd",
+  "owner": "root",
+  "state": "failed",
+  "state_reason": "unit_failed",
+  "state_since": "2026-12-02T06:00:00Z",
+  "since_exact": true,
+  "first_seen": "2026-10-24T12:00:00Z",
+  "group_keys": [],
+  "ports": null,
+  "domains": null,
+  "dir": null,
+  "cron": null,
+  "proc_count": 2,
+  "cpu_pct": 0,
+  "avg_cpu_pct": 0,
+  "mem": {
+   "anon_bytes": 0,
+   "file_bytes": 0,
+   "shmem_bytes": 0,
+   "kernel_bytes": 0,
+   "swap_bytes": 0,
+   "pss_bytes": 0
+  },
+  "mem_share_pct": 0,
+  "restarts": 0,
+  "last_request_at": "2026-12-03T11:48:00Z",
+  "last_active_at": "2026-12-03T11:48:00Z",
+  "last_output_at": "2026-12-03T11:00:00Z",
+  "last_used_at": "2026-12-03T11:48:00Z",
+  "unused": false,
+  "system": true
+ }
+]

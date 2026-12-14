@@ -1,0 +1,32 @@
+services:
+  agent:
+    image: ghcr.io/khaymah/vpswatch:latest
+    pid: host
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [SYS_PTRACE, DAC_READ_SEARCH]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - /:/host:ro,rslave
+      - run:/run/vpswatch
+      - data:/var/lib/vpswatch
+      - ./config.yaml:/etc/vpswatch/config.yaml:ro
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/khaymah/vpswatch:latest
+    entrypoint: ["/usr/local/bin/vpswatch", "web"]
+    depends_on: [agent]
+    cap_drop: [ALL]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - run:/run/vpswatch
+      - ./config.yaml:/etc/vpswatch/config.yaml:ro
+    network_mode: host
+    restart: unless-stopped
+
+volumes:
+  run:
+  data:

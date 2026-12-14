@@ -1,0 +1,8 @@
+anon 150994944
+file 10485760
+kernel_stack 65536
+pagetables 131072
+percpu 0
+sock 0
+slab 1048576
+shmem 0

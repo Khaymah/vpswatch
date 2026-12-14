@@ -2,14 +2,24 @@ package collect
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/Khaymah/vpswatch/internal/model"
 )
 
-func (s Source) readLoadAvg() (model.LoadAvg, error) {
-	l, err := s.proc.LoadAvg()
+func ReadLoadAvg(src Source) (model.LoadAvg, error) {
+	b, err := src.ReadFile("proc/loadavg")
 	if err != nil {
-		return model.LoadAvg{}, fmt.Errorf("collect: read loadavg: %w", err)
+		return model.LoadAvg{}, fmt.Errorf("collect: read proc/loadavg: %w", err)
 	}
-	return model.LoadAvg{Load1: l.Load1, Load5: l.Load5, Load15: l.Load15}, nil
+	f := strings.Fields(string(b))
+	if len(f) < 3 {
+		return model.LoadAvg{}, fmt.Errorf("collect: parse proc/loadavg: %w", ErrBadFormat)
+	}
+	var v [3]float64
+	for i := range v {
+		v[i], _ = strconv.ParseFloat(f[i], 64)
+	}
+	return model.LoadAvg{Load1: v[0], Load5: v[1], Load15: v[2]}, nil
 }

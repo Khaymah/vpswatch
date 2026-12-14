@@ -1,0 +1,3 @@
+#!/bin/sh
+umask 077
+exec /usr/local/bin/vpswatch update --apply --config /etc/vpswatch/config.yaml >>/var/log/vpswatch-update.log 2>&1

@@ -2,65 +2,70 @@ package collect
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/prometheus/procfs"
 )
 
-const tcpListen = 0x0A
+type Listener struct {
+	Proto string
+	Port  uint16
+	Inode uint64
+}
 
-// shortcut: procfs parses every TCP line, scan for state 0A directly if connections reach tens of thousands
-func (s Source) readListenInodes() (map[uint64]uint16, error) {
-	out := map[uint64]uint16{}
-	for _, read := range []func() (procfs.NetTCP, error){s.proc.NetTCP, s.proc.NetTCP6} {
-		lines, err := read()
-		if isGone(err) {
+func ReadListeners(src Source) ([]Listener, error) {
+	var out []Listener
+	seen := 0
+	for _, proto := range []string{"tcp", "tcp6", "udp", "udp6"} {
+		b, err := src.ReadFile("proc/net/" + proto)
+		if err != nil {
 			continue
 		}
-		if err != nil {
-			return nil, fmt.Errorf("collect: read net tcp: %w", err)
+		seen++
+		want := "0A"
+		if strings.HasPrefix(proto, "udp") {
+			want = "07"
 		}
-		for _, l := range lines {
-			if l.St == tcpListen && l.Inode != 0 {
-				out[l.Inode] = uint16(l.LocalPort)
+		eachLine(b, func(line string) {
+			f := strings.Fields(line)
+			if len(f) < 10 || f[3] != want {
+				return
 			}
-		}
+			_, portHex, ok := strings.Cut(f[1], ":")
+			if !ok {
+				return
+			}
+			port, err := strconv.ParseUint(portHex, 16, 16)
+			if err != nil || port == 0 {
+				return
+			}
+			inode := parseUint(f[9])
+			if inode == 0 {
+				return
+			}
+			out = append(out, Listener{Proto: strings.TrimSuffix(proto, "6"), Port: uint16(port), Inode: inode})
+		})
+	}
+	if seen == 0 {
+		return nil, fmt.Errorf("collect: read proc/net: %w", ErrBadFormat)
 	}
 	return out, nil
 }
 
-type procFDs struct {
-	Count int
-	Ports []uint16
-	OK    bool
-}
-
-func readProcFDs(p procfs.Proc, listen map[uint64]uint16) procFDs {
-	targets, err := p.FileDescriptorTargets()
+func SocketInodes(src Source, pid int32) ([]uint64, error) {
+	dir := procPath(pid, "fd")
+	entries, err := src.ReadDir(dir)
 	if err != nil {
-		return procFDs{}
+		return nil, fmt.Errorf("collect: list %s: %w", dir, err)
 	}
-	var ports []uint16
-	for _, t := range targets {
-		port, ok := listen[socketInode(t)]
-		if ok && !slices.Contains(ports, port) {
-			ports = append(ports, port)
+	var out []uint64
+	for _, e := range entries {
+		target, err := src.Readlink(dir + "/" + e.Name())
+		if err != nil {
+			continue
+		}
+		if rest, ok := strings.CutPrefix(target, "socket:["); ok {
+			out = append(out, parseUint(strings.TrimSuffix(rest, "]")))
 		}
 	}
-	slices.Sort(ports)
-	return procFDs{Count: len(targets), Ports: ports, OK: true}
-}
-
-func socketInode(target string) uint64 {
-	rest, ok := strings.CutPrefix(target, "socket:[")
-	if !ok {
-		return 0
-	}
-	n, err := strconv.ParseUint(strings.TrimSuffix(rest, "]"), 10, 64)
-	if err != nil {
-		return 0
-	}
-	return n
+	return out, nil
 }

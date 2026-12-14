@@ -1,0 +1,7 @@
+/dev/vda1 / ext4 rw,relatime 0 0
+proc /proc proc rw 0 0
+tmpfs /run tmpfs rw 0 0
+/dev/vda1 /srv/bind ext4 rw,relatime 0 0
+/dev/vdb1 /mnt/data\040disk xfs rw,noatime 0 0
+/dev/loop1 /snap/core/1 squashfs ro 0 0
+overlay /var/lib/docker/overlay2/x/merged overlay rw 0 0

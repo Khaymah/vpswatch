@@ -1,0 +1,44 @@
+[Unit]
+Description=vpswatch agent (report-only VPS analyzer)
+Documentation=https://github.com/Khaymah/vpswatch
+After=network.target
+
+[Service]
+Type=simple
+User=vpswatch
+Group=vpswatch
+ExecStart=/usr/local/bin/vpswatch-agent --config /etc/vpswatch/config.yaml
+Restart=on-failure
+RestartSec=5
+
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+StateDirectory=vpswatch
+StateDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/run/vpswatch
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+UMask=0007
+
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=96M
+MemoryHigh=64M
+CPUQuota=20%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

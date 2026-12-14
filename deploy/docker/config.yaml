@@ -1,0 +1,18 @@
+agent:
+  socket_path: /run/vpswatch/agent.sock
+  socket_group: ""
+  proc_root: /host
+  signatures_path: /etc/vpswatch/signatures.yaml
+
+web:
+  socket_path: /run/vpswatch/web.sock
+  launch_socket_path: /run/vpswatch/launch.sock
+  socket_group: ""
+  listen: "127.0.0.1:8787"
+  public_url: "https://vps.example.com"
+
+store:
+  path: /var/lib/vpswatch/vpswatch.db
+
+files:
+  watch_paths: [/etc, /var/www, /var/spool/cron]

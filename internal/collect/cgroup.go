@@ -1,88 +1,59 @@
 package collect
 
 import (
-	"bufio"
-	"bytes"
+	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strconv"
-	"strings"
+	"io/fs"
+	"path"
 
 	"github.com/Khaymah/vpswatch/internal/model"
 )
 
-type cgroupStat struct {
+var ErrNoCgroupV2 = errors.New("collect: cgroup v2 not mounted")
+
+type CgroupStat struct {
 	UsageUsec uint64
 	Mem       model.MemBreakdown
-	PIDCount  int
-	OK        bool
 }
 
-func (s Source) readCgroup(path string) (cgroupStat, error) {
-	dir := filepath.Join(s.cgroupRoot, filepath.Clean("/"+path))
-	cpu, err := readFlatKeyed(filepath.Join(dir, "cpu.stat"))
-	if isGone(err) {
-		return cgroupStat{}, nil
-	}
+func HasCgroupV2(src Source) bool {
+	_, err := src.ReadFile("sys/fs/cgroup/cgroup.controllers")
+	return err == nil
+}
+
+func ReadCgroup(src Source, cgPath string) (CgroupStat, error) {
+	dir := path.Join("sys/fs/cgroup", cgPath)
+	b, err := src.ReadFile(dir + "/cpu.stat")
 	if err != nil {
-		return cgroupStat{}, fmt.Errorf("collect: read cgroup %s: %w", path, err)
+		return CgroupStat{}, fmt.Errorf("collect: read %s/cpu.stat: %w", dir, err)
 	}
-	mem, err := readFlatKeyed(filepath.Join(dir, "memory.stat"))
-	if err != nil && !isGone(err) {
-		return cgroupStat{}, fmt.Errorf("collect: read cgroup %s: %w", path, err)
+	st := CgroupStat{UsageUsec: parseUint(keyValues(b, " ")["usage_usec"])}
+	mb, err := src.ReadFile(dir + "/memory.stat")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return CgroupStat{}, fmt.Errorf("collect: read %s/memory.stat: %w", dir, err)
 	}
-	return cgroupStat{
-		UsageUsec: cpu["usage_usec"],
-		Mem:       memBreakdown(mem, readSingle(filepath.Join(dir, "memory.swap.current"))),
-		PIDCount:  int(readSingle(filepath.Join(dir, "pids.current"))),
-		OK:        true,
-	}, nil
+	if err == nil {
+		st.Mem = parseMemoryStat(keyValues(mb, " "))
+	}
+	if sb, err := src.ReadFile(dir + "/memory.swap.current"); err == nil {
+		st.Mem.SwapBytes = parseUint(string(sb))
+	}
+	return st, nil
 }
 
-func memBreakdown(stat map[string]uint64, swapBytes uint64) model.MemBreakdown {
-	kernel, ok := stat["kernel"]
-	if !ok {
-		kernel = stat["slab"] + stat["kernel_stack"] + stat["pagetables"] + stat["sock"] + stat["percpu"]
+func parseMemoryStat(kv map[string]string) model.MemBreakdown {
+	kernel := parseUint(kv["kernel"])
+	if kernel == 0 {
+		for _, k := range []string{"kernel_stack", "pagetables", "sec_pagetables", "percpu", "sock", "vmalloc", "slab"} {
+			kernel += parseUint(kv[k])
+		}
 	}
+	shmem := parseUint(kv["shmem"])
+	file := parseUint(kv["file"])
 	return model.MemBreakdown{
-		AnonBytes:   stat["anon"],
-		FileBytes:   stat["file"],
-		ShmemBytes:  stat["shmem"],
+		AnonBytes:   parseUint(kv["anon"]),
+		FileBytes:   sub(file, shmem),
+		ShmemBytes:  shmem,
 		KernelBytes: kernel,
-		SwapBytes:   swapBytes,
 	}
-}
-
-func readFlatKeyed(path string) (map[string]uint64, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]uint64{}
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	for sc.Scan() {
-		key, val, ok := strings.Cut(sc.Text(), " ")
-		if !ok {
-			continue
-		}
-		n, err := strconv.ParseUint(strings.TrimSpace(val), 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("parse %s %q: %w", filepath.Base(path), key, err)
-		}
-		out[key] = n
-	}
-	return out, sc.Err()
-}
-
-func readSingle(path string) uint64 {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return 0
-	}
-	n, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
-	if err != nil {
-		return 0
-	}
-	return n
 }

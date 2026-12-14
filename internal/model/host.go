@@ -10,6 +10,55 @@ type Host struct {
 	Mem      MemInfo      `json:"mem"`
 	Load     LoadAvg      `json:"load"`
 	Pressure PressureSet  `json:"pressure"`
+	Disks    []DiskUsage  `json:"disks"`
+	Net      NetIO        `json:"net"`
+	DiskIO   DiskIO       `json:"disk_io"`
+}
+
+type DiskUsage struct {
+	Mount       string `json:"mount"`
+	Device      string `json:"device"`
+	FSType      string `json:"fs_type"`
+	TotalBytes  uint64 `json:"total_bytes"`
+	UsedBytes   uint64 `json:"used_bytes"`
+	AvailBytes  uint64 `json:"avail_bytes"`
+	InodesTotal uint64 `json:"inodes_total"`
+	InodesUsed  uint64 `json:"inodes_used"`
+}
+
+func (d DiskUsage) UsedPct() float64 {
+	if d.UsedBytes+d.AvailBytes == 0 {
+		return 0
+	}
+	return float64(d.UsedBytes) / float64(d.UsedBytes+d.AvailBytes) * 100
+}
+
+func (d DiskUsage) InodesUsedPct() float64 {
+	if d.InodesTotal == 0 {
+		return 0
+	}
+	return float64(d.InodesUsed) / float64(d.InodesTotal) * 100
+}
+
+type NetIO struct {
+	RxBytesPerSec float64 `json:"rx_bytes_per_sec"`
+	TxBytesPerSec float64 `json:"tx_bytes_per_sec"`
+}
+
+type DiskIO struct {
+	ReadBytesPerSec  float64 `json:"read_bytes_per_sec"`
+	WriteBytesPerSec float64 `json:"write_bytes_per_sec"`
+}
+
+func FullestDisk(disks []DiskUsage) (DiskUsage, bool) {
+	var best DiskUsage
+	found := false
+	for _, d := range disks {
+		if !found || d.UsedPct() > best.UsedPct() {
+			best, found = d, true
+		}
+	}
+	return best, found
 }
 
 type CPUBreakdown struct {
@@ -61,4 +110,56 @@ type Pressure struct {
 	FullAvg60Pct  float64 `json:"full_avg60_pct"`
 	FullAvg300Pct float64 `json:"full_avg300_pct"`
 	FullTotalUsec uint64  `json:"full_total_usec"`
+}
+
+type HostPoint struct {
+	At                   time.Time    `json:"at"`
+	CPU                  CPUBreakdown `json:"cpu"`
+	MaxActivePct         float64      `json:"max_active_pct"`
+	MemUsedBytes         uint64       `json:"mem_used_bytes"`
+	SwapUsedBytes        uint64       `json:"swap_used_bytes"`
+	Load1                float64      `json:"load1"`
+	CPUPressurePct       float64      `json:"cpu_pressure_pct"`
+	MemoryPressurePct    float64      `json:"memory_pressure_pct"`
+	IOPressurePct        float64      `json:"io_pressure_pct"`
+	DiskUsedPct          float64      `json:"disk_used_pct"`
+	NetRxBytesPerSec     float64      `json:"net_rx_bytes_per_sec"`
+	NetTxBytesPerSec     float64      `json:"net_tx_bytes_per_sec"`
+	DiskReadBytesPerSec  float64      `json:"disk_read_bytes_per_sec"`
+	DiskWriteBytesPerSec float64      `json:"disk_write_bytes_per_sec"`
+}
+
+func PointOf(h Host) HostPoint {
+	c := h.CPU
+	return HostPoint{
+		At:                   h.At,
+		CPU:                  c,
+		MaxActivePct:         c.BusyPct() + c.IOWaitPct + c.StealPct,
+		MemUsedBytes:         sat(h.Mem.TotalBytes, h.Mem.AvailableBytes),
+		SwapUsedBytes:        sat(h.Mem.SwapTotalBytes, h.Mem.SwapFreeBytes),
+		Load1:                h.Load.Load1,
+		CPUPressurePct:       h.Pressure.CPU.SomeAvg10Pct,
+		MemoryPressurePct:    h.Pressure.Memory.SomeAvg10Pct,
+		IOPressurePct:        h.Pressure.IO.SomeAvg10Pct,
+		DiskUsedPct:          fullestPct(h.Disks),
+		NetRxBytesPerSec:     h.Net.RxBytesPerSec,
+		NetTxBytesPerSec:     h.Net.TxBytesPerSec,
+		DiskReadBytesPerSec:  h.DiskIO.ReadBytesPerSec,
+		DiskWriteBytesPerSec: h.DiskIO.WriteBytesPerSec,
+	}
+}
+
+func fullestPct(disks []DiskUsage) float64 {
+	d, ok := FullestDisk(disks)
+	if !ok {
+		return 0
+	}
+	return d.UsedPct()
+}
+
+func sat(a, b uint64) uint64 {
+	if a < b {
+		return 0
+	}
+	return a - b
 }
