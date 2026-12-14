@@ -1,0 +1,6 @@
+anon 200000000
+file 50000000
+kernel_stack 4000000
+slab 4000000
+shmem 0
+file_mapped 0

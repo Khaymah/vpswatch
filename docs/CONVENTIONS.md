@@ -13,6 +13,7 @@
 | السيرفر ككل | `Host` | — | `host` | Host | system, machine, server |
 | process واحد | `Proc` | — | `proc` | Process | task, job |
 | هوية الـ process | `ProcKey` | `pid`, `start_time` | `pid`, `start_time` | — | id |
+| cgroup خام من الـ kernel | `Cgroup` | — | `cgroup` | — | slice, container |
 | خدمة (مجموعة procs) | `Group` | `group_key` | `group` | Service | service, app, unit |
 | نوع الخدمة | `Kind` | `kind` | `kind` | Type | category, type |
 | تعريف نوع | `Signature` | — | — | — | rule, pattern |

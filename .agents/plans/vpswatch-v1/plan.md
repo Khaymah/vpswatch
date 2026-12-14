@@ -9,12 +9,12 @@ Acceptance: On a real VPS, running a CPU burn records an incident naming the rig
 - [x] Scaffold: go.mod, internal/model contracts, docs, lint, signed commits (7c95ede)
 - [x] UI prototype approved in the owner's reference style (artifact Vt7K3SzPz32Bff1E3162xY)
 - [x] Access model decided: SSH only, unix socket, one-time launch token (Plan/ADR/0001)
-- [ ] collect: Source interface + testdata/proc fixture tree
-- [ ] collect: host_stat (cpu breakdown incl. iowait/steal), meminfo, loadavg, pressure
-- [ ] collect: proc_stat, proc_status, proc_io, cmdline, exe, cgroup path; ProcKey tracking and rates
-- [ ] collect: cgroup v2 cpu.stat and memory.stat per unit
-- [ ] collect: smaps_rollup PSS on the slow tick; net_sockets listening ports to pid
-- [ ] collect: loop with fast/slow ticks producing model.Snapshot
+- [x] collect: Source interface + testdata/proc fixture tree
+- [x] collect: host_stat (cpu breakdown incl. iowait/steal), meminfo, loadavg, pressure
+- [x] collect: proc_stat, proc_status, proc_io, cmdline, exe, cgroup path; ProcKey tracking and rates
+- [x] collect: cgroup v2 cpu.stat and memory.stat per unit
+- [x] collect: smaps_rollup PSS on the slow tick; net_sockets listening ports to pid
+- [x] collect: loop with fast/slow ticks producing model.Snapshot
 - [ ] redact: cmdline and env secret patterns, table tests
 - [ ] classify: signatures.yaml loader, matcher scoring, grouper by cgroup/unit/exe
 - [ ] analyze: spike detector (baseline, threshold, sustain, hysteresis) and incident builder with cause and culprits
