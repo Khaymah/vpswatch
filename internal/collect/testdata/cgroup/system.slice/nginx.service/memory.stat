@@ -1,0 +1,5 @@
+anon 6000000
+file 30000000
+kernel 2000000
+shmem 1000000
+file_mapped 0
