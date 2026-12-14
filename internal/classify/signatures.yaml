@@ -1,0 +1,89 @@
+signatures:
+  - kind: nginx
+    match:
+      unit: [nginx.service]
+      exe: ["*/nginx"]
+      comm: [nginx]
+      ports: [80, 443]
+  - kind: apache
+    match:
+      unit: [apache2.service, httpd.service]
+      exe: ["*/apache2", "*/httpd"]
+      comm: [apache2, httpd]
+      ports: [80, 443]
+  - kind: caddy
+    match:
+      unit: [caddy.service]
+      exe: ["*/caddy"]
+      comm: [caddy]
+  - kind: postgres
+    match:
+      unit: ["postgresql*.service"]
+      exe: ["*/postgres"]
+      comm: ["postgres", "postmaster"]
+      ports: [5432]
+  - kind: mysql
+    match:
+      unit: [mysql.service, mysqld.service, mariadb.service]
+      exe: ["*/mysqld", "*/mariadbd"]
+      comm: [mysqld, mariadbd]
+      ports: [3306]
+  - kind: mongodb
+    match:
+      unit: [mongod.service, mongodb.service]
+      exe: ["*/mongod"]
+      comm: [mongod]
+      ports: [27017]
+  - kind: redis
+    match:
+      unit: ["redis*.service"]
+      exe: ["*/redis-server"]
+      comm: [redis-server]
+      ports: [6379]
+  - kind: php-fpm
+    match:
+      unit: ["php*-fpm.service"]
+      comm: ["php-fpm*"]
+  - kind: pm2
+    match:
+      unit: ["pm2-*.service"]
+      cmdline: ["PM2 v*God Daemon*"]
+  - kind: container-runtime
+    match:
+      unit: [docker.service, containerd.service]
+      exe: ["*/dockerd", "*/containerd"]
+      comm: [dockerd, containerd]
+  - kind: container
+    match:
+      unit: ["docker-*.scope", "libpod-*.scope", "cri-containerd-*.scope", "crio-*.scope"]
+  - kind: cron-job
+    match:
+      unit: [cron.service, crond.service, anacron.service]
+      comm: [cron, crond, anacron]
+  - kind: ssh
+    match:
+      unit: [ssh.service, sshd.service]
+      exe: ["*/sshd"]
+      comm: [sshd]
+      ports: [22]
+  - kind: system
+    match:
+      unit: ["systemd-*.service", dbus.service, polkit.service, rsyslog.service, snapd.service, cloud-init.service, "getty@*.service", "serial-getty@*.service", unattended-upgrades.service, multipathd.service, chrony.service, ntp.service, ufw.service, fail2ban.service]
+      exe: ["*/systemd", "*/systemd-*"]
+
+  - kind: node-app
+    match:
+      exe: ["*/node", "*/nodejs"]
+      comm: [node, nodejs]
+  - kind: bun-app
+    match:
+      exe: ["*/bun"]
+      comm: [bun]
+  - kind: deno-app
+    match:
+      exe: ["*/deno"]
+      comm: [deno]
+  - kind: python-app
+    match:
+      exe: ["*/python", "*/python2", "*/python2.*", "*/python3", "*/python3.*"]
+      cmdline: ["*gunicorn*", "*uvicorn*", "*celery*"]

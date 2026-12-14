@@ -93,7 +93,13 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | `ProcKey = PID + StartTime` | الـ kernel بيعيد استخدام الـ PIDs. ‏`StartTime` هو field 22 في `/proc/<pid>/stat` وبيفرّق بينهم |
 | `CPUBreakdown.BusyPct()` من غير iowait و steal | الـ spike اللي سببه disk أو hypervisor مش process بيحرق CPU، والـ incident لازم يفرّق |
 | `Group.CPUPct` من `cpu.stat` بتاع الـ cgroup | بيشمل الـ children اللي ماتت جوه الـ interval |
-| `Group.Key` | ‏`<unit>` للـ systemd units، و `exe:<path>` للباقي |
+| `Group.Key` | ‏`<unit>` لأقرب `.service` (أو container scope زي `docker-<id>.scope`) في الـ cgroup path. الـ user units بتاخد prefix ‏`user@<uid>.service/` علشان نفس الاسم عند users مختلفين مايتجمعش. ‏`exe:<path>` للباقي (من غير ` (deleted)`)، و `comm:<name>` لو الـ exe مش متاح، و `kernel` لكل الـ kernel threads |
+| أرقام الـ `Group` | الـ unit groups بتاخد CPU والـ memory من الـ cgroup (أو مجموع الـ child cgroups). الباقي مجموع الـ procs. ‏`PSSBytes` دايماً مجموع الـ procs |
+| ‏`Kind` بالـ scoring | كل `Signature` بتدّي نقط: unit 3، exe 3، comm 2، cmdline 2، port 1. أعلى score يكسب (التعادل للأقدم في الملف)، وأقل من 2 يبقى `unknown`. ‏`KindConfidence` = الـ score على أقصى score للـ signature |
+| ‏`signatures.yaml` جوه الـ binary | ‏`go:embed` كـ default، والـ signatures المحددة قبل العامة (node و python) علشان تكسب التعادل. الـ procs اللي جوه `user.slice` ومالهاش signature بتبقى `user-session` |
+| الـ cgroups المتداخلة | لو الـ unit cgroup نفسه مش موجود، بنجمع أعلى الـ descendants بس، لأن `cpu.stat` هرمي |
+| ‏`Classifier` فيه cache | الـ match لكل process بيتحفظ بـ `ProcKey` + comm + exe + cmdline، فأي `exec` أو تغيير title بيتحسب من جديد. بيتنادى من loop واحد، ومش goroutine-safe |
+| ‏pm2 apps في group واحد | ‏`pm2-root.service` cgroup واحد. التقسيم لكل app محتاج `pm2 jlist` (Phase 2 inventory) |
 | `MemBreakdown.AnonBytes` | الرقم اللي بنحكم بيه. ‏`FileBytes` عبارة عن page cache قابل للتحرير |
 | `MemBreakdown.PSSBytes` | بيتقري كل 10s، لأن `smaps_rollup` مكلف |
 | `Proc` rates | بتتحسب من الـ sample اللي قبلها لنفس الـ `ProcKey`، وبتبقى صفر أول مرة. الـ process اللي بدأ جوه الـ interval بيتحسب من صفر، علشان الـ burst القصير يبان |
