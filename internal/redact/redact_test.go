@@ -1,51 +1,92 @@
 package redact
 
 import (
-	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
-func TestCmdline_Table(t *testing.T) {
-	cases := []struct {
+func TestCmdline(t *testing.T) {
+	tests := []struct {
 		name string
 		in   []string
 		want []string
 	}{
-		{"mysql short password", []string{"mysql", "-uroot", "-pS3cret", "db"}, []string{"mysql", "-uroot", "-p***", "db"}},
-		{"long flag with equals", []string{"app", "--password=hunter2"}, []string{"app", "--password=***"}},
-		{"long flag separate value", []string{"app", "--token", "abc", "--port", "80"}, []string{"app", "--token", "***", "--port", "80"}},
-		{"api key flag", []string{"app", "--api-key=xyz"}, []string{"app", "--api-key=***"}},
-		{"env style arg", []string{"env", "AWS_SECRET_ACCESS_KEY=abc", "STRIPE_KEY=sk_live", "PORT=80"}, []string{"env", "AWS_SECRET_ACCESS_KEY=***", "STRIPE_KEY=***", "PORT=80"}},
-		{"url credentials", []string{"pg_dump", "postgres://app:pw@localhost/db"}, []string{"pg_dump", "postgres://app:***@localhost/db"}},
-		{"bearer header", []string{"curl", "-H", "Authorization: Bearer abcdefghijkl"}, []string{"curl", "-H", "Authorization: Bearer ***"}},
-		{"untouched", []string{"/usr/sbin/nginx", "-g", "daemon off;"}, []string{"/usr/sbin/nginx", "-g", "daemon off;"}},
-		{"port flag untouched", []string{"redis-server", "-p", "6379"}, []string{"redis-server", "-p", "6379"}},
-		{"program name kept", []string{"-password-tool"}, []string{"-password-tool"}},
-		{"short p flag on other programs", []string{"java", "-platform", "x"}, []string{"java", "-platform", "x"}},
-		{"mysqldump path", []string{"/usr/bin/mysqldump", "-pabc"}, []string{"/usr/bin/mysqldump", "-p***"}},
+		{"nothing secret", []string{"/usr/sbin/nginx", "-g", "daemon off;"}, []string{"/usr/sbin/nginx", "-g", "daemon off;"}},
+		{"flag with equals", []string{"app", "--password=hunter2", "--port=80"}, []string{"app", "--password=" + Mask, "--port=80"}},
+		{"flag then value", []string{"app", "--api-key", "abc123", "--verbose"}, []string{"app", "--api-key", Mask, "--verbose"}},
+		{"token flag single dash", []string{"app", "-token", "abc"}, []string{"app", "-token", Mask}},
+		{"mysql attached password", []string{"/usr/bin/mysql", "-uroot", "-psecret", "db"}, []string{"/usr/bin/mysql", "-uroot", "-p" + Mask, "db"}},
+		{"mysql prompt flag kept", []string{"mysqldump", "-p", "db"}, []string{"mysqldump", "-p", "db"}},
+		{"non mysql -p kept", []string{"docker-proxy", "-p8080"}, []string{"docker-proxy", "-p8080"}},
+		{"env style arg", []string{"env", "DB_PASSWORD=x", "AWS_SECRET_ACCESS_KEY=y", "PORT=3000", "node"}, []string{"env", "DB_PASSWORD=" + Mask, "AWS_SECRET_ACCESS_KEY=" + Mask, "PORT=3000", "node"}},
+		{"url userinfo", []string{"app", "--db", "postgres://app:s3cr3t@localhost:5432/app"}, []string{"app", "--db", "postgres://app:" + Mask + "@localhost:5432/app"}},
+		{"url inside flag", []string{"app", "--upstream=https://u:p@example.com/x"}, []string{"app", "--upstream=https://u:" + Mask + "@example.com/x"}},
+		{"curl user", []string{"curl", "-u", "admin:pw", "https://x"}, []string{"curl", "-u", Mask, "https://x"}},
+		{"curl auth header", []string{"curl", "-H", "Authorization: Bearer eyJhbGc", "https://x"}, []string{"curl", "-H", "Authorization: " + Mask, "https://x"}},
+		{"api key header", []string{"curl", "--header", "X-Api-Key: abc", "u"}, []string{"curl", "--header", "X-Api-Key: " + Mask, "u"}},
+		{"header in equals flag", []string{"wget", "--header=Authorization: Basic Zm9v"}, []string{"wget", "--header=Authorization: " + Mask}},
+		{"curl attached user", []string{"curl", "-uadmin:pw", "https://x"}, []string{"curl", "-u" + Mask, "https://x"}},
+		{"curl user with equals", []string{"curl", "--user=admin:pw"}, []string{"curl", "--user=" + Mask}},
+		{"sshpass password", []string{"sshpass", "-p", "pw", "ssh", "h"}, []string{"sshpass", "-p", Mask, "ssh", "h"}},
+		{"redis-cli password", []string{"/usr/bin/redis-cli", "-a", "pw", "ping"}, []string{"/usr/bin/redis-cli", "-a", Mask, "ping"}},
+		{"secret pair inside flag value", []string{"app", "--env=DB_PASS=x", "--from-literal=password=y"}, []string{"app", "--env=DB_PASS=" + Mask, "--from-literal=password=" + Mask}},
+		{"plain flag value kept", []string{"app", "--config=/etc/app.yml"}, []string{"app", "--config=/etc/app.yml"}},
+		{"url password with slash", []string{"app", "postgres://u:p/ss@h/db"}, []string{"app", "postgres://u:" + Mask + "@h/db"}},
+		{"jwt", []string{"app", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl"}, []string{"app", Mask}},
+		{"negated secret flag is boolean", []string{"app", "--no-password-prompt", "--verbose", "x"}, []string{"app", "--no-password-prompt", "--verbose", "x"}},
+		{"secret flag before long flag", []string{"app", "--password", "--verbose"}, []string{"app", "--password", "--verbose"}},
+		{"known token prefix", []string{"git", "clone", "https://ghp_abcdefghijklmnop@github.com/x"}, []string{"git", "clone", "https://" + Mask + "@github.com/x"}},
+		{"openai style key", []string{"worker", "sk-proj1234567890abc"}, []string{"worker", Mask}},
+		{"key suffix only on word boundary", []string{"app", "--monkey", "kept", "--key", "k"}, []string{"app", "--monkey", "kept", "--key", Mask}},
 		{"empty", nil, nil},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := Cmdline(c.in); !reflect.DeepEqual(got, c.want) {
-				t.Errorf("got %q want %q", got, c.want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Cmdline(tt.in); !slices.Equal(got, tt.want) {
+				t.Fatalf("\n got %q\nwant %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestCmdline_DoesNotMutateInput(t *testing.T) {
-	in := []string{"app", "--password=x"}
+func TestCmdlineDoesNotModifyInput(t *testing.T) {
+	in := []string{"app", "--token=abc"}
 	Cmdline(in)
-	if in[1] != "--password=x" {
-		t.Error("input mutated")
+	if in[1] != "--token=abc" {
+		t.Fatalf("input changed: %q", in)
 	}
 }
 
-func TestEnv_MasksSecretsOnly(t *testing.T) {
-	got := Env([]string{"DB_PASSWORD=x", "HOME=/root", "GITHUB_TOKEN=ghp"})
-	want := []string{"DB_PASSWORD=***", "HOME=/root", "GITHUB_TOKEN=***"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %q", got)
+func TestEnv(t *testing.T) {
+	in := []string{"PATH=/usr/bin", "GITHUB_TOKEN=x", "DATABASE_URL=postgres://u:p@h/db", "SESSION_KEY=k", "HOME=/root"}
+	want := []string{"PATH=/usr/bin", "GITHUB_TOKEN=" + Mask, "DATABASE_URL=postgres://u:" + Mask + "@h/db", "SESSION_KEY=" + Mask, "HOME=/root"}
+	if got := Env(in); !slices.Equal(got, want) {
+		t.Fatalf("\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestNoSecretSurvives(t *testing.T) {
+	secret := "Zx9-SECRET-VALUE"
+	cases := [][]string{
+		{"app", "--password=" + secret},
+		{"app", "--client-secret", secret},
+		{"mysql", "-p" + secret},
+		{"env", "STRIPE_KEY=" + secret},
+		{"app", "--key", secret},
+		{"app", "redis://:" + secret + "@cache:6379"},
+		{"curl", "-H", "Cookie: sid=" + secret},
+		{"curl", "-uadmin:" + secret},
+		{"sshpass", "-p" + secret, "ssh"},
+		{"app", "--env=API_TOKEN=" + secret},
+		{"app", "AIza" + secret + "abcdefgh"},
+		{"app", "sk_test_" + secret},
+		{"app", "npm_" + secret},
+		{"app", "hf_" + secret},
+	}
+	for _, c := range cases {
+		if got := strings.Join(Cmdline(c), " "); strings.Contains(got, secret) {
+			t.Errorf("leak in %q", got)
+		}
 	}
 }
