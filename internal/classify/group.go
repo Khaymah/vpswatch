@@ -82,7 +82,7 @@ func (gr *Grouper) Group(procs []model.Proc, cgroups []model.Cgroup) []model.Gro
 			a.ports[port] = struct{}{}
 		}
 		if !p.IsKernelThread {
-			a.subjects = append(a.subjects, Subject{Unit: unit, Exe: p.Exe, Comm: p.Comm, Cmdline: strings.Join(p.Cmdline, " ")})
+			a.subjects = append(a.subjects, Subject{Unit: unit, Exe: cleanExe(p.Exe), Comm: p.Comm, Cmdline: strings.Join(p.Cmdline, " ")})
 		}
 	}
 	out := make([]model.Group, 0, len(accs))
@@ -90,7 +90,7 @@ func (gr *Grouper) Group(procs []model.Proc, cgroups []model.Cgroup) []model.Gro
 		if split[a.cgroup] {
 			a.g.Unit = ""
 		}
-		gr.finish(a, byPath)
+		gr.finish(a, byPath, cgroups)
 		if split[a.cgroup] && strings.HasSuffix(a.g.Key, ".service") {
 			a.g.Unit = a.g.Key
 		}
@@ -105,9 +105,9 @@ func (gr *Grouper) Group(procs []model.Proc, cgroups []model.Cgroup) []model.Gro
 	return out
 }
 
-func (gr *Grouper) finish(a *groupAcc, byPath map[string]model.Cgroup) {
+func (gr *Grouper) finish(a *groupAcc, byPath map[string]model.Cgroup, cgroups []model.Cgroup) {
 	g := &a.g
-	if cg, ok := byPath[a.cgroup]; ok && a.cgroup != "" && g.Unit != "" {
+	if cg, ok := unitStats(a.cgroup, byPath, cgroups); ok && g.Unit != "" {
 		g.CPUPct = cg.CPUPct
 		g.Mem = cg.Mem
 	} else {
@@ -142,26 +142,76 @@ func KeyFor(p model.Proc) (key, unit, cgroup string) {
 		return KernelGroupKey, "", ""
 	}
 	cg := p.CgroupPath
-	if u := unitOf(cg); u != "" && !isSessionScope(cg) {
-		return u, u, cg
+	if u, dir := unitOf(cg); u != "" && !isSessionScope(cg) {
+		if m := userManager(dir, u); m != "" {
+			return m + "/" + u, u, dir
+		}
+		return u, u, dir
 	}
-	if p.Exe != "" {
-		return "exe:" + p.Exe, "", cg
+	if exe := cleanExe(p.Exe); exe != "" {
+		return "exe:" + exe, "", cg
 	}
 	return "comm:" + p.Comm, "", cg
 }
 
-func unitOf(cgroupPath string) string {
+func unitOf(cgroupPath string) (unit, unitPath string) {
 	if cgroupPath == "" || cgroupPath == "/" {
-		return ""
+		return "", ""
 	}
 	for dir := cgroupPath; dir != "/" && dir != "."; dir = path.Dir(dir) {
 		base := path.Base(dir)
 		if strings.HasSuffix(base, ".service") || strings.HasSuffix(base, ".scope") {
+			return base, dir
+		}
+	}
+	return "", ""
+}
+
+func userManager(unitPath, unit string) string {
+	for dir := path.Dir(unitPath); dir != "/" && dir != "."; dir = path.Dir(dir) {
+		base := path.Base(dir)
+		if strings.HasPrefix(base, "user@") && strings.HasSuffix(base, ".service") && base != unit {
 			return base
 		}
 	}
 	return ""
+}
+
+func cleanExe(exe string) string {
+	return strings.TrimSuffix(exe, " (deleted)")
+}
+
+func unitStats(unitPath string, byPath map[string]model.Cgroup, cgroups []model.Cgroup) (model.Cgroup, bool) {
+	if unitPath == "" {
+		return model.Cgroup{}, false
+	}
+	if cg, ok := byPath[unitPath]; ok {
+		return cg, true
+	}
+	var sum model.Cgroup
+	found := false
+	for _, cg := range cgroups {
+		if !strings.HasPrefix(cg.Path, unitPath+"/") || listedAncestor(cg.Path, unitPath, byPath) {
+			continue
+		}
+		found = true
+		sum.CPUPct += cg.CPUPct
+		sum.Mem.AnonBytes += cg.Mem.AnonBytes
+		sum.Mem.FileBytes += cg.Mem.FileBytes
+		sum.Mem.ShmemBytes += cg.Mem.ShmemBytes
+		sum.Mem.KernelBytes += cg.Mem.KernelBytes
+		sum.Mem.SwapBytes += cg.Mem.SwapBytes
+	}
+	return sum, found
+}
+
+func listedAncestor(cgPath, unitPath string, byPath map[string]model.Cgroup) bool {
+	for dir := path.Dir(cgPath); dir != unitPath && strings.HasPrefix(dir, unitPath+"/"); dir = path.Dir(dir) {
+		if _, ok := byPath[dir]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 func isSessionScope(cgroupPath string) bool {
