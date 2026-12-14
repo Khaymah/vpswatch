@@ -27,6 +27,7 @@ export function Router({ children }: { children: ReactNode }) {
     if (opts?.replace) window.history.replaceState(null, "", to);
     else window.history.pushState(null, "", to);
     setLoc(current());
+    document.querySelector(".content")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, []);
   const value = useMemo(() => ({ loc, navigate }), [loc, navigate]);

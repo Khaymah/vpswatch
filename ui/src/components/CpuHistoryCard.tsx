@@ -7,14 +7,14 @@ import { RangeSelect } from "./RangeSelect";
 import { useIncidents } from "../lib/hooks";
 import { RANGE_MS, resolutionNote, useHostSeries, type Range } from "../lib/ranges";
 
-export function CpuHistoryCard() {
+export function CpuHistoryCard({ link = false }: { link?: boolean }) {
   const [range, setRange] = useState<Range>("1h");
   const series = useHostSeries(range);
   const incidents = useIncidents();
   const list = incidents.status === "ok" ? incidents.data : incidents.status === "error" ? (incidents.data ?? []) : [];
   const note = series.status === "ok" ? resolutionNote(series.data.resolution_s) : null;
   return (
-    <Card title={t("cpu.historyTitle", { range: t(`range.${range}` as Key) })} icon="cpu">
+    <Card title={t("cpu.historyTitle", { range: t(`range.${range}` as Key) })} icon="cpu" accent="blue" linkTo={link ? "/cpu" : undefined} linkLabel={t("nav.cpu")}>
       <div className="toolbar">
         <RangeSelect value={range} onChange={setRange} label={t("cpu.rangeLabel")} />
         {note && <span className="res-note">{note}</span>}
