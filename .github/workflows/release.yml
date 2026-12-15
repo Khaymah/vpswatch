@@ -133,7 +133,7 @@ jobs:
           tags="$repo:${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF_NAME" in *-*) ;; *) tags="$tags,$repo:latest" ;; esac
           echo "list=$tags" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           platforms: linux/amd64,linux/arm64
