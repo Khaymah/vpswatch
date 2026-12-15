@@ -1,6 +1,7 @@
 package classify
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -60,6 +61,10 @@ func TestKeyFor_Table(t *testing.T) {
 		{model.Proc{CgroupPath: "/system.slice/docker-ab.scope/init"}, "docker-ab.scope", true},
 		{model.Proc{CgroupPath: "/", Exe: "/usr/bin/app"}, "exe:/usr/bin/app", false},
 		{model.Proc{Comm: "zombie"}, "comm:zombie", false},
+		{model.Proc{CgroupPath: "/user.slice/user-1000.slice/user@1000.service/session.slice/dbus.service"}, "user@1000.service/dbus.service", true},
+		{model.Proc{CgroupPath: "/user.slice/user-1000.slice/user@1000.service/init.scope"}, "user@1000.service/init.scope", true},
+		{model.Proc{CgroupPath: "/system.slice/dbus.service"}, "dbus.service", true},
+		{model.Proc{CgroupPath: "/", Exe: "/usr/sbin/nginx (deleted)"}, "exe:/usr/sbin/nginx", false},
 	}
 	for _, c := range cases {
 		key, unit, _ := KeyFor(c.p)
@@ -137,5 +142,45 @@ func TestGrouper_Group_PM2AliasesSplitApps(t *testing.T) {
 	}
 	if g := got["pm2-sab.service"]; len(g.Procs) != 1 || g.CPUPct != 1 || g.Unit != "pm2-sab.service" {
 		t.Errorf("daemon group %+v", g)
+	}
+}
+
+func TestGrouper_Group_UserUnitsDoNotCollide(t *testing.T) {
+	procs := []model.Proc{
+		{Key: model.ProcKey{PID: 10}, Comm: "dbus-daemon", CgroupPath: "/system.slice/dbus.service"},
+		{Key: model.ProcKey{PID: 11}, Comm: "dbus-daemon", CgroupPath: "/user.slice/user-1000.slice/user@1000.service/session.slice/dbus.service"},
+		{Key: model.ProcKey{PID: 12}, Comm: "dbus-daemon", CgroupPath: "/user.slice/user-1001.slice/user@1001.service/session.slice/dbus.service"},
+	}
+	groups := New(DefaultSignatures()).Group(procs, nil)
+	if len(groups) != 3 {
+		t.Fatalf("want 3 groups, got %d", len(groups))
+	}
+}
+
+func TestGrouper_Group_UnitStatsFromUnitPath(t *testing.T) {
+	procs := []model.Proc{
+		{Key: model.ProcKey{PID: 20}, Comm: "worker", Exe: "/opt/w", CgroupPath: "/system.slice/app.service/a/b", CPUPct: 1},
+		{Key: model.ProcKey{PID: 21}, Comm: "worker", Exe: "/opt/w", CgroupPath: "/system.slice/app.service/c", CPUPct: 1},
+	}
+	cgroups := []model.Cgroup{
+		{Path: "/system.slice/app.service/a", CPUPct: 50, Mem: model.MemBreakdown{AnonBytes: 900}},
+		{Path: "/system.slice/app.service/a/b", CPUPct: 40, Mem: model.MemBreakdown{AnonBytes: 600}},
+		{Path: "/system.slice/app.service/c", CPUPct: 5, Mem: model.MemBreakdown{AnonBytes: 100}},
+	}
+	groups := New(DefaultSignatures()).Group(procs, cgroups)
+	if len(groups) != 1 || groups[0].CPUPct != 55 || groups[0].Mem.AnonBytes != 1000 || groups[0].CgroupPath != "/system.slice/app.service" {
+		t.Fatalf("got %+v", groups)
+	}
+	exact := append(slices.Clone(cgroups), model.Cgroup{Path: "/system.slice/app.service", CPUPct: 60})
+	if g := New(DefaultSignatures()).Group(procs, exact); g[0].CPUPct != 60 {
+		t.Fatalf("exact unit cgroup must win: %v", g[0].CPUPct)
+	}
+}
+
+func TestMatcher_DeletedExeMatches(t *testing.T) {
+	procs := []model.Proc{{Key: model.ProcKey{PID: 30}, Comm: "nginx", Exe: "/usr/sbin/nginx (deleted)", CgroupPath: "/"}}
+	g := New(DefaultSignatures()).Group(procs, nil)
+	if g[0].Kind != "nginx" || g[0].Key != "exe:/usr/sbin/nginx" {
+		t.Fatalf("got %+v", g[0])
 	}
 }
