@@ -22,7 +22,7 @@ jobs:
         run: make test
       - uses: golangci/golangci-lint-action@4afd733a84b1f43292c63897423277bb7f4313a9
         with:
-          version: v2.5.0
+          version: v2.16.0
       - name: Cross build
         run: make build-linux
 
