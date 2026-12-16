@@ -238,6 +238,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 ## التوزيع
 
+- **طلوع release:** بيتحدد من ملف `VERSION` في الـ root. أي push على `main` بيغيّر الملف ده بيشغّل `.github/workflows/tag-release.yml`. الـ workflow ده بيتأكد إن الرقم صيغته `vX.Y.Z` أو `vX.Y.Z-rc.N`، وإن الـ tag مش موجود، وإن الرقم أحدث من آخر tag. لو كله تمام، بيعمل الـ tag على نفس الـ commit وبيشغّل `release.yml` على الـ tag بـ `workflow_dispatch`، لأن الـ tag اللي بيعمله `GITHUB_TOKEN` ما بيشغّلش workflows تانية. ولأن الـ release بيشتغل على `refs/tags/v*`، شهادة cosign بتفضل زي ما هي. والـ push اليدوي لـ tag لسه شغال.
 - **Release CI** (`.github/workflows/release.yml`) بيشتغل على أي tag ‏`v*`: بيشغّل `make test` و `make ui` و `make ui-test`، وبعدين `scripts/dist.sh` بيطلّع `vpswatch_<ver>_linux_<arch>.tar.gz` (الـ agent والـ CLI ومعاهم `deploy/`) و `vpswatch-cli_<ver>_<os>_<arch>` للابتوب (‏`.zip` على Windows)، و nfpm بيطلّع `.deb` و `.rpm`. بعد كده `checksums.txt` بيتوقّع بـ cosign keyless (`checksums.txt.sigstore.json`) وكله بيتنشر في GitHub Release.
 - **`install.sh`** (`deploy/install.sh`) بيتنشر كـ asset في الـ release. بيعرف الـ arch والـ init (systemd أو OpenRC)، وبينزّل الـ tarball ويتأكد من الـ checksum، وبيثبّت الـ binaries والـ units. لو `/etc/vpswatch/config.yaml` موجود بيسيبه زي ما هو.
 - **الحزم** (`deploy/pkg/nfpm.yaml`): الـ binaries في `/usr/bin`، والـ units في `/usr/lib/systemd/system`، والـ drop-ins في `/usr/share/vpswatch/systemd/`، والـ config بـ `noreplace`. الـ `postinstall.sh` بيعمل الـ user والـ group ويشغّل الـ services. مفيش OpenRC في الحزم.
