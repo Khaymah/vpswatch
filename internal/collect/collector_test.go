@@ -102,7 +102,7 @@ func TestCollector_Collect_RatesOnSecondTick(t *testing.T) {
 		t.Errorf("host cpu %+v", second.Host.CPU)
 	}
 	node = findProc(second.Procs, 900)
-	if !near(node.CPUPct, 50) || !near(node.ReadBytesPerSec, 4096) {
+	if !near(node.CPUPct, 50) || node.ReadBytesPerSec != 0 {
 		t.Errorf("node rates cpu=%v read=%v", node.CPUPct, node.ReadBytesPerSec)
 	}
 	if len(second.ExitedProcs) != 1 || second.ExitedProcs[0].PID != 813 {
@@ -119,6 +119,14 @@ func TestCollector_Collect_RatesOnSecondTick(t *testing.T) {
 	}
 	if api == nil || !near(api.CPUPct, 50) || api.Mem.AnonBytes != 150994944 {
 		t.Errorf("api cgroup %+v", api)
+	}
+
+	third, err := c.Collect(t0.Add(10 * time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node = findProc(third.Procs, 900); !near(node.ReadBytesPerSec, 409.6) {
+		t.Errorf("io rate on the slow tick = %v, want 409.6", node.ReadBytesPerSec)
 	}
 }
 
