@@ -60,9 +60,12 @@ func (s Server) Validate() error {
 }
 
 type Book struct {
-	Default string   `json:"default"`
-	Servers []Server `json:"servers"`
+	Default    string   `json:"default"`
+	Servers    []Server `json:"servers"`
+	AutoUpdate *bool    `json:"auto_update,omitempty"`
 }
+
+func (b Book) AutoUpdateOn() bool { return b.AutoUpdate == nil || *b.AutoUpdate }
 
 func DefaultPath() (string, error) {
 	dir, err := os.UserConfigDir()

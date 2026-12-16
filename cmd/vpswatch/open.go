@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"os"
 	"runtime"
+	"time"
 
 	"github.com/Khaymah/vpswatch/internal/opener"
 	"github.com/Khaymah/vpswatch/internal/profile"
@@ -20,6 +22,7 @@ func cmdOpen(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	go backgroundCLIUpdate(ctx, os.Stderr, time.Now())
 	rest := fs.Args()
 	target := ""
 	if len(rest) > 0 {

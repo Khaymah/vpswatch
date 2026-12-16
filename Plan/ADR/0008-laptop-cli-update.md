@@ -1,6 +1,6 @@
 # ADR-0008: تحديث الـ CLI على اللابتوب
 
-- **Status:** Proposed
+- **Status:** Accepted (الـ owner وافق يوم 2026-12-16)
 - **Date:** 2026-12-16
 - **Deciders:** Sabry Dawood
 - **Project:** vpswatch

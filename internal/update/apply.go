@@ -139,15 +139,22 @@ func extract(archive []byte, top string, dir string) error {
 
 func selfTest(ctx context.Context, dir string, want string) error {
 	for _, args := range [][]string{{"vpswatch", "version"}, {"vpswatch-agent", "-version"}} {
-		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		out, err := exec.CommandContext(cctx, filepath.Join(dir, args[0]), args[1:]...).Output()
-		cancel()
-		if err != nil {
-			return fmt.Errorf("update: new %s does not run: %w", args[0], err)
+		if err := reports(ctx, filepath.Join(dir, args[0]), args[1:], want); err != nil {
+			return err
 		}
-		if got := strings.TrimSpace(string(out)); got != want {
-			return fmt.Errorf("update: new %s reports %q, want %q", args[0], got, want)
-		}
+	}
+	return nil
+}
+
+func reports(ctx context.Context, bin string, args []string, want string) error {
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(cctx, bin, args...).Output()
+	if err != nil {
+		return fmt.Errorf("update: new %s does not run: %w", filepath.Base(bin), err)
+	}
+	if got := strings.TrimSpace(string(out)); got != want {
+		return fmt.Errorf("update: new %s reports %q, want %q", filepath.Base(bin), got, want)
 	}
 	return nil
 }

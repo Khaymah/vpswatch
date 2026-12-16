@@ -244,7 +244,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 - **`install.sh`** (`deploy/install.sh`) بيتنشر كـ asset في الـ release. بيعرف الـ arch والـ init (systemd أو OpenRC)، وبينزّل الـ tarball ويتأكد من الـ checksum، وبيثبّت الـ binaries والـ units. لو `/etc/vpswatch/config.yaml` موجود بيسيبه زي ما هو.
 - **الحزم** (`deploy/pkg/nfpm.yaml`): الـ binaries في `/usr/bin`، والـ units في `/usr/lib/systemd/system`، والـ drop-ins في `/usr/share/vpswatch/systemd/`، والـ config بـ `noreplace`. الـ `postinstall.sh` بيعمل الـ user والـ group ويشغّل الـ services. مفيش OpenRC في الحزم.
 - **الـ image** (`Dockerfile`): distroless static، بتتبني لـ amd64 و arm64 وبتتنشر على `ghcr.io/khaymah/vpswatch` بـ tag للـ version و `latest`. الـ entrypoint هو `vpswatch-agent`. الـ compose في `deploy/docker/` بيشغّل الـ web في service تاني بـ mode ‏`proxy`. الـ inventory مش شغال جوه container.
-- **`vpswatch update`** بيقارن آخر release بالـ version الحالي وبيطبع أمر الترقية بس. مبيثبّتش حاجة.
+- **`vpswatch update`** على السيرفر (root) بيمشي على ADR-0003. وعلى اللابتوب (ADR-0008، `cmd/vpswatch/selfupdate.go`) بيطبع النسخة الأحدث، و `--apply` بيثبّتها بـ `update.Updater.ApplyCLI`: نفس توقيع `checksums.txt`، والأرشيف `vpswatch-cli_<ver>_<os>_<arch>`، و self-test، وبعدين `rename` للـ binary الشغّال لـ `.old`. و `open` بيعمل نفس الحاجة في الخلفية مرة في اليوم بالكتير (`update.json` في `UserConfigDir/vpswatch`)، إلا لو `auto_update: false` في `servers.json`. والتحديث ده بيحصل بس للـ binary اللي في مجلد ملك المستخدم، أو تحت `%LOCALAPPDATA%` على Windows.
 
 ## المراحل
 
