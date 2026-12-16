@@ -15,9 +15,19 @@ type Options struct {
 }
 
 type procPrev struct {
-	cpuTicks   uint64
+	cpuTicks uint64
+}
+
+type procSlow struct {
+	uid        uint32
+	rssBytes   uint64
+	swapBytes  uint64
+	fdCount    int
 	readBytes  uint64
 	writeBytes uint64
+	ioAt       time.Time
+	readRate   float64
+	writeRate  float64
 }
 
 type procStatic struct {
@@ -34,6 +44,7 @@ type Collector struct {
 	prevAt      time.Time
 	prevHost    CPUTimes
 	prevProcs   map[model.ProcKey]procPrev
+	slowProcs   map[model.ProcKey]procSlow
 	prevCgroups map[string]uint64
 	static      map[model.ProcKey]procStatic
 	pss         map[model.ProcKey]uint64
@@ -58,6 +69,7 @@ func New(src Source, opts Options) *Collector {
 		opts:        opts,
 		hasCgroup:   HasCgroupV2(src),
 		prevProcs:   map[model.ProcKey]procPrev{},
+		slowProcs:   map[model.ProcKey]procSlow{},
 		prevCgroups: map[string]uint64{},
 		static:      map[model.ProcKey]procStatic{},
 		pss:         map[model.ProcKey]uint64{},
@@ -107,7 +119,7 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 
 	slow := now.Sub(c.lastSlow) >= c.opts.SlowEvery
 	prevProcs := c.prevProcs
-	procs, err := c.collectProcs(hs, interval, cpuCount)
+	procs, err := c.collectProcs(hs, interval, cpuCount, now, slow)
 	if err != nil {
 		return model.Snapshot{}, err
 	}
@@ -132,13 +144,14 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 	return snap, nil
 }
 
-func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount int) ([]model.Proc, error) {
+func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount int, now time.Time, slow bool) ([]model.Proc, error) {
 	pids, err := ListPIDs(c.src)
 	if err != nil {
 		return nil, err
 	}
 	secs := interval.Seconds()
 	next := make(map[model.ProcKey]procPrev, len(pids))
+	nextSlow := make(map[model.ProcKey]procSlow, len(pids))
 	procs := make([]model.Proc, 0, len(pids))
 	for _, pid := range pids {
 		st, err := ReadProcStat(c.src, pid)
@@ -157,20 +170,18 @@ func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount i
 		}
 		cur := procPrev{cpuTicks: st.CPUTicks()}
 		if !st.IsKernelThd {
-			if status, err := ReadProcStatus(c.src, pid); err == nil {
-				p.UID, p.RSSBytes, p.SwapBytes = status.UID, status.RSSBytes, status.SwapBytes
+			sl, seen := c.slowProcs[key]
+			if slow || !seen {
+				sl = c.readSlowProc(pid, sl, seen, now)
 			}
-			if io, err := ReadProcIO(c.src, pid); err == nil {
-				cur.readBytes, cur.writeBytes = io.ReadBytes, io.WriteBytes
-			}
-			p.FDCount, _ = CountFDs(c.src, pid)
+			nextSlow[key] = sl
+			p.UID, p.RSSBytes, p.SwapBytes, p.FDCount = sl.uid, sl.rssBytes, sl.swapBytes, sl.fdCount
+			p.ReadBytesPerSec, p.WriteBytesPerSec = sl.readRate, sl.writeRate
 			s := c.staticFor(key)
 			p.Exe, p.Cmdline, p.CgroupPath = s.exe, s.cmdline, s.cgroupPath
 		}
 		if prev, ok := c.prevProcs[key]; ok && secs > 0 {
 			p.CPUPct = float64(sub(cur.cpuTicks, prev.cpuTicks)) / float64(c.opts.ClockTicks) / secs / float64(cpuCount) * 100
-			p.ReadBytesPerSec = float64(sub(cur.readBytes, prev.readBytes)) / secs
-			p.WriteBytesPerSec = float64(sub(cur.writeBytes, prev.writeBytes)) / secs
 		}
 		next[key] = cur
 		procs = append(procs, p)
@@ -183,7 +194,25 @@ func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount i
 		}
 	}
 	c.prevProcs = next
+	c.slowProcs = nextSlow
 	return procs, nil
+}
+
+func (c *Collector) readSlowProc(pid int32, prev procSlow, seen bool, now time.Time) procSlow {
+	s := prev
+	if status, err := ReadProcStatus(c.src, pid); err == nil {
+		s.uid, s.rssBytes, s.swapBytes = status.UID, status.RSSBytes, status.SwapBytes
+	}
+	s.readRate, s.writeRate = 0, 0
+	if io, err := ReadProcIO(c.src, pid); err == nil {
+		if secs := now.Sub(prev.ioAt).Seconds(); seen && !prev.ioAt.IsZero() && secs > 0 {
+			s.readRate = float64(sub(io.ReadBytes, prev.readBytes)) / secs
+			s.writeRate = float64(sub(io.WriteBytes, prev.writeBytes)) / secs
+		}
+		s.readBytes, s.writeBytes, s.ioAt = io.ReadBytes, io.WriteBytes, now
+	}
+	s.fdCount, _ = CountFDs(c.src, pid)
+	return s
 }
 
 func (c *Collector) staticFor(key model.ProcKey) procStatic {

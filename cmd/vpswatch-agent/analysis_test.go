@@ -26,7 +26,7 @@ func TestDetectChanges_RestartDeployAndPackages(t *testing.T) {
 		}
 	}
 	t0 := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
-	write("srv/shop/.git/ORIG_HEAD", t0)
+	write("srv/shop/.git/logs/HEAD", t0)
 	write("var/lib/dpkg/status", t0)
 	cfg := config.Default()
 	cfg.Agent.ProcRoot = root
@@ -40,7 +40,7 @@ func TestDetectChanges_RestartDeployAndPackages(t *testing.T) {
 	if len(a.eventCh) != 0 {
 		t.Fatalf("the first passes emitted %d events", len(a.eventCh))
 	}
-	write("srv/shop/.git/ORIG_HEAD", t0.Add(3*time.Minute))
+	write("srv/shop/.git/logs/HEAD", t0.Add(3*time.Minute))
 	write("var/lib/dpkg/status", t0.Add(3*time.Minute))
 	a.detectChanges(t0.Add(4*time.Minute), apps, snap(200))
 	got := map[string]model.Event{}

@@ -28,7 +28,7 @@ const (
 )
 
 var (
-	deployMarkers  = []string{".git/ORIG_HEAD", ".git/HEAD", "package.json", "composer.lock"}
+	deployMarkers  = []string{".git/logs/HEAD", "package.json", "composer.lock"}
 	packageMarkers = []string{"var/lib/dpkg/status", "var/lib/rpm/rpmdb.sqlite", "var/lib/rpm/Packages", "lib/apk/db/installed"}
 )
 
