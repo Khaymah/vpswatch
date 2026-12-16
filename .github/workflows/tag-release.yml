@@ -1,0 +1,54 @@
+name: Tag release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check VERSION
+        id: version
+        run: |
+          v=$(tr -d ' \t\r\n' < VERSION)
+          pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'
+          [[ "$v" =~ $pattern ]] || { echo "::error::VERSION must look like v1.2.3 or v1.2.3-rc.1, got '$v'"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$v" >/dev/null; then
+            echo "::error::$v is already tagged"
+            exit 1
+          fi
+          key() { printf '%s\n' "$1" | awk -F'[.v-]' '{ rc = ($5 == "rc") ? $6 : 999999; printf "%06d%06d%06d%06d\n", $2, $3, $4, rc }'; }
+          newest=""
+          for t in $(git tag -l 'v*' | grep -E "$pattern"); do
+            if [ -z "$newest" ] || [ "$(key "$t")" \> "$(key "$newest")" ]; then newest=$t; fi
+          done
+          if [ -n "$newest" ] && ! [ "$(key "$v")" \> "$(key "$newest")" ]; then
+            echo "::error::$v is not newer than $newest"
+            exit 1
+          fi
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
+      - name: Tag and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh api -X POST "repos/$REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+          gh workflow run release.yml --repo "$REPO" --ref "$TAG"
+          echo "tagged $TAG at $GITHUB_SHA and started the release"
