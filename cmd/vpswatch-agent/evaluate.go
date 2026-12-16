@@ -73,7 +73,9 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 	stats := map[string]analyze.GroupStats{}
 	var findings []model.Finding
 	running := map[string]bool{}
+	synced := map[string]bool{}
 	judge := func(g model.Group, st analyze.GroupStats) {
+		synced[g.Key] = true
 		in := analyze.RuleInput{Group: g, Stats: st, CPUCount: snap.Host.CPUCount, HostMemTotalBytes: snap.Host.Mem.TotalBytes, HostMemPressurePct: snap.Host.Pressure.Memory.SomeAvg60Pct, Now: now}
 		if u, ok := units[g.Unit]; ok {
 			in.Unit, in.RestartsInWindow = &u, a.restarts.InWindow(u.Name)
@@ -106,11 +108,12 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 		judge(g, st)
 	}
 	for _, u := range inv.Units {
-		if !running[u.Name] && u.ActiveState == "failed" {
+		if !running[u.Name] && (u.ActiveState == "failed" || u.SubState == "auto-restart") {
 			judge(model.Group{Key: u.Name, Unit: u.Name}, analyze.GroupStats{})
 		}
 	}
 	for key, fs := range analyze.DiskFindings(snap.Host.Disks, now) {
+		synced[key] = true
 		if a.store != nil {
 			if err := a.store.SyncFindings(ctx, key, fs, now); err != nil {
 				slog.Warn("sync findings", "group_key", key, "err", err)
@@ -120,7 +123,7 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 	}
 	if a.store != nil {
 		if open, err := a.store.Findings(ctx, false); err == nil {
-			findings = open
+			findings = a.resolveUnseen(ctx, open, synced, now)
 		}
 	}
 	var trend []model.HostPoint
@@ -134,4 +137,24 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 	a.mu.Unlock()
 	a.diffFindings(now, findings)
 	a.view.SetServices(analyze.Services(analyze.ServicesInput{Groups: snap.Groups, Stats: stats, Inventory: inv, Findings: findings, Now: now}), findings)
+}
+
+const unseenGrace = 15 * time.Minute
+
+func (a *agent) resolveUnseen(ctx context.Context, open []model.Finding, synced map[string]bool, now time.Time) []model.Finding {
+	kept := open[:0]
+	gone := map[string]bool{}
+	for _, f := range open {
+		if synced[f.GroupKey] || now.Sub(f.LastSeen) < unseenGrace {
+			kept = append(kept, f)
+			continue
+		}
+		if !gone[f.GroupKey] {
+			gone[f.GroupKey] = true
+			if err := a.store.SyncFindings(ctx, f.GroupKey, nil, now); err != nil {
+				slog.Warn("resolve findings", "group_key", f.GroupKey, "err", err)
+			}
+		}
+	}
+	return kept
 }
