@@ -16,17 +16,21 @@ func HasCgroupV2(src Source) bool {
 	return err == nil
 }
 
+func cgroupDir(cgPath string) string { return path.Join("sys/fs/cgroup", cgPath) }
+
 func ReadCgroupCPU(src Source, cgPath string) (uint64, error) {
-	dir := path.Join("sys/fs/cgroup", cgPath)
+	dir := cgroupDir(cgPath)
 	b, err := src.ReadFile(dir + "/cpu.stat")
 	if err != nil {
 		return 0, fmt.Errorf("collect: read %s/cpu.stat: %w", dir, err)
 	}
-	return parseUint(keyValues(b, " ")["usage_usec"]), nil
+	return parseCgroupCPU(b), nil
 }
 
+func parseCgroupCPU(b []byte) uint64 { return parseUint(keyValues(b, " ")["usage_usec"]) }
+
 func ReadCgroupMem(src Source, cgPath string) (model.MemBreakdown, error) {
-	dir := path.Join("sys/fs/cgroup", cgPath)
+	dir := cgroupDir(cgPath)
 	var mem model.MemBreakdown
 	mb, err := src.ReadFile(dir + "/memory.stat")
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
