@@ -100,3 +100,20 @@ func TestServer_CostValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestBook_AutoUpdateDefaultsOn(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "servers.json")
+	if err := os.WriteFile(path, []byte(`{"default":"","servers":[],"auto_update":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.AutoUpdateOn() {
+		t.Error("auto_update: false was ignored")
+	}
+	if !(Book{}).AutoUpdateOn() {
+		t.Error("auto update is off by default")
+	}
+}

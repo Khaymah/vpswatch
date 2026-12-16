@@ -34,14 +34,15 @@ Status: in progress. الـ owner قال "نفّذ الخطة كلها بالت�
   - اتنفّذ في Khaymah/vpswatch#18، والـ owner جرّبه على Windows يوم 2026-12-16 بـ rc.2: التثبيت نجح، والاختصار فتح السيرفر.
 
 ### 3. تحديث الـ CLI تلقائياً (تعديل على ADR-0003)
-- [ ] ‏ADR-0006 بعنوان "تحديث الـ CLI على اللابتوب": نفس المفتاح ونفس الـ channels، ومن غير root، والتحديث للـ binary بتاع المستخدم نفسه بس.
+- [x] ‏ADR-0008 بعنوان "تحديث الـ CLI على اللابتوب" (رقم 0006 كان متاخد): نفس المفتاح ونفس الـ channels، ومن غير root، والتحديث للـ binary بتاع المستخدم نفسه بس. الـ owner وافق عليه يوم 2026-12-16.
 - [ ] مع كل `open` (أو `vpswatch` من غير أوامر) بيتعمل check في الخلفية مرة في اليوم بالكتير، ونتيجته بتتسجّل في `UserConfigDir/vpswatch/update.json`. لو فيه نسخة أحدث، بتتنزّل وبتتأكد بـ `Updater.SignedAsset` (التوقيع والـ sha256)، وبعدها بتتبدّل:
   - Windows: ‏`vpswatch.exe` بيتعمله rename لـ `vpswatch.exe.old` (ويندوز بيسمح بده للملف اللي شغّال)، والنسخة الجديدة بتتحط مكانه، والـ `.old` بيتمسح في التشغيل الجاي.
   - macOS و Linux: ‏`rename` واحد.
-  - التبديل بيحصل بعد ما الـ Dashboard يتقفل، أو في التشغيل الجاي. عمره ما يحصل والـ tunnel شغّال.
+  - التبديل بـ `rename` بيحصل فوراً بعد الـ self-test، والنسخة الجديدة بتشتغل من التشغيل الجاي (ADR-0008).
 - [ ] ‏`vpswatch update` على اللابتوب يطبع النسخة الحالية والجديدة، و `--apply` يحدّث فوراً. وفيه مفتاح `auto_update: false` في `servers.json` بيقفله.
 - [ ] ‏Helpers نعيد استخدامها: `update.FetchReleases` و `Pick` و `ResolveChannel` و `ParseTrustedKeys` و `Updater.SignedAsset` و `SafeClient`. مفيش منطق تحقق جديد.
   - **التحقق:** unit tests بـ `httptest` (توقيع صح، توقيع بمفتاح تاني، sha مش مطابق، rename على Windows-style path)، وبعدها release rc حقيقي يتحدّث على لابتوب الـ owner.
+  - اتنفّذ في Khaymah/vpswatch#26. الـ tests عدّت، واتجرّب على Linux بمستخدم عادي ضد الـ release الحقيقي: من rc.5 لـ rc.6، مرة بـ `update --apply` ومرة بالـ check اللي في الخلفية من `open`. البنود دي هتتعلّم بعد ما rc.7 يتحدّث على Windows عند الـ owner.
 
 ### 4. تبديل السيرفر من الـ Dashboard
 - [ ] الـ opener (`internal/opener`) يفتح local endpoint (على loopback وبالـ launch token) يرجّع قائمة السيرفرات المحفوظة من غير الـ SSH args، ويستقبل "افتح سيرفر X". الـ endpoint ده بيفتح tunnel جديد ويحوّل التاب. القائمة بتيجي من `profile.Book` بس، ومفيش أي target حر من الـ browser.

@@ -354,6 +354,8 @@ update:
 
 التحديث التلقائي مش بيشتغل في 3 حالات: لو التثبيت بـ `.deb`/`.rpm` (حدّث بـ apt أو dnf)، ولو Docker (`docker compose pull && docker compose up -d`)، ولو build تطوير.
 
+**على اللابتوب:** ‏`vpswatch` (أو `vpswatch open`) بيدوّر على نسخة أحدث في الخلفية مرة في اليوم بالكتير. لو لقى، بينزّلها ويتأكد من التوقيع، والنسخة الجديدة بتشتغل من المرة الجاية. ده بيحصل لو كنت مثبّت بـ `get.ps1` أو `get.sh` من غير sudo. ‏`vpswatch update` بيقولك فيه جديد ولا لأ، و `vpswatch update --apply` بيحدّث حالاً. ولو عايز تقفله، حط `"auto_update": false` في `servers.json`.
+
 ## التحقق من الـ releases
 
 كل release فيها `checksums.txt` موقّع مرتين: بمفتاح الـ release (`checksums.txt.sig`، توقيع SSH) وبـ cosign keyless (`checksums.txt.sigstore.json`). الـ `install.sh` و `get.sh` و `get.ps1` و `vpswatch setup` بيتأكدوا من التوقيع قبل أي تثبيت، ولو التحقق فشل أو مفيش أداة تحقق (‏`cosign` أو `ssh-keygen` من OpenSSH 8.1 أو أحدث) بيرفضوا يكمّلوا. لو عايز تكمّل بالـ sha256 بس وعلى مسؤوليتك: `--allow-unsigned` في `install.sh`، أو `VPSWATCH_ALLOW_UNSIGNED=1` في `get.sh` و `get.ps1`. للتأكد يدوياً:

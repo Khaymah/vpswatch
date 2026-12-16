@@ -21,6 +21,9 @@ import (
 )
 
 func cmdUpdate(ctx context.Context, args []string) error {
+	if !serverUpdate() {
+		return cmdUpdateCLI(ctx, args, os.Stdout)
+	}
 	var apply bool
 	cfg, err := parseWithConfig("update", args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&apply, "apply", false, "install the update and restart vpswatch (root; run by vpswatch-update.timer)")

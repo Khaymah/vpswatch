@@ -31,7 +31,8 @@ server:
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
 
-  update [--apply]                 check the release channel; --apply installs and restarts (root)
+  update [--apply]                 laptop: check for a newer vpswatch; --apply installs it (also checked daily by open)
+                                   server (root): check the release channel; --apply installs and restarts
   version                          print version
 `
 

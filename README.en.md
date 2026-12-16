@@ -353,6 +353,8 @@ or install with `--no-auto-update`. Channels: `auto` (from the installed version
 
 Auto-update skips `.deb`/`.rpm` installs (use apt or dnf), Docker (`docker compose pull && docker compose up -d`) and development builds.
 
+**On the laptop:** `vpswatch` (or `vpswatch open`) looks for a newer release in the background at most once a day, verifies its signature and installs it for the next launch. This applies when you installed with `get.ps1` or `get.sh` without sudo. `vpswatch update` tells you whether one is available and `vpswatch update --apply` installs it now. To turn it off, set `"auto_update": false` in `servers.json`.
+
 ## Verifying releases
 
 Each release has a `checksums.txt` signed twice: with the release key (`checksums.txt.sig`, an SSH signature) and with cosign keyless (`checksums.txt.sigstore.json`). `install.sh`, `get.sh`, `get.ps1` and `vpswatch setup` verify the signature before installing anything, and refuse to continue when it fails or when no verifier is present (`cosign`, or `ssh-keygen` from OpenSSH 8.1 or newer). To continue with sha256 only, at your own risk: `--allow-unsigned` for `install.sh`, or `VPSWATCH_ALLOW_UNSIGNED=1` for `get.sh` and `get.ps1`. To verify by hand:
