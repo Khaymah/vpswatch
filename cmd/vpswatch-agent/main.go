@@ -56,6 +56,7 @@ func main() {
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	go profileOnSignal(ctx, cfg.Agent.StateDir)
 	err = run(ctx, cfg, base)
 	stop()
 	if err != nil {
