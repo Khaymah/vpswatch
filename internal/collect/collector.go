@@ -10,6 +10,7 @@ import (
 type Options struct {
 	ClockTicks    uint64
 	SlowEvery     time.Duration
+	PSSEvery      time.Duration
 	CmdlineFilter func([]string) []string
 	StatFS        StatFS
 }
@@ -50,6 +51,7 @@ type Collector struct {
 	pss         map[model.ProcKey]uint64
 	ports       map[model.ProcKey][]uint16
 	lastSlow    time.Time
+	lastPSS     time.Time
 	prevNet     NetCounters
 	prevDisk    DiskCounters
 	hasNet      bool
@@ -63,6 +65,9 @@ func New(src Source, opts Options) *Collector {
 	}
 	if opts.SlowEvery == 0 {
 		opts.SlowEvery = 10 * time.Second
+	}
+	if opts.PSSEvery == 0 {
+		opts.PSSEvery = 5 * time.Minute
 	}
 	return &Collector{
 		src:         src,
@@ -124,7 +129,7 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 		return model.Snapshot{}, err
 	}
 	if slow {
-		c.refreshSlow(procs)
+		c.refreshSlow(procs, now)
 		c.refreshDisks()
 		c.lastSlow = now
 	}
@@ -230,7 +235,11 @@ func (c *Collector) staticFor(key model.ProcKey) procStatic {
 	return s
 }
 
-func (c *Collector) refreshSlow(procs []model.Proc) {
+func (c *Collector) refreshSlow(procs []model.Proc, now time.Time) {
+	allPSS := now.Sub(c.lastPSS) >= c.opts.PSSEvery
+	if allPSS {
+		c.lastPSS = now
+	}
 	inodeToPort := map[uint64]uint16{}
 	if ls, err := ReadListeners(c.src); err == nil {
 		for _, l := range ls {
@@ -241,7 +250,8 @@ func (c *Collector) refreshSlow(procs []model.Proc) {
 		if p.IsKernelThread {
 			continue
 		}
-		if pss, err := ReadPSS(c.src, p.Key.PID); err == nil {
+		if _, known := c.pss[p.Key]; allPSS || !known {
+			pss, _ := ReadPSS(c.src, p.Key.PID)
 			c.pss[p.Key] = pss
 		}
 		if len(inodeToPort) == 0 {
