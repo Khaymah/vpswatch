@@ -13,9 +13,13 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
-const stagingPrefix = ".vpswatch-update-"
+const (
+	stagingPrefix = ".vpswatch-update-"
+	staleAfter    = time.Hour
+)
 
 func CLIArchiveName(v Version, goos, arch string) string {
 	ext := ".tar.gz"
@@ -55,24 +59,62 @@ func (u Updater) ApplyCLI(ctx context.Context, rel Release, v Version, goos, exe
 	if err := syncFile(fresh); err != nil {
 		return fmt.Errorf("update: sync %s: %w", bin, err)
 	}
+	unlock, err := lockCLI(exe)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return swapCLI(fresh, exe, goos == "windows")
+}
+
+func swapCLI(fresh, exe string, windows bool) error {
 	old := exe + ".old"
 	if err := os.Remove(old); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("update: clear %s: %w", old, err)
+	}
+	if !windows {
+		if err := os.Link(exe, old); err != nil {
+			return fmt.Errorf("update: keep the previous binary: %w", err)
+		}
+		if err := os.Rename(fresh, exe); err != nil {
+			return fmt.Errorf("update: install %s: %w", filepath.Base(exe), err)
+		}
+		return nil
 	}
 	if err := os.Rename(exe, old); err != nil {
 		return fmt.Errorf("update: move the running binary aside: %w", err)
 	}
 	if err := os.Rename(fresh, exe); err != nil {
-		return errors.Join(fmt.Errorf("update: install %s: %w", bin, err), os.Rename(old, exe))
+		return errors.Join(fmt.Errorf("update: install %s: %w", filepath.Base(exe), err), os.Rename(old, exe))
 	}
 	return nil
 }
 
+func lockCLI(exe string) (func(), error) {
+	lock := exe + ".lock"
+	if fi, err := os.Stat(lock); err == nil && time.Since(fi.ModTime()) > staleAfter {
+		_ = os.Remove(lock)
+	}
+	f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("update: another vpswatch is updating: %w", err)
+	}
+	_ = f.Close()
+	return func() { _ = os.Remove(lock) }, nil
+}
+
 func CleanupCLI(exe string) {
+	unlock, err := lockCLI(exe)
+	if err != nil {
+		return
+	}
+	defer unlock()
 	_ = os.Remove(exe + ".old")
 	stale, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), stagingPrefix+"*"))
 	for _, d := range stale {
-		_ = os.RemoveAll(d)
+		if fi, err := os.Stat(d); err == nil && fi.IsDir() && time.Since(fi.ModTime()) > staleAfter {
+			_ = os.RemoveAll(d)
+		}
 	}
 }
 

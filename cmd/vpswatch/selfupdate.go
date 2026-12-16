@@ -20,11 +20,9 @@ import (
 const cliCheckEvery = 24 * time.Hour
 
 type cliUpdateState struct {
-	CheckedAt     time.Time `json:"checked_at"`
-	Latest        string    `json:"latest,omitempty"`
-	FailedVersion string    `json:"failed_version,omitempty"`
-	FailedAt      time.Time `json:"failed_at,omitzero"`
-	Error         string    `json:"error,omitempty"`
+	CheckedAt time.Time `json:"checked_at"`
+	Latest    string    `json:"latest,omitempty"`
+	Error     string    `json:"error,omitempty"`
 }
 
 func serverUpdate() bool { return runtime.GOOS == "linux" && os.Geteuid() == 0 }
@@ -76,7 +74,7 @@ func cliUpdateBlocked(exe, goos, localAppData string) string {
 			return "LOCALAPPDATA is not set"
 		}
 		rel, err := filepath.Rel(localAppData, exe)
-		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return "installed outside %LOCALAPPDATA%; reinstall with get.ps1 to get updates"
 		}
 		return ""
@@ -92,7 +90,7 @@ func cliUpdateBlocked(exe, goos, localAppData string) string {
 			return "cannot stat " + p
 		}
 		if !ownedByMe(fi) {
-			return p + " is not owned by you (on a server, run: sudo vpswatch update --apply)"
+			return p + " is not owned by you"
 		}
 		if fi.Mode().Perm()&0o022 != 0 {
 			return p + " is writable by group or others"
@@ -162,7 +160,7 @@ func cmdUpdateCLI(ctx context.Context, args []string, out io.Writer) error {
 
 func backgroundCLIUpdate(ctx context.Context, out io.Writer, now time.Time) {
 	current, ok := update.ParseVersion(version)
-	if !ok {
+	if !ok || serverUpdate() {
 		return
 	}
 	if path, err := profile.DefaultPath(); err == nil {
@@ -183,30 +181,26 @@ func backgroundCLIUpdate(ctx context.Context, out io.Writer, now time.Time) {
 	if now.Sub(st.CheckedAt) < cliCheckEvery {
 		return
 	}
-	st.CheckedAt, st.Error = now, ""
-	if saveCLIState(statePath, st) != nil {
-		return
-	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	rel, next, found, err := findCLIUpdate(ctx, current)
-	if err != nil || !found {
-		return
-	}
-	st.Latest = next.String()
-	if st.FailedVersion == st.Latest && now.Sub(st.FailedAt) < cliCheckEvery {
+	if err != nil {
+		st.Error = err.Error()
 		_ = saveCLIState(statePath, st)
 		return
 	}
-	if err := installCLIUpdate(ctx, rel, next, exe); err != nil {
-		if errors.Is(err, context.Canceled) {
-			return
+	st.CheckedAt, st.Latest, st.Error = now, current.String(), ""
+	if found {
+		st.Latest = next.String()
+		if err := installCLIUpdate(ctx, rel, next, exe); err != nil {
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			st.Error = err.Error()
 		}
-		st.FailedVersion, st.FailedAt, st.Error = st.Latest, now, err.Error()
-		_ = saveCLIState(statePath, st)
-		return
 	}
-	st.FailedVersion, st.FailedAt = "", time.Time{}
 	_ = saveCLIState(statePath, st)
-	_, _ = fmt.Fprintf(out, "vpswatch updated to %s (takes effect next launch)\n", next)
+	if found && st.Error == "" {
+		_, _ = fmt.Fprintf(out, "vpswatch updated to %s (takes effect next launch)\n", next)
+	}
 }

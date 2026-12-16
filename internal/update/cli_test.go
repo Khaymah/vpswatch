@@ -19,6 +19,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -157,5 +158,68 @@ func TestExtractCLI_ReadsTheExeFromAWindowsZip(t *testing.T) {
 	}
 	if err := extractCLI(buf.Bytes(), true, "other/vpswatch.exe", dst); err == nil {
 		t.Error("extracted a binary from the wrong folder")
+	}
+}
+
+func TestSwapCLI_WindowsStylePutsTheRunningBinaryBackWhenInstallFails(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "vpswatch.exe")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := swapCLI(filepath.Join(dir, "missing"), exe, true); err == nil {
+		t.Fatal("swap with no new binary succeeded")
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "old" {
+		t.Errorf("running binary is %q after a failed swap", b)
+	}
+	fresh := filepath.Join(dir, "fresh")
+	if err := os.WriteFile(fresh, []byte("new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := swapCLI(fresh, exe, true); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "new" {
+		t.Errorf("installed %q", b)
+	}
+	if b, _ := os.ReadFile(exe + ".old"); string(b) != "old" {
+		t.Errorf("old binary %q", b)
+	}
+}
+
+func TestCleanupCLI_LeavesFreshStagingAndOtherFilesAndRespectsTheLock(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "vpswatch")
+	for _, p := range []string{exe, exe + ".old", filepath.Join(dir, "notes.txt")} {
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fresh := filepath.Join(dir, stagingPrefix+"fresh")
+	stale := filepath.Join(dir, stagingPrefix+"stale")
+	for _, d := range []string{fresh, stale} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-2 * staleAfter)
+	if err := os.Chtimes(stale, past, past); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := lockCLI(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CleanupCLI(exe)
+	if _, err := os.Stat(exe + ".old"); err != nil {
+		t.Error("cleanup ran while another vpswatch held the lock")
+	}
+	unlock()
+	CleanupCLI(exe)
+	for p, keep := range map[string]bool{exe: true, filepath.Join(dir, "notes.txt"): true, fresh: true, stale: false, exe + ".old": false, exe + ".lock": false} {
+		if _, err := os.Stat(p); (err == nil) != keep {
+			t.Errorf("%s: kept=%v, want %v", filepath.Base(p), err == nil, keep)
+		}
 	}
 }
