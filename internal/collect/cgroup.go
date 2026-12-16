@@ -11,34 +11,34 @@ import (
 
 var ErrNoCgroupV2 = errors.New("collect: cgroup v2 not mounted")
 
-type CgroupStat struct {
-	UsageUsec uint64
-	Mem       model.MemBreakdown
-}
-
 func HasCgroupV2(src Source) bool {
 	_, err := src.ReadFile("sys/fs/cgroup/cgroup.controllers")
 	return err == nil
 }
 
-func ReadCgroup(src Source, cgPath string) (CgroupStat, error) {
+func ReadCgroupCPU(src Source, cgPath string) (uint64, error) {
 	dir := path.Join("sys/fs/cgroup", cgPath)
 	b, err := src.ReadFile(dir + "/cpu.stat")
 	if err != nil {
-		return CgroupStat{}, fmt.Errorf("collect: read %s/cpu.stat: %w", dir, err)
+		return 0, fmt.Errorf("collect: read %s/cpu.stat: %w", dir, err)
 	}
-	st := CgroupStat{UsageUsec: parseUint(keyValues(b, " ")["usage_usec"])}
+	return parseUint(keyValues(b, " ")["usage_usec"]), nil
+}
+
+func ReadCgroupMem(src Source, cgPath string) (model.MemBreakdown, error) {
+	dir := path.Join("sys/fs/cgroup", cgPath)
+	var mem model.MemBreakdown
 	mb, err := src.ReadFile(dir + "/memory.stat")
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return CgroupStat{}, fmt.Errorf("collect: read %s/memory.stat: %w", dir, err)
+		return mem, fmt.Errorf("collect: read %s/memory.stat: %w", dir, err)
 	}
 	if err == nil {
-		st.Mem = parseMemoryStat(keyValues(mb, " "))
+		mem = parseMemoryStat(keyValues(mb, " "))
 	}
 	if sb, err := src.ReadFile(dir + "/memory.swap.current"); err == nil {
-		st.Mem.SwapBytes = parseUint(string(sb))
+		mem.SwapBytes = parseUint(string(sb))
 	}
-	return st, nil
+	return mem, nil
 }
 
 func parseMemoryStat(kv map[string]string) model.MemBreakdown {

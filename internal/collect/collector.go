@@ -10,7 +10,7 @@ import (
 type Options struct {
 	ClockTicks    uint64
 	SlowEvery     time.Duration
-	PSSEvery      time.Duration
+	DeepEvery     time.Duration
 	CmdlineFilter func([]string) []string
 	StatFS        StatFS
 }
@@ -47,11 +47,12 @@ type Collector struct {
 	prevProcs   map[model.ProcKey]procPrev
 	slowProcs   map[model.ProcKey]procSlow
 	prevCgroups map[string]uint64
+	cgroupMem   map[string]model.MemBreakdown
 	static      map[model.ProcKey]procStatic
 	pss         map[model.ProcKey]uint64
 	ports       map[model.ProcKey][]uint16
 	lastSlow    time.Time
-	lastPSS     time.Time
+	lastDeep    time.Time
 	prevNet     NetCounters
 	prevDisk    DiskCounters
 	hasNet      bool
@@ -66,8 +67,8 @@ func New(src Source, opts Options) *Collector {
 	if opts.SlowEvery == 0 {
 		opts.SlowEvery = 10 * time.Second
 	}
-	if opts.PSSEvery == 0 {
-		opts.PSSEvery = 5 * time.Minute
+	if opts.DeepEvery == 0 {
+		opts.DeepEvery = 5 * time.Minute
 	}
 	return &Collector{
 		src:         src,
@@ -76,6 +77,7 @@ func New(src Source, opts Options) *Collector {
 		prevProcs:   map[model.ProcKey]procPrev{},
 		slowProcs:   map[model.ProcKey]procSlow{},
 		prevCgroups: map[string]uint64{},
+		cgroupMem:   map[string]model.MemBreakdown{},
 		static:      map[model.ProcKey]procStatic{},
 		pss:         map[model.ProcKey]uint64{},
 		ports:       map[model.ProcKey][]uint16{},
@@ -142,7 +144,7 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 	if !first {
 		snap.NewProcs, snap.ExitedProcs = diffKeys(prevProcs, c.prevProcs)
 	}
-	snap.Cgroups = c.collectCgroups(procs, interval, cpuCount)
+	snap.Cgroups = c.collectCgroups(procs, interval, cpuCount, slow)
 
 	c.prevAt = now
 	c.prevHost = hs.CPU
@@ -236,34 +238,43 @@ func (c *Collector) staticFor(key model.ProcKey) procStatic {
 }
 
 func (c *Collector) refreshSlow(procs []model.Proc, now time.Time) {
-	allPSS := now.Sub(c.lastPSS) >= c.opts.PSSEvery
-	if allPSS {
-		c.lastPSS = now
+	deep := now.Sub(c.lastDeep) >= c.opts.DeepEvery
+	if deep {
+		c.lastDeep = now
 	}
-	inodeToPort := map[uint64]uint16{}
-	if ls, err := ReadListeners(c.src); err == nil {
-		for _, l := range ls {
-			inodeToPort[l.Inode] = l.Port
-		}
-	}
+	var inodeToPort map[uint64]uint16
 	for _, p := range procs {
 		if p.IsKernelThread {
 			continue
 		}
-		if _, known := c.pss[p.Key]; allPSS || !known {
+		if _, known := c.pss[p.Key]; deep || !known {
 			pss, _ := ReadPSS(c.src, p.Key.PID)
 			c.pss[p.Key] = pss
 		}
+		if _, known := c.ports[p.Key]; known && !deep {
+			continue
+		}
+		if inodeToPort == nil {
+			inodeToPort = c.listenerInodes()
+		}
+		c.ports[p.Key] = nil
 		if len(inodeToPort) == 0 {
-			delete(c.ports, p.Key)
 			continue
 		}
-		inodes, err := SocketInodes(c.src, p.Key.PID)
-		if err != nil {
-			continue
+		if inodes, err := SocketInodes(c.src, p.Key.PID); err == nil {
+			c.ports[p.Key] = portsFor(inodes, inodeToPort)
 		}
-		c.ports[p.Key] = portsFor(inodes, inodeToPort)
 	}
+}
+
+func (c *Collector) listenerInodes() map[uint64]uint16 {
+	out := map[uint64]uint16{}
+	if ls, err := ReadListeners(c.src); err == nil {
+		for _, l := range ls {
+			out[l.Inode] = l.Port
+		}
+	}
+	return out
 }
 
 func portsFor(inodes []uint64, inodeToPort map[uint64]uint16) []uint16 {
@@ -298,7 +309,7 @@ func diffKeys(prev, cur map[model.ProcKey]procPrev) (added, exited []model.ProcK
 	return added, exited
 }
 
-func (c *Collector) collectCgroups(procs []model.Proc, interval time.Duration, cpuCount int) []model.Cgroup {
+func (c *Collector) collectCgroups(procs []model.Proc, interval time.Duration, cpuCount int, slow bool) []model.Cgroup {
 	if !c.hasCgroup {
 		return nil
 	}
@@ -310,20 +321,29 @@ func (c *Collector) collectCgroups(procs []model.Proc, interval time.Duration, c
 	}
 	secs := interval.Seconds()
 	next := make(map[string]uint64, len(paths))
+	nextMem := make(map[string]model.MemBreakdown, len(paths))
 	out := make([]model.Cgroup, 0, len(paths))
 	for path := range paths {
-		st, err := ReadCgroup(c.src, path)
+		usec, err := ReadCgroupCPU(c.src, path)
 		if err != nil {
 			continue
 		}
-		cg := model.Cgroup{Path: path, Mem: st.Mem}
-		if prev, ok := c.prevCgroups[path]; ok && secs > 0 {
-			cg.CPUPct = float64(sub(st.UsageUsec, prev)) / 1e6 / secs / float64(cpuCount) * 100
+		mem, known := c.cgroupMem[path]
+		if slow || !known {
+			if mem, err = ReadCgroupMem(c.src, path); err != nil {
+				continue
+			}
 		}
-		next[path] = st.UsageUsec
+		cg := model.Cgroup{Path: path, Mem: mem}
+		if prev, ok := c.prevCgroups[path]; ok && secs > 0 {
+			cg.CPUPct = float64(sub(usec, prev)) / 1e6 / secs / float64(cpuCount) * 100
+		}
+		next[path] = usec
+		nextMem[path] = mem
 		out = append(out, cg)
 	}
 	c.prevCgroups = next
+	c.cgroupMem = nextMem
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
 }
