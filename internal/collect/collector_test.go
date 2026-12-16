@@ -157,7 +157,16 @@ func TestCollector_Collect_DetectsNewProc(t *testing.T) {
 	}
 }
 
-func TestCollector_Collect_PSSOnItsOwnCadence(t *testing.T) {
+func cgroupMem(snap model.Snapshot, path string) uint64 {
+	for _, cg := range snap.Cgroups {
+		if cg.Path == path {
+			return cg.Mem.AnonBytes
+		}
+	}
+	return 0
+}
+
+func TestCollector_Collect_PSSAndPortsOnDeepCadence(t *testing.T) {
 	root := copyTree(t, "testdata/root")
 	c := New(NewDirSource(root), Options{})
 	t0 := time.Unix(1764600000, 0)
@@ -165,18 +174,38 @@ func TestCollector_Collect_PSSOnItsOwnCadence(t *testing.T) {
 		t.Fatal(err)
 	}
 	rewrite(t, filepath.Join(root, "proc/900/smaps_rollup"), "75000 kB", "80000 kB")
-	snap, err := c.Collect(t0.Add(10 * time.Second))
+	rewrite(t, filepath.Join(root, "proc/net/tcp"), ":0BB8", ":0BB9")
+	rewrite(t, filepath.Join(root, "sys/fs/cgroup/system.slice/api.service/memory.stat"), "anon 150994944", "anon 160000000")
+	snap, err := c.Collect(t0.Add(time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if node := findProc(snap.Procs, 900); node.PSSBytes != 75000*1024 {
-		t.Errorf("pss re-read before PSSEvery: %d", node.PSSBytes)
+	if got := cgroupMem(snap, "/system.slice/api.service"); got != 150994944 {
+		t.Errorf("cgroup memory re-read on a fast tick: %d", got)
+	}
+	snap, err = c.Collect(t0.Add(10 * time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cgroupMem(snap, "/system.slice/api.service"); got != 160000000 {
+		t.Errorf("cgroup memory on a slow tick = %d, want 160000000", got)
+	}
+	node := findProc(snap.Procs, 900)
+	if node.PSSBytes != 75000*1024 {
+		t.Errorf("pss re-read before DeepEvery: %d", node.PSSBytes)
+	}
+	if len(node.Ports) != 1 || node.Ports[0] != 3000 {
+		t.Errorf("ports re-read before DeepEvery: %v", node.Ports)
 	}
 	snap, err = c.Collect(t0.Add(5 * time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if node := findProc(snap.Procs, 900); node.PSSBytes != 80000*1024 {
-		t.Errorf("pss after PSSEvery = %d, want %d", node.PSSBytes, 80000*1024)
+	node = findProc(snap.Procs, 900)
+	if node.PSSBytes != 80000*1024 {
+		t.Errorf("pss after DeepEvery = %d, want %d", node.PSSBytes, 80000*1024)
+	}
+	if len(node.Ports) != 1 || node.Ports[0] != 3001 {
+		t.Errorf("ports after DeepEvery = %v, want [3001]", node.Ports)
 	}
 }

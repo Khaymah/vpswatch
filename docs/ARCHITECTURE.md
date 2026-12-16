@@ -123,7 +123,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | `Group.CPUPct` من `cpu.stat` بتاع الـ cgroup | بيشمل الـ children اللي ماتت جوه الـ interval |
 | `Group.Key` | ‏`<unit>` للـ systemd units، و `exe:<path>` للباقي |
 | `MemBreakdown.AnonBytes` | الرقم اللي بنحكم بيه. ‏`FileBytes` عبارة عن page cache قابل للتحرير |
-| `MemBreakdown.PSSBytes` | بيتقري كل 5 دقايق، وللـ process الجديد أول ما يظهر، لأن `smaps_rollup` مكلف جداً على الـ kernel (على سيرفر فيه حوالي 240 process، كان بياخد 75% من الـ CPU بتاع الـ agent وهو بيتقري كل 10s) |
+| `MemBreakdown.PSSBytes` و `Proc.Ports` | بيتقروا كل 5 دقايق (`DeepEvery`)، وللـ process الجديد أول ما يظهر. الـ ports محتاجة `readlink` لكل fd، وكانت حوالي 1.2% من core كل 10s. والـ PSS لأن `smaps_rollup` مكلف جداً على الـ kernel (على سيرفر فيه حوالي 240 process، كان بياخد 75% من الـ CPU بتاع الـ agent وهو بيتقري كل 10s) |
 | `Proc` rates | بتتحسب من الـ sample اللي قبلها لنفس الـ `ProcKey`، وبتبقى صفر أول مرة |
 | `Kind` من نوع `string` | الأنواع جاية من `signatures.yaml` |
 | `Verdict` / `Cause` من نوع `uint8` | ثابتة، وبتتعمل encode في الـ JSON كأسماء |
@@ -135,8 +135,8 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 | Goroutine | Tick | الشغل |
 |---|---|---|
-| collector (fast) | 1s | ‏host stat و cgroup stats و process stat |
-| collector (slow) | 10s | ‏status و io و عدد الـ fds و sockets، والـ PSS للـ processes الجديدة (وكل الـ processes كل 5 دقايق)، و cmdline للـ processes الجديدة، و `statfs` لكل mount حقيقي (من غير pseudo fs و NFS و overlay، ومن غير تكرار لنفس الـ device) |
+| collector (fast) | 1s | ‏host stat و `cpu.stat` بتاع الـ cgroups و process stat |
+| collector (slow) | 10s | ‏status و io و عدد الـ fds، و `memory.stat` بتاع الـ cgroups، والـ PSS والـ ports للـ processes الجديدة (وكل الـ processes كل 5 دقايق)، و cmdline للـ processes الجديدة، و `statfs` لكل mount حقيقي (من غير pseudo fs و NFS و overlay، ومن غير تكرار لنفس الـ device) |
 | analyzer | كل snapshot | ‏spike detection ← incidents |
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
 | inventory | أول مرة بعد 15s، وبعدين كل 5m | ‏units و timers و cron و pm2 و vhosts، وبيطلّع event ‏`unit_failed` |
@@ -219,7 +219,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 ## Budget
 
-- ‏`vpswatch-agent`: ‏RAM أقل من 30MB، و CPU أقل من 1% مع حوالي 300 process.
+- ‏`vpswatch-agent`: ‏`RssAnon` أقل من 30MB، و CPU أقل من 1% من الـ host مع حوالي 300 process، برا الـ file audit. ‏`RssFile` هو الـ binary نفسه (حوالي 15MB)، والـ kernel بيقدر يحرّره، فمش داخل في الحد.
 - ‏`vpswatch web`: ‏RAM أقل من 20MB وهو idle.
 - الـ systemd units بتشغّلهم بـ `Nice=10` و `IOSchedulingClass=idle` و `MemoryMax`.
 
