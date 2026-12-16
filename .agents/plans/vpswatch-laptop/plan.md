@@ -25,13 +25,13 @@ Status: in progress. الـ owner قال "نفّذ الخطة كلها بالت�
 ### 1. إصلاح "آخر release" (bug، الأولوية الأولى)
 - [x] ‏`get.ps1` و `get.sh` و `signedInstaller` في `cmd/vpswatch/setup.go` بيستخدموا `releases/latest`، ودي بترجّع 404 طول ما كل الـ releases rc.
   - **الحل:** نجيب القائمة من `update.DefaultAPI` ونختار بـ `update.Pick`، بنفس منطق الـ channel اللي بيستخدمه الـ server updater. وفي السكريبتات: أحدث tag بيطابق `^v\d+\.\d+\.\d+(-rc\.\d+)?$`، والـ stable بيكسب لو موجود.
-  - **التحقق:** ‏`latest_release` جاب `v0.5.0-rc.1` من الـ API، وعدّى على fixtures، و shellcheck و `make lint test` نجحوا. ‏`get.ps1` ما اتجرّبش على Windows.
+  - **التحقق:** ‏`latest_release` جاب `v0.5.0-rc.1` من الـ API، وعدّى على fixtures، و shellcheck و `make lint test` نجحوا. و `get.ps1` اتجرّب على Windows مع rc.2 ونجح.
   - ‏`signedInstaller` ما اتغيّرش: الـ CLI بتاع أي release بيبعت الـ tag بتاعه، والـ fallback لـ `latest` بيحصل في الـ dev builds بس.
 
 ### 2. اختصارات Windows
-- [ ] ‏`get.ps1` يعمل اختصار `vpswatch` على الـ Desktop وفي الـ Start menu (`WScript.Shell`)، بيشغّل `vpswatch.exe` من غير args عشان يفتح الـ default. ويتلغي بـ `VPSWATCH_NO_SHORTCUT=1`.
+- [x] ‏`get.ps1` يعمل اختصار `vpswatch` على الـ Desktop وفي الـ Start menu (`WScript.Shell`)، بيشغّل `vpswatch.exe` من غير args عشان يفتح الـ default. ويتلغي بـ `VPSWATCH_NO_SHORTCUT=1`.
   - **التحقق:** تشغيل يدوي على Windows من الـ owner، لأن الـ CI مفيهوش Windows.
-  - اتنفّذ في Khaymah/vpswatch#18، ومستني تجربة على Windows عشان يتعلّم عليه.
+  - اتنفّذ في Khaymah/vpswatch#18، والـ owner جرّبه على Windows يوم 2026-12-16 بـ rc.2: التثبيت نجح، والاختصار فتح السيرفر.
 
 ### 3. تحديث الـ CLI تلقائياً (تعديل على ADR-0003)
 - [ ] ‏ADR-0006 بعنوان "تحديث الـ CLI على اللابتوب": نفس المفتاح ونفس الـ channels، ومن غير root، والتحديث للـ binary بتاع المستخدم نفسه بس.
