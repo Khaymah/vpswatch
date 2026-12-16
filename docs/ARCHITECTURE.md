@@ -135,8 +135,8 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 
 | Goroutine | Tick | الشغل |
 |---|---|---|
-| collector (fast) | 1s | ‏host stat و `cpu.stat` بتاع الـ cgroups و process stat |
-| collector (slow) | 10s | ‏status و io و عدد الـ fds، و `memory.stat` بتاع الـ cgroups، والـ PSS والـ ports للـ processes الجديدة (وكل الـ processes كل 5 دقايق)، و cmdline للـ processes الجديدة، و `statfs` لكل mount حقيقي (من غير pseudo fs و NFS و overlay، ومن غير تكرار لنفس الـ device) |
+| collector (fast) | 1s | ‏host stat و `cpu.stat` بتاع الـ cgroups و process stat. ملفات `stat` و `cpu.stat` بتفضل مفتوحة وبتتقري بـ `pread` من أول الملف، والملف بيتقفل لما الـ process أو الـ cgroup تختفي |
+| collector (slow) | 10s | ‏status و io، وعدد الـ fds كل دقيقة (`FDEvery`)، و `memory.stat` بتاع الـ cgroups، والـ PSS والـ ports للـ processes الجديدة (وكل الـ processes كل 5 دقايق)، و cmdline للـ processes الجديدة، و `statfs` لكل mount حقيقي (من غير pseudo fs و NFS و overlay، ومن غير تكرار لنفس الـ device) |
 | analyzer | كل snapshot | ‏spike detection ← incidents |
 | store writer | batch كل 10s | ‏transaction واحدة لكل batch |
 | inventory | أول مرة بعد 15s، وبعدين كل 5m | ‏units و timers و cron و pm2 و vhosts، وبيطلّع event ‏`unit_failed` |

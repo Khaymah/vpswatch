@@ -11,6 +11,7 @@ type Options struct {
 	ClockTicks    uint64
 	SlowEvery     time.Duration
 	DeepEvery     time.Duration
+	FDEvery       time.Duration
 	CmdlineFilter func([]string) []string
 	StatFS        StatFS
 }
@@ -39,6 +40,7 @@ type procStatic struct {
 
 type Collector struct {
 	src       Source
+	hot       *hotFiles
 	opts      Options
 	hasCgroup bool
 
@@ -53,6 +55,7 @@ type Collector struct {
 	ports       map[model.ProcKey][]uint16
 	lastSlow    time.Time
 	lastDeep    time.Time
+	lastFD      time.Time
 	prevNet     NetCounters
 	prevDisk    DiskCounters
 	hasNet      bool
@@ -67,11 +70,15 @@ func New(src Source, opts Options) *Collector {
 	if opts.SlowEvery == 0 {
 		opts.SlowEvery = 10 * time.Second
 	}
+	if opts.FDEvery == 0 {
+		opts.FDEvery = time.Minute
+	}
 	if opts.DeepEvery == 0 {
 		opts.DeepEvery = 5 * time.Minute
 	}
 	return &Collector{
 		src:         src,
+		hot:         newHotFiles(src),
 		opts:        opts,
 		hasCgroup:   HasCgroupV2(src),
 		prevProcs:   map[model.ProcKey]procPrev{},
@@ -145,6 +152,7 @@ func (c *Collector) Collect(now time.Time) (model.Snapshot, error) {
 		snap.NewProcs, snap.ExitedProcs = diffKeys(prevProcs, c.prevProcs)
 	}
 	snap.Cgroups = c.collectCgroups(procs, interval, cpuCount, slow)
+	c.hot.sweep()
 
 	c.prevAt = now
 	c.prevHost = hs.CPU
@@ -156,12 +164,20 @@ func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount i
 	if err != nil {
 		return nil, err
 	}
+	fds := now.Sub(c.lastFD) >= c.opts.FDEvery
+	if fds {
+		c.lastFD = now
+	}
 	secs := interval.Seconds()
 	next := make(map[model.ProcKey]procPrev, len(pids))
 	nextSlow := make(map[model.ProcKey]procSlow, len(pids))
 	procs := make([]model.Proc, 0, len(pids))
 	for _, pid := range pids {
-		st, err := ReadProcStat(c.src, pid)
+		b, err := c.hot.read(c.src, procPath(pid, "stat"))
+		if err != nil {
+			continue
+		}
+		st, err := parseProcStat(pid, string(b))
 		if err != nil {
 			continue
 		}
@@ -179,7 +195,7 @@ func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount i
 		if !st.IsKernelThd {
 			sl, seen := c.slowProcs[key]
 			if slow || !seen {
-				sl = c.readSlowProc(pid, sl, seen, now)
+				sl = c.readSlowProc(pid, sl, seen, now, fds)
 			}
 			nextSlow[key] = sl
 			p.UID, p.RSSBytes, p.SwapBytes, p.FDCount = sl.uid, sl.rssBytes, sl.swapBytes, sl.fdCount
@@ -205,7 +221,7 @@ func (c *Collector) collectProcs(hs HostStat, interval time.Duration, cpuCount i
 	return procs, nil
 }
 
-func (c *Collector) readSlowProc(pid int32, prev procSlow, seen bool, now time.Time) procSlow {
+func (c *Collector) readSlowProc(pid int32, prev procSlow, seen bool, now time.Time, fds bool) procSlow {
 	s := prev
 	if status, err := ReadProcStatus(c.src, pid); err == nil {
 		s.uid, s.rssBytes, s.swapBytes = status.UID, status.RSSBytes, status.SwapBytes
@@ -218,7 +234,9 @@ func (c *Collector) readSlowProc(pid int32, prev procSlow, seen bool, now time.T
 		}
 		s.readBytes, s.writeBytes, s.ioAt = io.ReadBytes, io.WriteBytes, now
 	}
-	s.fdCount, _ = CountFDs(c.src, pid)
+	if fds || !seen {
+		s.fdCount, _ = CountFDs(c.src, pid)
+	}
 	return s
 }
 
@@ -324,10 +342,11 @@ func (c *Collector) collectCgroups(procs []model.Proc, interval time.Duration, c
 	nextMem := make(map[string]model.MemBreakdown, len(paths))
 	out := make([]model.Cgroup, 0, len(paths))
 	for path := range paths {
-		usec, err := ReadCgroupCPU(c.src, path)
+		b, err := c.hot.read(c.src, cgroupDir(path)+"/cpu.stat")
 		if err != nil {
 			continue
 		}
+		usec := parseCgroupCPU(b)
 		mem, known := c.cgroupMem[path]
 		if slow || !known {
 			if mem, err = ReadCgroupMem(c.src, path); err != nil {
