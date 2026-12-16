@@ -9,7 +9,11 @@ $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 if ($Version -eq 'latest') {
-    $Version = (Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases/latest").tag_name
+    $Releases = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases?per_page=30"
+    $Tags = @($Releases | ForEach-Object { $_ } | Where-Object { -not $_.draft } | ForEach-Object { $_.tag_name })
+    $Version = $Tags | Where-Object { $_ -match '\Av\d+\.\d+\.\d+\z' } | Select-Object -First 1
+    if (-not $Version) { $Version = $Tags | Where-Object { $_ -match '\Av\d+\.\d+\.\d+-rc\.\d+\z' } | Select-Object -First 1 }
+    if (-not $Version) { throw "could not find the latest release" }
 }
 if ($Version -notmatch '\Av\d+\.\d+\.\d+(-rc\.\d+)?\z') { throw "version must look like v1.2.3" }
 

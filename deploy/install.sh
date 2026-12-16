@@ -35,6 +35,13 @@ die() {
 	exit 1
 }
 
+latest_release() {
+	fetch "https://api.github.com/repos/$REPO/releases?per_page=30" "$1"
+	tags=$(tr ',' '\n' <"$1" | sed -n 's/^[[{ ]*"tag_name": *"\([^"]*\)".*/\1/p')
+	printf '%s\n' "$tags" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 | grep . ||
+		printf '%s\n' "$tags" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$' | head -n1 || true
+}
+
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--mode) MODE=${2:-}; shift 2 ;;
@@ -134,8 +141,7 @@ if [ -z "$SRC" ]; then
 	TMP=$(mktemp -d)
 	trap 'rm -rf "$TMP"' EXIT
 	if [ "$VERSION" = "latest" ]; then
-		fetch "https://api.github.com/repos/$REPO/releases/latest" "$TMP/release.json"
-		VERSION=$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$TMP/release.json" | head -n1)
+		VERSION=$(latest_release "$TMP/releases.json")
 		[ -n "$VERSION" ] || die "could not find the latest release of $REPO"
 	fi
 	NAME="vpswatch_${VERSION#v}_linux_$ARCH"
@@ -323,7 +329,7 @@ if [ -z "$DESTDIR" ] && [ -n "$LOGIN_USER" ] && [ "$LOGIN_USER" != "root" ]; the
 fi
 
 INSTALLED=$("$DESTDIR$BIN_DIR/vpswatch" version)
-GET="https://github.com/$REPO/releases/latest/download"
+GET="https://raw.githubusercontent.com/$REPO/main/scripts"
 if valid "$INSTALLED" '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'; then
 	GET="https://github.com/$REPO/releases/download/v$INSTALLED"
 fi

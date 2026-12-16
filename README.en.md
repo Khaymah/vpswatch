@@ -41,13 +41,13 @@ One command on your computer, then three questions: server address, user and por
 **Windows (PowerShell):**
 
 ```powershell
-irm https://github.com/Khaymah/vpswatch/releases/latest/download/get.ps1 | iex
+irm https://raw.githubusercontent.com/Khaymah/vpswatch/main/scripts/get.ps1 | iex
 ```
 
 **macOS and Linux:**
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/scripts/get.sh | sh
 ```
 
 The script verifies the release signature and the sha256 before installing anything. After that:
@@ -67,7 +67,7 @@ You need the server address and its SSH password (once) or an existing SSH key.
 It detects arch and init, downloads the tarball, verifies its checksum, then installs.
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh
 ```
 
 On a server managed through a panel (aaPanel and the like), run the same line in the panel's terminal. When it finishes, the script prints the command to run on your own computer to open the dashboard.
@@ -75,15 +75,15 @@ On a server managed through a panel (aaPanel and the like), run the same line in
 This is the default `ssh` mode: nothing listens on the network. For the other modes, pass flags after `-s --`:
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode proxy --public-url https://vps.example.com
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh -s -- --mode proxy --public-url https://vps.example.com
 ```
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode private --listen 100.64.1.2:8787
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh -s -- --mode private --listen 100.64.1.2:8787
 ```
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode direct --public-url https://vps.example.com --acme-email you@example.com
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh -s -- --mode direct --public-url https://vps.example.com --acme-email you@example.com
 ```
 
 All flags: `--mode ssh|proxy|private|direct`, `--public-url`, `--listen HOST:PORT`, `--acme-email`, `--version vX.Y.Z`.
@@ -94,7 +94,7 @@ All flags: `--mode ssh|proxy|private|direct`, `--public-url`, `--listen HOST:POR
 
 ### 2. `.deb` or `.rpm`
 
-Download the package from the release page (`https://github.com/Khaymah/vpswatch/releases/latest`) and install it (these commands are untested):
+Download the package from the release page (`https://github.com/Khaymah/vpswatch/releases`) and install it (these commands are untested):
 
 ```bash
 sudo apt install ./vpswatch_*.deb
