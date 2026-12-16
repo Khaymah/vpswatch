@@ -143,6 +143,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 | evaluate | أول مرة بعد 30s، وبعدين كل 5m | ‏baselines من الـ store و rules و usage verdicts، وبيطلّع events للـ findings |
 | file audit | أول مرة بعد 2m، وبعدين كل 6h (`files.audit_every`) | ‏walk بحد أقصى 200k entry لكل root، بيقرا الـ directories على batches، وما بيعديش لـ mount تاني (NFS أو fuse)، والـ owners المتداخلة بتتحسب مرة واحدة. بيحفظ size يومي، والـ growth بيتقارن بقراءة عمرها من 6 لـ 8 أيام |
 | events | queue (1024) | ‏insert على batches في transaction واحدة. أكتر من 20 تغيير في الـ debounce الواحد بيتجمعوا في event واحد لكل watch path |
+| profile | عند `SIGUSR1` | ‏CPU profile لمدة 5 دقايق، وبعده heap profile، في `agent.state_dir` باسم `cpu-<UTC>.pprof` و `heap-<UTC>.pprof`. بيتشغل بـ `sudo systemctl kill -s USR1 vpswatch-agent`، وبيتقري بـ `go tool pprof`. مفيش endpoint ولا port |
 | watch | inotify | ‏`file_changed` events كل 2s debounce |
 | alerts | queue | ‏Telegram للـ events اللي severity بتاعتها ≥ `alerts.min_severity` |
 | ipc server | لكل connection | بيقرا من `live` تحت RWMutex |
