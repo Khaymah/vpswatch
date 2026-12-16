@@ -50,7 +50,7 @@ irm https://github.com/Khaymah/vpswatch/releases/latest/download/get.ps1 | iex
 curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/get.sh | sh
 ```
 
-The script verifies the release signature and the sha256 before installing anything. After that:
+The script verifies the release signature and the sha256 before installing anything. On Windows it also adds a `vpswatch` shortcut to the Desktop and the Start menu that opens your default server (`VPSWATCH_NO_SHORTCUT=1` skips it). After that:
 
 ```bash
 vpswatch
