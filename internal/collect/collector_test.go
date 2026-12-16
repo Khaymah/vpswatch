@@ -156,3 +156,27 @@ func TestCollector_Collect_DetectsNewProc(t *testing.T) {
 		t.Errorf("burn %+v", burn)
 	}
 }
+
+func TestCollector_Collect_PSSOnItsOwnCadence(t *testing.T) {
+	root := copyTree(t, "testdata/root")
+	c := New(NewDirSource(root), Options{})
+	t0 := time.Unix(1764600000, 0)
+	if _, err := c.Collect(t0); err != nil {
+		t.Fatal(err)
+	}
+	rewrite(t, filepath.Join(root, "proc/900/smaps_rollup"), "75000 kB", "80000 kB")
+	snap, err := c.Collect(t0.Add(10 * time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node := findProc(snap.Procs, 900); node.PSSBytes != 75000*1024 {
+		t.Errorf("pss re-read before PSSEvery: %d", node.PSSBytes)
+	}
+	snap, err = c.Collect(t0.Add(5 * time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if node := findProc(snap.Procs, 900); node.PSSBytes != 80000*1024 {
+		t.Errorf("pss after PSSEvery = %d, want %d", node.PSSBytes, 80000*1024)
+	}
+}
