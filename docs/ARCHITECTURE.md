@@ -207,7 +207,7 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 - **`internal/netguard`**: الـ dialer اللي بيرفض أي عنوان مش عام. بيستخدمه الإشعارات وفحص المواقع والشرح بالـ AI.
 - **تحليل التطبيق** (`analyze.AppAnalysis`، عند الطلب من `GET /api/app/analysis`): شجرة الـ processes من الـ snapshot، و heatmap ‏7×24 من تاريخ الـ group لأسبوع، واتجاه الذاكرة، والقرص من الـ file audit، والزيارات بالساعة، وأحداث التطبيق.
 - **سبب الارتفاع** (`analyze.IncidentTrigger`): بالترتيب: مهمة cron في نفس الدقيقة، ثم تغيير في آخر 10 دقايق (نشر، إعادة تشغيل، حزم، ملف إعداد)، ثم زيارات ضعف المعتاد في نفس الساعة، وإلا "من جوه التطبيق".
-- **أحداث التغيير:** `app_restarted` (أقدم process في التطبيق اتغيّر)، و `app_deployed` (‏mtime بتاع `.git/ORIG_HEAD` أو `.git/HEAD` أو `package.json` أو `composer.lock`)، و `packages_changed` (‏mtime بتاع قاعدة الحزم). كله metadata.
+- **أحداث التغيير:** `app_restarted` (أقدم process في التطبيق اتغيّر)، و `app_deployed` (‏mtime بتاع `.git/logs/HEAD` أو `package.json` أو `composer.lock`. والـ reflog ده ما بيتغيّرش غير لما الـ commit يتغيّر، فالـ `git pull` اللي ما جابش جديد مش بيتحسب)، و `packages_changed` (‏mtime بتاع قاعدة الحزم). كله metadata.
 - **`internal/applog`**: آخر 256KiB من سجلات pm2 عند الطلب، وبعد `Mask`. الملف لازم يكون مملوك لصاحب مجلد `.pm2`.
   وكمان سجل أخطاء nginx الخاص بموقع التطبيق (`SiteErrors`): بيتقطع عند `, client:`، وبيعدّ سطور الخطأ في الساعة.
 - **`internal/files/slowlog.go`**: أرقام مجمّعة من الـ slow-query log بتاع MySQL (العدد والمدة لكل قاعدة). نص الاستعلام ما بيتقريش.
