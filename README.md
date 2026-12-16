@@ -42,13 +42,13 @@ stat -fc %T /sys/fs/cgroup
 **Windows (PowerShell):**
 
 ```powershell
-irm https://github.com/Khaymah/vpswatch/releases/latest/download/get.ps1 | iex
+irm https://raw.githubusercontent.com/Khaymah/vpswatch/main/scripts/get.ps1 | iex
 ```
 
 **macOS و Linux:**
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/scripts/get.sh | sh
 ```
 
 السكربت بيتأكد من توقيع الـ release ومن الـ sha256 قبل ما يثبّت أي حاجة. وبعد كده:
@@ -68,7 +68,7 @@ vpswatch
 بيعرف الـ arch والـ init، وبينزّل الـ tarball، وبيتأكد من الـ checksum قبل ما يثبّت.
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh
 ```
 
 لو بتدير السيرفر من panel (زي aaPanel)، شغّل نفس السطر من الـ terminal بتاع الـ panel. وفي الآخر السكربت بيطبع الأمر اللي تشغّله على جهازك علشان تفتح الـ Dashboard.
@@ -76,15 +76,15 @@ curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.
 ده الـ mode الـ default (`ssh`): مفيش أي port مفتوح. لباقي الـ modes مرّر الـ flags بعد `-s --`:
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode proxy --public-url https://vps.example.com
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh -s -- --mode proxy --public-url https://vps.example.com
 ```
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode private --listen 100.64.1.2:8787
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh -s -- --mode private --listen 100.64.1.2:8787
 ```
 
 ```bash
-curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.sh | sudo sh -s -- --mode direct --public-url https://vps.example.com --acme-email you@example.com
+curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/deploy/install.sh | sudo sh -s -- --mode direct --public-url https://vps.example.com --acme-email you@example.com
 ```
 
 الـ flags الكاملة: `--mode ssh|proxy|private|direct` و `--public-url` و `--listen HOST:PORT` و `--acme-email` و `--version vX.Y.Z`.
@@ -95,7 +95,7 @@ curl -fsSL https://github.com/Khaymah/vpswatch/releases/latest/download/install.
 
 ### 2. ‏`.deb` أو `.rpm`
 
-نزّل الحزمة المناسبة من صفحة الـ release (`https://github.com/Khaymah/vpswatch/releases/latest`) وثبّتها (الأوامر دي untested):
+نزّل الحزمة المناسبة من صفحة الـ release (`https://github.com/Khaymah/vpswatch/releases`) وثبّتها (الأوامر دي untested):
 
 ```bash
 sudo apt install ./vpswatch_*.deb
