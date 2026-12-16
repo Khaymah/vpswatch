@@ -31,6 +31,7 @@ Status: in progress. الـ owner قال "نفّذ الخطة كلها بالت�
 ### 2. اختصارات Windows
 - [ ] ‏`get.ps1` يعمل اختصار `vpswatch` على الـ Desktop وفي الـ Start menu (`WScript.Shell`)، بيشغّل `vpswatch.exe` من غير args عشان يفتح الـ default. ويتلغي بـ `VPSWATCH_NO_SHORTCUT=1`.
   - **التحقق:** تشغيل يدوي على Windows من الـ owner، لأن الـ CI مفيهوش Windows.
+  - اتنفّذ في Khaymah/vpswatch#18، ومستني تجربة على Windows عشان يتعلّم عليه.
 
 ### 3. تحديث الـ CLI تلقائياً (تعديل على ADR-0003)
 - [ ] ‏ADR-0006 بعنوان "تحديث الـ CLI على اللابتوب": نفس المفتاح ونفس الـ channels، ومن غير root، والتحديث للـ binary بتاع المستخدم نفسه بس.
