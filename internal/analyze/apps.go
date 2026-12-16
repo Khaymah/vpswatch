@@ -32,7 +32,7 @@ var systemUnits = []string{
 	"systemd-", "ssh", "cron", "dbus", "polkit", "rsyslog", "snapd", "getty@", "serial-getty@", "user@", "networkd-dispatcher",
 	"unattended-upgrades", "multipathd", "ModemManager", "udisks2", "accounts-daemon", "irqbalance", "chrony", "atd", "packagekit",
 	"fwupd", "thermald", "qemu-guest-agent", "cloud-", "apport", "vpswatch-", "upower", "wpa_supplicant", "plymouth", "lvm2",
-	"iscsid", "open-vm-tools", "vgauth", "rtkit", "acpid", "smartmontools", "uuidd", "NetworkManager", "ufw", "fail2ban", "auditd",
+	"init.scope", "iscsid", "open-vm-tools", "vgauth", "rtkit", "acpid", "smartmontools", "uuidd", "NetworkManager", "ufw", "fail2ban", "auditd",
 }
 
 func isSystemUnit(name string) bool {
@@ -108,6 +108,7 @@ func Apps(in AppsInput) []model.App {
 		b.finish(a)
 		out = append(out, *a)
 	}
+	nameOwners(out)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].System != out[j].System {
 			return !out[i].System
@@ -356,4 +357,16 @@ func AppRecords(apps []model.App) []model.AppRecord {
 		out = append(out, model.AppRecord{ID: a.ID, FirstSeen: a.FirstSeen, State: a.State, StateSince: a.StateSince, SinceExact: a.SinceExact, LastRequestAt: a.LastRequestAt, LastActiveAt: a.LastActiveAt})
 	}
 	return out
+}
+
+func nameOwners(apps []model.App) {
+	seen := map[string]int{}
+	for _, a := range apps {
+		seen[a.Name]++
+	}
+	for i := range apps {
+		if a := &apps[i]; seen[a.Name] > 1 && a.Owner != "" {
+			a.Name += " (" + a.Owner + ")"
+		}
+	}
 }

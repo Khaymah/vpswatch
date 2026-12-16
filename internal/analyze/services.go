@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"fmt"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -165,6 +166,9 @@ func sharesPort(a, b []uint16) bool {
 func vhostName(v model.Vhost) string {
 	if len(v.ServerNames) > 0 && v.ServerNames[0] != "_" {
 		return v.ServerNames[0]
+	}
+	if stem := strings.TrimSuffix(path.Base(v.File), ".conf"); v.File != "" && stem != "" {
+		return stem
 	}
 	if len(v.Listen) > 0 {
 		return "listen " + v.Listen[0]

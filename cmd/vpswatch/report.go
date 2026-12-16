@@ -52,9 +52,9 @@ func cmdReport(ctx context.Context, args []string) error {
 		return enc.Encode(r)
 	}
 	fmt.Println(r.Summary.EN)
-	fmt.Printf("\n%-28s %-16s %7s %7s %7s %9s %7s\n", "APP", "PROJECT", "CPU%", "MEM%", "DISK%", "REQUESTS", "SHARE%")
+	fmt.Printf("\n%-36s %-16s %7s %7s %7s %9s %7s\n", "APP", "PROJECT", "CPU%", "MEM%", "DISK%", "REQUESTS", "SHARE%")
 	for _, a := range r.Apps {
-		fmt.Printf("%-28.28s %-16.16s %7.1f %7.1f %7.1f %9d %7.1f\n", a.Name, a.Project, a.CPUSharePct, a.MemSharePct, a.DiskSharePct, a.Requests, a.SharePct)
+		fmt.Printf("%-36.36s %-16.16s %7.1f %7.1f %7.1f %9d %7.1f\n", a.Name, a.Project, a.CPUSharePct, a.MemSharePct, a.DiskSharePct, a.Requests, a.SharePct)
 	}
 	if len(r.Projects) > 1 {
 		fmt.Printf("\n%-28s %5s %7s\n", "PROJECT", "APPS", "SHARE%")

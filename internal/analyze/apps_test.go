@@ -169,3 +169,36 @@ func TestApps_StoppedUnitsSayWhy(t *testing.T) {
 		}
 	}
 }
+
+func TestApps_NamesFromRealServerReport(t *testing.T) {
+	now := time.Unix(1764600000, 0)
+	in := AppsInput{Now: now, HostMemTotalBytes: 1000 * mib,
+		Groups: []model.Group{{Key: "init.scope", Unit: "init.scope", Kind: model.KindUnknown, CPUPct: 3.9}},
+		Inventory: model.Inventory{
+			PM2: []model.PM2App{{Name: "NovaServer", Owner: "root", NameShared: true}, {Name: "NovaServer", Owner: "sab", NameShared: true}, {Name: "ExistaServer", Owner: "sab"}},
+			Vhosts: []model.Vhost{
+				{File: "/www/server/panel/vhost/nginx/0.default.conf", ServerNames: []string{"_"}, Listen: []string{"80"}},
+				{File: "/www/server/panel/vhost/nginx/phpfpm_status.conf", Listen: []string{"127.0.0.1:999"}},
+			},
+		}}
+	names := map[string]model.App{}
+	for _, a := range Apps(in) {
+		names[a.Name] = a
+	}
+	for _, want := range []string{"NovaServer (root)", "NovaServer (sab)", "ExistaServer", "0.default", "phpfpm_status"} {
+		if _, ok := names[want]; !ok {
+			t.Errorf("missing app %q in %v", want, keys(names))
+		}
+	}
+	if a := names["init.scope"]; !a.System {
+		t.Errorf("init.scope must be a system app: %+v", a)
+	}
+}
+
+func keys(m map[string]model.App) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
