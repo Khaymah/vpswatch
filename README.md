@@ -51,7 +51,7 @@ irm https://raw.githubusercontent.com/Khaymah/vpswatch/main/scripts/get.ps1 | ie
 curl -fsSL https://raw.githubusercontent.com/Khaymah/vpswatch/main/scripts/get.sh | sh
 ```
 
-السكربت بيتأكد من توقيع الـ release ومن الـ sha256 قبل ما يثبّت أي حاجة. وبعد كده:
+السكربت بيتأكد من توقيع الـ release ومن الـ sha256 قبل ما يثبّت أي حاجة. وعلى Windows كمان بيعمل اختصار `vpswatch` على الـ Desktop وفي الـ Start menu بيفتح السيرفر الافتراضي بضغطة (‏`VPSWATCH_NO_SHORTCUT=1` بيلغيه). وبعد كده:
 
 ```bash
 vpswatch

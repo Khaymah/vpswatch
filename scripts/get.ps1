@@ -57,6 +57,23 @@ try {
         $env:Path = "$env:Path;$Dir"
         Write-Host "Added $Dir to your PATH (new terminals will have it)."
     }
+
+    if ($env:VPSWATCH_NO_SHORTCUT -ne '1') {
+        try {
+            $Shell = New-Object -ComObject WScript.Shell
+            foreach ($Folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
+                if (-not $Folder) { continue }
+                $Link = $Shell.CreateShortcut((Join-Path $Folder 'vpswatch.lnk'))
+                $Link.TargetPath = Join-Path $Dir 'vpswatch.exe'
+                $Link.WorkingDirectory = $Dir
+                $Link.Description = 'Open the vpswatch dashboard of your default server'
+                $Link.Save()
+            }
+            Write-Host "Added a vpswatch shortcut to the Desktop and the Start menu (it opens your default server)."
+        } catch {
+            Write-Host "Could not add shortcuts: $($_.Exception.Message)"
+        }
+    }
 } finally {
     Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue
 }
