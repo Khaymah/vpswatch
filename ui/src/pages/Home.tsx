@@ -9,7 +9,7 @@ import { Onboarding } from "../components/Onboarding";
 import { Spark } from "../components/Spark";
 import { useSheets } from "../lib/sheets";
 import { dataOf } from "../lib/feed";
-import { useLive, useOverview } from "../lib/hooks";
+import { useLive, useOverview, useServiceKeys } from "../lib/hooks";
 import { attentionInsights, cleanupInsights, infoInsights } from "../lib/insights";
 import { activePct, busyPct, bytes, futureSpan, isZeroTime, num, pct, relative } from "../lib/format";
 import { diskPct, fullestDisk, pointActive, pointMemPct, xy, xyDefined } from "../lib/metrics";
@@ -90,6 +90,7 @@ const TOP_TABS: TopTab[] = ["mem", "cpu", "events"];
 function TopPanel({ groups }: { groups: Group[] }) {
   const [tab, setTab] = useState<TopTab>("mem");
   const sheets = useSheets();
+  const known = useServiceKeys();
   const sorted = tab === "cpu" ? [...groups].sort((a, b) => b.cpu_pct - a.cpu_pct) : [...groups].sort((a, b) => b.mem.anon_bytes - a.mem.anon_bytes);
   return (
     <Panel
@@ -119,7 +120,7 @@ function TopPanel({ groups }: { groups: Group[] }) {
           }}
           label={t(`home.topTab.${tab}`)}
           empty={t("home.topMemEmpty")}
-          canOpen={(x) => !x.items[0]!.key.startsWith("host:")}
+          canOpen={(x) => known.has(x.items[0]!.key)}
           onOpen={(x) => sheets.open("service", x.items[0]!.key)}
         />
       )}

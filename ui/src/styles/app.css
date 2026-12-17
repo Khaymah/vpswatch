@@ -262,10 +262,6 @@ button.row { cursor: pointer; }
 .note { font-size: var(--text-xs); color: var(--text-tertiary); padding: 10px 14px; border-radius: var(--radius-md); background: var(--color-surface-inset); border-inline-start: 3px solid var(--accent-violet); }
 .note b { font-weight: var(--weight-medium); color: var(--text-secondary); }
 
-.mem-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.mem-part { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-xs); color: var(--text-tertiary); padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface-inset); border-inline-start: 3px solid currentColor; }
-.mem-part b { color: var(--text-primary); font-weight: var(--weight-regular); font-size: var(--text-lg); }
-.mem-part span { color: var(--text-secondary); }
 
 .share { display: flex; align-items: center; gap: 8px; min-width: 110px; }
 .share .track { flex: 1; min-width: 50px; }
@@ -592,6 +588,15 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .filter-bar .seg-btn[data-empty]:not([aria-pressed="true"]) { color: var(--text-muted); }
 .page-fit > .card.is-panel { flex: 1; min-height: 0; }
 .svc-table { min-width: 900px; }
+.mem-table { min-width: 820px; }
+.mem-table td { height: 40px; }
+.mem-table th { white-space: normal; line-height: 1.3; vertical-align: bottom; }
+.mem-table .cell-key .link-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.page-fit > .mem-host { flex: none; gap: 10px; padding-block: 12px; }
+.mem-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--text-xs); color: var(--text-tertiary); }
+.mem-legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mem-legend b { font-weight: var(--weight-regular); color: var(--text-primary); }
+.mem-legend span { color: var(--text-secondary); }
 .svc-table td { height: 40px; }
 .svc-table th { white-space: normal; line-height: 1.3; vertical-align: bottom; }
 .svc-cell { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }

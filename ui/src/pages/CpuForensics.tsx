@@ -10,8 +10,7 @@ import { useMemo, useState } from "react";
 import { useNav, useSearchParam } from "../lib/router";
 import { useSheets } from "../lib/sheets";
 import type { Group } from "../lib/compact";
-import { useIncident, useIncidents, useLive, useServices } from "../lib/hooks";
-import { dataOf } from "../lib/feed";
+import { useIncident, useIncidents, useLive, useServiceKeys } from "../lib/hooks";
 import { bytes, cmdline, dateTime, incidentDuration, isOpen, pct, relative } from "../lib/format";
 import type { Cause, Incident, Live } from "../lib/types";
 
@@ -117,7 +116,7 @@ function PeakBreakdown({ incident }: { incident: Incident }) {
 
 function Detail({ incident }: { incident: Incident }) {
   const sheets = useSheets();
-  const known = new Set((dataOf(useServices()) ?? []).map((s) => s.group_key));
+  const known = useServiceKeys();
   const open = isOpen(incident);
   const culprits = incident.culprits ?? [];
   const procs = incident.new_procs ?? [];
