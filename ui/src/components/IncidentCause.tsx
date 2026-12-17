@@ -1,6 +1,5 @@
 import { TimelineList } from "./EventsTimeline";
-import { Link } from "../lib/router";
-import { appLink } from "../lib/nav";
+import { useSheets } from "../lib/sheets";
 import { t, tx, type Key } from "../i18n";
 import type { Incident } from "../lib/types";
 
@@ -10,6 +9,7 @@ export function IncidentCause({ incident }: { incident: Incident }) {
   const trigger = incident.trigger;
   const before = [...(incident.before ?? [])].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const evidence = trigger?.evidence ?? [];
+  const sheets = useSheets();
   return (
     <>
       {trigger && (
@@ -21,9 +21,9 @@ export function IncidentCause({ incident }: { incident: Incident }) {
           <p className="plain-sentence">{tx(trigger.text)}</p>
           {incident.app_id && (
             <p>
-              <Link to={appLink(incident.app_id)} className="inline-link">
+              <button type="button" className="link-btn inline" onClick={() => sheets.open("app", incident.app_id!)}>
                 {t("inc.openApp")}
-              </Link>
+              </button>
             </p>
           )}
           {evidence.length > 0 && (
