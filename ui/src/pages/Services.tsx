@@ -1,4 +1,4 @@
-import { t, type Key } from "../i18n";
+import { t, tx, type Key } from "../i18n";
 import { Ltr } from "../components/Ltr";
 import { useMemo, useState } from "react";
 import { Async } from "../components/Async";
@@ -20,6 +20,7 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
         <thead>
           <tr>
             <th>{t("tech.service")}</th>
+            <th>{t("tech.type")}</th>
             <th>{t("svc.usage")}</th>
             <th>{t("svc.verdict")}</th>
             <th className="r">{t("tech.cpuNow")}</th>
@@ -39,10 +40,10 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
                   <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); onSelect(s.group_key); }}>
                     <Ltr>{s.group_key}</Ltr>
                   </button>
-                  <KindTag kind={s.kind} />
                   {!s.running && <span className="stopped">{t("svc.notRunning")}</span>}
                 </span>
               </td>
+              <td><KindTag kind={s.kind} /></td>
               <td><UsageBadge usage={s.usage} /></td>
               <td><VerdictBadge verdict={s.verdict} /></td>
               <td className="r num">{pct(s.cpu_pct)}</td>
@@ -76,7 +77,7 @@ export function Services() {
     return all
       .filter((s) => (usage ? s.usage === usage : true))
       .filter((s) => (verdict ? s.verdict === verdict : true))
-      .filter((s) => (q ? `${s.group_key} ${s.kind} ${s.vhosts?.join(" ") ?? ""} ${s.usage_reason}`.toLowerCase().includes(q) : true))
+      .filter((s) => (q ? `${s.group_key} ${s.kind} ${s.vhosts?.join(" ") ?? ""} ${tx(s.usage_reason)}`.toLowerCase().includes(q) : true))
       .sort((a, b) => VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict] || b.cpu_pct - a.cpu_pct);
   }, [all, query, usage, verdict]);
 

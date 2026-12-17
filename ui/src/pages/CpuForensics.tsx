@@ -161,16 +161,16 @@ function Detail({ incident }: { incident: Incident }) {
         <div className="culprit-list">
           {culprits.map((c) => (
             <div className="culprit" key={c.group_key}>
-              <span className="name" title={c.group_key}>
+              <span className="name">
                 {!known.has(c.group_key) ? (
                   <Ltr>{c.group_key}</Ltr>
                 ) : (
                   <button type="button" className="link-btn inline" onClick={() => sheets.open("service", c.group_key)}>
                     <Ltr>{c.group_key}</Ltr>
                   </button>
-                )}{" "}
-                <KindTag kind={c.kind} />
+                )}
               </span>
+              <KindTag kind={c.kind} />
               <output className="num">{pct(c.cpu_pct)}</output>
               <output className="num">{pct(c.share_pct)}</output>
               <Track value={c.share_pct} color={color} label={`${c.group_key} ${pct(c.share_pct)}`} />

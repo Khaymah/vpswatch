@@ -91,28 +91,35 @@ func verdictOf(findings []model.Finding, hasStats bool) model.Verdict {
 	return WorstVerdict(findings)
 }
 
-func usageOf(g model.Group, st GroupStats, hasStats bool, lastReq, lastTimer, now time.Time) (model.Usage, string) {
+func usageOf(g model.Group, st GroupStats, hasStats bool, lastReq, lastTimer, now time.Time) (model.Usage, model.Text) {
 	switch {
 	case g.Kind == model.KindUserSession:
-		return model.UsageActive, "interactive login session"
+		return model.UsageActive, model.Text{AR: "جلسة دخول تفاعلية", EN: "interactive login session"}
 	case !lastReq.IsZero() && now.Sub(lastReq) <= recentRequest:
-		return model.UsageActive, fmt.Sprintf("nginx served a request %s ago", ago(now.Sub(lastReq)))
+		d := now.Sub(lastReq)
+		return model.UsageActive, model.Text{AR: "خدم nginx طلباً له منذ " + arDuration(d), EN: "nginx served a request " + enDuration(d) + " ago"}
 	case !lastTimer.IsZero() && now.Sub(lastTimer) <= recentRequest:
-		return model.UsageActive, fmt.Sprintf("timer fired %s ago", ago(now.Sub(lastTimer)))
+		d := now.Sub(lastTimer)
+		return model.UsageActive, model.Text{AR: "عمل مؤقّته منذ " + arDuration(d), EN: "timer fired " + enDuration(d) + " ago"}
 	case g.Unit == "" && g.Kind != "pm2" && !strings.HasPrefix(g.Key, "pm2:"):
-		return model.UsageOrphan, "running outside systemd: nothing restarts it and nothing tracks it"
+		return model.UsageOrphan, model.Text{AR: "يعمل خارج systemd، فلا شيء يعيد تشغيله أو يتابعه", EN: "running outside systemd: nothing restarts it and nothing tracks it"}
 	case hasStats && st.AvgCPUPct >= activeCPUPct:
-		return model.UsageActive, fmt.Sprintf("%.1f%% CPU on average over %s", st.AvgCPUPct, hours(st.Span))
+		return model.UsageActive, cpuOver(st, "%.1f")
 	case hasStats && st.Span >= 6*time.Hour:
-		reason := fmt.Sprintf("%.2f%% CPU on average over %s", st.AvgCPUPct, hours(st.Span))
+		reason := cpuOver(st, "%.2f")
 		if !lastReq.IsZero() {
-			reason += fmt.Sprintf(", last request %s ago", ago(now.Sub(lastReq)))
+			reason = join(reason, lastText(now, lastReq), "، ", ", ")
 		}
 		return model.UsageIdle, reason
 	case g.CPUPct >= activeCPUPct:
-		return model.UsageActive, fmt.Sprintf("%.1f%% CPU now (not enough history yet)", g.CPUPct)
+		return model.UsageActive, model.Text{AR: fmt.Sprintf("%.1f%% من المعالج الآن (لا يوجد سجل كافٍ بعد)", g.CPUPct), EN: fmt.Sprintf("%.1f%% CPU now (not enough history yet)", g.CPUPct)}
 	}
-	return model.UsageUnknown, "not enough history yet"
+	return model.UsageUnknown, model.Text{AR: "لا يوجد سجل كافٍ بعد", EN: "not enough history yet"}
+}
+
+func cpuOver(st GroupStats, f string) model.Text {
+	v := fmt.Sprintf(f, st.AvgCPUPct)
+	return model.Text{AR: "متوسط المعالج " + v + "% خلال " + arDuration(st.Span), EN: v + "% CPU on average over " + enDuration(st.Span)}
 }
 
 func deadServices(in ServicesInput, running map[string]bool, listening map[uint16]bool, findingsFor map[string][]model.Finding) []model.ServiceReport {
@@ -122,7 +129,7 @@ func deadServices(in ServicesInput, running map[string]bool, listening map[uint1
 			continue
 		}
 		out = append(out, model.ServiceReport{GroupKey: u.Name, Unit: u.Name, Kind: model.KindUnknown, Usage: model.UsageDead,
-			UsageReason: "unit is in failed state", State: u.ActiveState + "/" + u.SubState, NRestarts: u.NRestarts,
+			UsageReason: model.Text{AR: "الوحدة في حالة فشل", EN: "unit is in failed state"}, State: u.ActiveState + "/" + u.SubState, NRestarts: u.NRestarts,
 			Verdict: model.VerdictUnstable, Findings: findingsFor[u.Name]})
 	}
 	for _, v := range in.Inventory.Vhosts {
@@ -136,16 +143,25 @@ func deadServices(in ServicesInput, running map[string]bool, listening map[uint1
 			continue
 		}
 		out = append(out, model.ServiceReport{GroupKey: "vhost:" + vhostName(v), Kind: "nginx-vhost", Usage: model.UsageDead,
-			UsageReason: fmt.Sprintf("nginx proxies to %s but nothing listens there (%s)", strings.Join(dead, ", "), v.File),
-			Vhosts:      []string{vhostName(v)}})
+			UsageReason: model.Text{
+				AR: fmt.Sprintf("يحوّل nginx الطلبات إلى %s ولا شيء يستمع هناك (%s)", strings.Join(dead, "، "), v.File),
+				EN: fmt.Sprintf("nginx proxies to %s but nothing listens there (%s)", strings.Join(dead, ", "), v.File),
+			},
+			Vhosts: []string{vhostName(v)}})
 	}
 	for _, a := range in.Inventory.PM2 {
 		if a.Running() || running[a.Key()] {
 			continue
 		}
-		reason := fmt.Sprintf("saved in %s's pm2 dump (%s) but the pm2 daemon is not running", a.Owner, a.Home)
+		reason := model.Text{
+			AR: fmt.Sprintf("محفوظ في قائمة pm2 للمستخدم %s (%s) لكن pm2 نفسه لا يعمل", a.Owner, a.Home),
+			EN: fmt.Sprintf("saved in %s's pm2 dump (%s) but the pm2 daemon is not running", a.Owner, a.Home),
+		}
 		if a.DaemonRunning {
-			reason = fmt.Sprintf("in %s's pm2 list but not running (stopped or errored in pm2)", a.Owner)
+			reason = model.Text{
+				AR: fmt.Sprintf("في قائمة pm2 للمستخدم %s لكنه لا يعمل (أُوقف أو تعطّل داخل pm2)", a.Owner),
+				EN: fmt.Sprintf("in %s's pm2 list but not running (stopped or errored in pm2)", a.Owner),
+			}
 		}
 		out = append(out, model.ServiceReport{GroupKey: a.Key(), Kind: "pm2", Usage: model.UsageDead, UsageReason: reason})
 	}
@@ -174,17 +190,6 @@ func vhostName(v model.Vhost) string {
 		return "listen " + v.Listen[0]
 	}
 	return v.File
-}
-
-func ago(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return "under a minute"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	default:
-		return hours(d.Truncate(time.Hour))
-	}
 }
 
 type RestartTracker struct {

@@ -60,7 +60,10 @@ func TestServices_UsageVerdicts(t *testing.T) {
 	}
 	for k, u := range want {
 		if got[k].Usage != u {
-			t.Errorf("%s: usage %s (%s), want %s", k, got[k].Usage, got[k].UsageReason, u)
+			t.Errorf("%s: usage %s (%s), want %s", k, got[k].Usage, got[k].UsageReason.EN, u)
+		}
+		if r := got[k].UsageReason; r.AR == "" || r.EN == "" {
+			t.Errorf("%s: reason missing a language: %+v", k, r)
 		}
 	}
 	if got["web.service"].Vhosts[0] != "app.example.com" || got["web.service"].Verdict != model.VerdictOK {

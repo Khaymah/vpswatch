@@ -13,12 +13,10 @@ function Charts({ series, range }: { series: GroupSeries; range: Range }) {
   const cpu = pts.map((p) => ({ t: new Date(p.at).getTime(), v: p.cpu_pct }));
   const anon = pts.map((p) => ({ t: new Date(p.at).getTime(), v: p.mem.anon_bytes }));
   return (
-    <>
-      <h4 className="section-title">{t("app.historyCpu")}</h4>
-      <SeriesChart lines={[{ key: "cpu", label: t("app.historyCpu"), color: "var(--cat-cpu)", data: cpu, area: true }]} windowMs={RANGE_MS[range]} to={to} format={(v) => pct(v)} height={140} label={t("app.historyCpu")} />
-      <h4 className="section-title">{t("app.historyMem")}</h4>
-      <SeriesChart lines={[{ key: "anon", label: t("app.historyMem"), color: "var(--cat-mem)", data: anon, area: true }]} windowMs={RANGE_MS[range]} to={to} format={bytes} height={140} fitY label={t("app.historyMem")} />
-    </>
+    <div className="history-charts">
+      <SeriesChart lines={[{ key: "cpu", label: t("app.historyCpu"), color: "var(--cat-cpu)", data: cpu, area: true }]} windowMs={RANGE_MS[range]} to={to} format={(v) => pct(v)} height={120} label={t("app.historyCpu")} />
+      <SeriesChart lines={[{ key: "anon", label: t("app.historyMem"), color: "var(--cat-mem)", data: anon, area: true }]} windowMs={RANGE_MS[range]} to={to} format={bytes} height={120} fitY label={t("app.historyMem")} />
+    </div>
   );
 }
 
@@ -37,7 +35,7 @@ export function GroupHistory({ groupKey, historyOff }: { groupKey: string; histo
           <strong>{t("range.historyOff")}</strong>
         </div>
       ) : (
-        <Async state={series} isEmpty={(s) => !s.points || s.points.length === 0} emptyTitle={t("app.noHistory")} emptyHint={t("app.historyEmpty")} skeletonHeight={300}>
+        <Async state={series} isEmpty={(s) => !s.points || s.points.length === 0} emptyTitle={t("app.noHistory")} emptyHint={t("app.historyEmpty")} skeletonHeight={280}>
           {(s) => <Charts series={s} range={range} />}
         </Async>
       )}

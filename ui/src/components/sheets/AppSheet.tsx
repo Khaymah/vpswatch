@@ -186,7 +186,9 @@ function Detail({ app }: { app: App }) {
           </Fact>
           <Fact label={t("app.procs")}><span className="num">{app.proc_count}</span></Fact>
         </dl>
-        <h4 className="section-title">{t("app.history")}</h4>
+      </Section>
+
+      <Section id={`${uid}-history`} title={t("app.history")}>
         {groups[0] ? <GroupHistory key={groups[0]} groupKey={groups[0]} historyOff={historyOff} /> : <p className="row-meta">{t("app.noHistory")}</p>}
       </Section>
 

@@ -201,7 +201,7 @@ export interface ServiceReport {
   unit?: string;
   running: boolean;
   usage: Usage;
-  usage_reason: string;
+  usage_reason: LText;
   verdict: Verdict;
   cpu_pct: number;
   avg_cpu_pct: number;
