@@ -190,7 +190,7 @@ function Detail({ app }: { app: App }) {
         {groups[0] ? <GroupHistory key={groups[0]} groupKey={groups[0]} historyOff={historyOff} /> : <p className="row-meta">{t("app.noHistory")}</p>}
       </Section>
 
-      <AppWhere appId={app.id} />
+      <AppWhere appId={app.id} id={`${uid}-where`} />
 
       <details className="tech-details app-tech surface-card">
         <summary>{t("common.details")}</summary>

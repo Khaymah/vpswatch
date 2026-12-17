@@ -278,7 +278,6 @@ export const ar = {
   "apps.noMatchHint": "امسح البحث أو غيّر التصفية لعرض كل التطبيقات.",
   "apps.never": "لا يوجد استخدام مسجّل",
   "apps.unusedTag": "غير مستخدم",
-  "apps.open": "فتح {name}",
   "state.app.running": "يعمل",
   "state.app.stopped": "متوقف",
   "state.app.failed": "فشل",

@@ -27,7 +27,7 @@ function Row({ app, projects, selected, onOpen }: { app: App; projects: string[]
   const used = isZeroTime(app.last_used_at) ? t("apps.never") : relative(app.last_used_at);
   return (
     <li>
-      <button type="button" className="app-row" aria-current={selected || undefined} aria-label={t("apps.open", { name: app.name })} onClick={() => onOpen(app.id)}>
+      <button type="button" className="app-row" aria-current={selected || undefined} onClick={() => onOpen(app.id)}>
         <span className="app-name">
           <Ltr className="app-name-text">{app.name}</Ltr>
           {!(app.kind === "site" && app.state === "broken") && <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>}

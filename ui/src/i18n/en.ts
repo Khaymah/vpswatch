@@ -280,7 +280,6 @@ export const en: Record<Key, string> = {
   "apps.noMatchHint": "Clear the search or change the filter to see all apps.",
   "apps.never": "No recorded use",
   "apps.unusedTag": "unused",
-  "apps.open": "Open {name}",
   "state.app.running": "Running",
   "state.app.stopped": "Stopped",
   "state.app.failed": "Failed",

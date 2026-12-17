@@ -593,7 +593,7 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .apps > .card.is-panel { flex: 1; min-height: 0; }
 .apps .app-list { max-height: none; overflow: visible; }
 .apps .app-head { position: sticky; top: 0; z-index: 1; background: var(--color-surface); }
-.apps .app-row { width: 100%; min-height: 40px; padding-block: 4px; border: 0; border-bottom: 1px solid var(--border-subtle); background: none; color: inherit; font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }
+.apps .app-row { width: 100%; min-height: 40px; border: 0; border-bottom: 1px solid var(--border-subtle); background: none; color: inherit; font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }
 .apps .app-row[aria-current] { background: var(--color-surface-raised); box-shadow: inset 2px 0 0 var(--accent-violet); }
 [dir="rtl"] .apps .app-row[aria-current] { box-shadow: inset -2px 0 0 var(--accent-violet); }
 .apps .app-name { flex-direction: row; align-items: center; gap: 8px; }
@@ -608,10 +608,8 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .app-group-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
 [dir="rtl"] .app-group-btn svg { transform: scaleX(-1); }
 [dir="rtl"] .app-group-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
-.app-head, .app-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.6fr); gap: 12px; align-items: center; padding: 12px 8px; }
+.app-head, .app-row { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.6fr); gap: 12px; align-items: center; padding: 4px 8px; }
 .app-head { font-size: var(--text-2xs); color: var(--text-tertiary); border-bottom: 1px solid var(--border-subtle); padding-block: 4px 8px; }
-.app-row { border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: var(--text-sm); }
-.app-list li:last-child .app-row { border-bottom: 0; }
 .app-row:hover { background: var(--color-surface-raised); }
 .app-name { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
 .app-name-text { font-weight: var(--weight-medium); overflow-wrap: anywhere; font-size: var(--text-md); }
