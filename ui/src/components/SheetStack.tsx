@@ -7,6 +7,11 @@ import { Link, useNav } from "../lib/router";
 import { sheetHref, useSheets, type SheetRef } from "../lib/sheets";
 import { t } from "../i18n";
 
+function SheetName({ sheet }: { sheet: SheetRef }) {
+  const Title = SHEETS[sheet.kind]?.Title;
+  return Title ? <span dir="auto"><Title id={sheet.id} /></span> : <Ltr>{sheet.id}</Ltr>;
+}
+
 interface LayerProps {
   sheet: SheetRef;
   index: number;
@@ -40,14 +45,14 @@ function Layer({ sheet, index, behind, stack, path, onBack, onJump }: LayerProps
             <nav className="sheet-crumbs" aria-label={t("sheet.trail")}>
               {stack.slice(0, index).map((s, i) => (
                 <button key={`${i}:${s.kind}:${s.id}`} type="button" className="sheet-crumb" onClick={() => onJump(i + 1)}>
-                  <Ltr>{s.id}</Ltr>
+                  <SheetName sheet={s} />
                 </button>
               ))}
             </nav>
           )}
           <h2>
             <span className="sheet-kind">{t(kind.label)}</span>
-            <Ltr>{sheet.id}</Ltr>
+            <SheetName sheet={sheet} />
           </h2>
         </div>
         {kind.page && kind.page !== path && (

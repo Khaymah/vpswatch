@@ -16,6 +16,7 @@ interface Props<T> {
   label: string;
   empty: string;
   onOpen?: (group: Group<T>) => void;
+  canOpen?: (group: Group<T>) => boolean;
   selected?: string | null;
 }
 
@@ -43,7 +44,7 @@ function Row<T>({ group, row, onOpen, selected, pos, size }: { group: Group<T>; 
   );
 }
 
-export function CompactList<T>({ items, keyOf, groupBy, row, label, empty, onOpen, selected }: Props<T>) {
+export function CompactList<T>({ items, keyOf, groupBy, row, label, empty, onOpen, canOpen, selected }: Props<T>) {
   const groups = useMemo(() => (groupBy ? groupRepeats(items, groupBy) : items.map((i) => ({ key: keyOf(i), items: [i] }))), [items, keyOf, groupBy]);
   const [ref, box] = useBox<HTMLDivElement>();
   const [top, setTop] = useState(0);
@@ -55,7 +56,7 @@ export function CompactList<T>({ items, keyOf, groupBy, row, label, empty, onOpe
       {groups.length === 0 && <p className="clist-empty">{empty}</p>}
       <ul aria-label={label} hidden={groups.length === 0} style={virtual ? { paddingTop: start * ROW_PX, paddingBottom: (groups.length - end) * ROW_PX } : undefined}>
         {groups.slice(start, end).map((g, i) => (
-          <Row key={g.key} group={g} row={row} onOpen={onOpen} selected={g.key === selected} pos={virtual ? start + i + 1 : undefined} size={virtual ? groups.length : undefined} />
+          <Row key={g.key} group={g} row={row} onOpen={canOpen && !canOpen(g) ? undefined : onOpen} selected={g.key === selected} pos={virtual ? start + i + 1 : undefined} size={virtual ? groups.length : undefined} />
         ))}
       </ul>
     </div>

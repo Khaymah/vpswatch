@@ -57,8 +57,9 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 14px; line-height
 .insight-id { font-size: var(--text-2xs); color: var(--text-tertiary); margin-top: 6px; overflow-wrap: anywhere; }
 .insight-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .onboard { padding: 20px; display: flex; flex-direction: column; gap: 16px; border-inline-start: 4px solid var(--accent-violet); }
-.onboard-banner { padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border-inline-start: 4px solid var(--accent-violet); }
+.onboard-banner { flex: none; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border-inline-start: 4px solid var(--accent-violet); }
 .onboard-banner h2 { font-size: var(--text-md); font-weight: var(--weight-medium); }
+.onboard-banner .set-help { display: none; }
 .onboard-banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
 .onboard-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .onboard-head h2 { font-size: var(--text-xl); font-weight: var(--weight-medium); }
