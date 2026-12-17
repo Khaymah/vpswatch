@@ -393,6 +393,10 @@ tr.is-selected td { background: var(--color-surface-raised); }
 
 .identity { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; padding-inline-start: 16px; border-inline-start: 1px solid var(--border-subtle); }
 .identity-host { font-weight: var(--weight-medium); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-switch { display: flex; align-items: center; gap: 8px; min-width: 0; flex: none; }
+.server-switch select { height: 34px; max-width: 220px; padding-block: 0; font-size: var(--text-xs); }
+.server-switch-note { font-size: var(--text-2xs); color: var(--text-tertiary); white-space: nowrap; }
+.server-switch-note.bad { color: var(--accent-coral); }
 .identity-meta { font-size: var(--text-2xs); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .live-pill b { font-weight: var(--weight-medium); color: var(--text-primary); }
 kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-radius: var(--radius-xs); border: 1px solid var(--border-default); color: var(--text-tertiary); background: var(--color-surface-inset); }

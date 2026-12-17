@@ -54,6 +54,11 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
      - **على Windows:** هو الـ default، لأن الـ OpenSSH بتاع Windows بيرجّع `channel open failed` على الـ unix socket forwarding (اتأكدنا منه على سيرفر حقيقي في 2026-12-03).
      - **لما الـ token ما يوصلش.**
      - **لما الـ probe يفشل:** `open` بيبعت `HEAD /` عبر الـ tunnel قبل ما يفتح المتصفح، ولو مفيش HTTP reply خلال 10s بيحوّل لـ stdio.
+   - **الـ front proxy وتبديل السيرفر:** المتصفح بيكلّم HTTP proxy صغير في `open` على `127.0.0.1:<port>`، وهو اللي بيوصّل للـ tunnel أو الـ bridge بتاع السيرفر الحالي، ومن غير ما يغيّر الـ Host. المسارات اللي تحت `/__opener/` بيرد عليها `open` نفسه ومش بتوصل للسيرفر:
+     - `GET /__opener/servers` بيرجّع أسماء السيرفرات المحفوظة في `servers.json` والسيرفر الحالي بس، من غير host ولا user ولا port.
+     - `POST /__opener/switch {name}` بيفتح SSH للسيرفر ده ويطلب launch token جديد، وبعدين بيحوّل الـ upstream ويقفل الـ SSH القديم، وبيرجّع `/?t=<token>` على نفس الـ port.
+     - **الحماية:** cookie عشوائي (`HttpOnly`، `SameSite=Strict`، `Path=/__opener/`) بيتحط مرة واحدة على أول طلب فيه الـ launch token. والـ switch كمان محتاج `Origin` مطابق و `X-Vpswatch-Write: 1`، والاسم لازم يكون محفوظ، ومفيش target حر. ولو `open` اشتغل بـ `user@host` من غير profile، المسارات دي بترجّع 404 والقائمة ما بتظهرش.
+     - **حد الثقة:** الصفحة اللي جاية من السيرفر الحالي على نفس الـ origin بتاع الـ proxy، فهي تقدر تطلب الـ switch. يعني لو سيرفر محفوظ اتخترق بالكامل (root وبدّل الـ binary بتاع `vpswatch web`)، يقدر يفتح Dashboard أي سيرفر تاني محفوظ وإعدادات vpswatch بتاعته، ما دام `open` شغّال. لكنه مش بياخد أي SSH access ولا host. والـ cookie اسمه فيه الـ port (`vpswatch_opener_<port>`) عشان نسختين من `open` ما يكتبوش فوق بعض، والـ launch token بيدّي الـ cookie خلال 60 ثانية بس.
 3. المتصفح بيفتح على `http://127.0.0.1:<port>/?t=<token>`، والـ token بيتبدّل بـ session cookie (HttpOnly و SameSite=Strict) ويتحرق.
 4. Host header allowlist علشان DNS rebinding. والـ session بتموت مع الـ tunnel، أو بعد 15 دقيقة idle.
 5. ‏API read-only. ‏Redaction للـ secrets في الـ cmdlines (`-p…`, `--password=`, `--token=`, `*_KEY=`). ومحتوى `.env` عمره ما يتقري، الـ metadata بس.
@@ -92,7 +97,7 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 | `alert` | ‏Telegram مع cooldown لكل key و حد أقصى في الساعة | — |
 | `ipc` | الـ protocol والـ server والـ client بين الـ agent والـ web | — |
 | `web` | ‏HTTP handlers و launch tokens و sessions و host check، وبيعمل serve للـ SPA | import لـ `collect` أو `store` أو `classify` أو `analyze` |
-| `opener` | جانب اللابتوب: ‏ssh tunnel و token و فتح المتصفح | — |
+| `opener` | جانب اللابتوب: ‏ssh tunnel و token و فتح المتصفح، و front proxy بيبدّل السيرفر من الـ Dashboard | — |
 | `ui/` (مش Go) | ‏React SPA ‏(Vite + TypeScript)، بيتبني بـ bun، والـ `dist` بيتعمله embed | يكلم أي حاجة غير `/api` |
 
 ## قواعد الاعتماد
