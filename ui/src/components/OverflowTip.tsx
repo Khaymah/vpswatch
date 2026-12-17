@@ -1,25 +1,39 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { clippedNear, clippedWithin, tipPosition } from "../lib/overflowTip";
+import { clippedNear, clippedWithin, namedNear, tipBeside, tipPosition } from "../lib/overflowTip";
 
 const HOVER_DELAY_MS = 300;
 
+interface Tip {
+  el: HTMLElement;
+  text: string;
+  beside: boolean;
+}
+
+function tipFor(target: EventTarget | null, within: boolean): Tip | null {
+  const named = namedNear(target);
+  if (named) return { el: named, text: named.dataset.tip ?? "", beside: true };
+  const clipped = within && target instanceof Element ? clippedWithin(target) : clippedNear(target);
+  const text = clipped?.textContent?.trim();
+  return clipped && text ? { el: clipped, text, beside: false } : null;
+}
+
 export function OverflowTip() {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let timer = 0;
     let current: HTMLElement | null = null;
-    const set = (el: HTMLElement | null, delay: number) => {
-      if (el === current) return;
-      current = el;
+    const set = (next: Tip | null, delay: number) => {
+      if ((next?.el ?? null) === current) return;
+      current = next?.el ?? null;
       window.clearTimeout(timer);
-      if (!el) return setAnchor(null);
-      timer = window.setTimeout(() => setAnchor(el), delay);
+      if (!next) return setTip(null);
+      timer = window.setTimeout(() => setTip(next), delay);
     };
-    const onOver = (e: PointerEvent) => e.pointerType !== "touch" && set(clippedNear(e.target), HOVER_DELAY_MS);
-    const onFocus = (e: FocusEvent) => set(e.target instanceof Element ? clippedWithin(e.target) : null, 0);
+    const onOver = (e: PointerEvent) => e.pointerType !== "touch" && set(tipFor(e.target, false), HOVER_DELAY_MS);
+    const onFocus = (e: FocusEvent) => set(tipFor(e.target, true), 0);
     const hide = () => set(null, 0);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && current && hide();
     document.addEventListener("pointerover", onOver);
@@ -42,16 +56,18 @@ export function OverflowTip() {
   }, []);
 
   useLayoutEffect(() => {
-    const tip = ref.current;
-    if (!anchor || !tip) return setPos(null);
-    setPos(tipPosition(anchor.getBoundingClientRect(), tip.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }));
-  }, [anchor]);
+    const box = ref.current;
+    if (!tip || !box) return setPos(null);
+    const view = { width: window.innerWidth, height: window.innerHeight };
+    const anchor = tip.el.getBoundingClientRect();
+    const size = box.getBoundingClientRect();
+    setPos(tip.beside ? tipBeside(anchor, size, view, getComputedStyle(tip.el).direction === "rtl") : tipPosition(anchor, size, view));
+  }, [tip]);
 
-  const text = anchor?.textContent?.trim();
-  if (!anchor || !text) return null;
+  if (!tip) return null;
   return (
     <div ref={ref} className="overflow-tip" aria-hidden="true" dir="auto" style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}>
-      {text}
+      {tip.text}
     </div>
   );
 }

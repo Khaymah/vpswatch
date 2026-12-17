@@ -126,7 +126,7 @@ export function Header({ title, open, onMenu, onSearch }: { title: string; open:
       <button type="button" className="menu-btn" aria-label={t("nav.open")} aria-expanded={open} aria-controls="sidebar" onClick={onMenu}>
         <Icon name="menu" />
       </button>
-      <h1>{title}</h1>
+      <h1 className="topbar-title">{title}</h1>
       <ServerMenu />
       <span className="topbar-spacer" />
       <button type="button" className="search-btn edge-light" aria-label={t("header.search")} aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}>

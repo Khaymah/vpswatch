@@ -81,6 +81,8 @@ export const ar = {
   "nav.events": "الأحداث",
   "nav.primary": "التنقل الرئيسي",
   "nav.open": "فتح القائمة",
+  "nav.collapse": "طي القائمة الجانبية",
+  "nav.expand": "توسيع القائمة الجانبية",
   "nav.notFound": "الصفحة غير موجودة",
   "nav.readOnly": "لا يغيّر vpswatch شيئاً في السيرفر، وإنما يحفظ إعداداته الخاصة فقط.",
   "header.live": "مباشر",

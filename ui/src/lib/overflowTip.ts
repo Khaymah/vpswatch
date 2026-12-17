@@ -17,6 +17,22 @@ export function tipPosition(anchor: Box, tip: { width: number; height: number },
   return { left, top };
 }
 
+export function tipBeside(anchor: Box, tip: { width: number; height: number }, view: { width: number; height: number }, rtl: boolean): { left: number; top: number } {
+  const right = anchor.left + anchor.width;
+  const after = rtl ? anchor.left - TIP_GAP - tip.width : right + TIP_GAP;
+  const left = Math.min(Math.max(after, TIP_MARGIN), Math.max(TIP_MARGIN, view.width - tip.width - TIP_MARGIN));
+  const middle = anchor.top + (anchor.bottom - anchor.top) / 2 - tip.height / 2;
+  const top = Math.min(Math.max(middle, TIP_MARGIN), Math.max(TIP_MARGIN, view.height - tip.height - TIP_MARGIN));
+  return { left, top };
+}
+
+export function namedNear(target: EventTarget | null): HTMLElement | null {
+  const el = target instanceof Element ? target.closest("[data-tip]") : null;
+  if (!(el instanceof HTMLElement) || !el.dataset.tip) return null;
+  const label = el.querySelector(".label");
+  return !label || getComputedStyle(label).display === "none" ? el : null;
+}
+
 export function isClipped(el: Element): el is HTMLElement {
   if (!(el instanceof HTMLElement) || el.hasAttribute("title")) return false;
   const s = getComputedStyle(el);

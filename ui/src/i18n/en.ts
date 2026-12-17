@@ -83,6 +83,8 @@ export const en: Record<Key, string> = {
   "nav.events": "Events",
   "nav.primary": "Primary navigation",
   "nav.open": "Open navigation",
+  "nav.collapse": "Collapse sidebar",
+  "nav.expand": "Expand sidebar",
   "nav.notFound": "Page not found",
   "nav.readOnly": "vpswatch never changes this host. It only saves its own settings.",
   "header.live": "Live",
