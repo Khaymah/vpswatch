@@ -348,6 +348,7 @@ button.clist-hit:hover, .clist-row[data-selected="true"] .clist-hit { background
 .clist-empty { padding: 10px; font-size: var(--text-xs); color: var(--text-tertiary); }
 .palette-scrim { position: fixed; inset: 0; z-index: 40; background: var(--color-scrim); }
 .sheets { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.overflow-tip { position: fixed; z-index: 70; max-width: min(480px, calc(100vw - 16px)); padding: 6px 10px; border-radius: var(--radius-sm); background: var(--color-surface-raised, var(--color-surface)); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop); color: var(--text-primary); font-size: var(--text-xs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
 .sheet-scrim { position: absolute; inset: 0; background: var(--color-scrim); pointer-events: auto; overflow: hidden; overscroll-behavior: contain; }
 .sheet { --peek: 28px; position: absolute; inset-block: 0; inset-inline-end: calc(var(--peek) * var(--behind, 0)); width: min(var(--layout-sheet), 100vw); display: flex; flex-direction: column; background: var(--color-canvas); border-inline-start: 1px solid var(--border-strong); box-shadow: var(--shadow-sheet); pointer-events: auto; transition: inset-inline-end var(--duration-base) var(--ease-out), filter var(--duration-base) var(--ease-out); }
 .sheet[data-behind="1"] { --behind: 1; filter: brightness(0.62); }
