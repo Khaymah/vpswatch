@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vpswatch mockups</title>
+<style>
+@font-face { font-family: Plex; src: url(../../ui/node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: Plex; src: url(../../ui/node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-500-normal.woff2); font-weight: 500; }
+@font-face { font-family: Plex; src: url(../../ui/node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2); font-weight: 600; }
+@font-face { font-family: Pop; src: url(../../ui/node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: Pop; src: url(../../ui/node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2); font-weight: 500; }
+:root {
+  --surface: #0b0e12;
+  --secondary: #2e343d;
+  --panel: #2e343d;
+  --row: #252a32;
+  --row-hover: #343a44;
+  --border: #3a414b;
+  --fg: #f3f4f6;
+  --muted: #a9afb8;
+  --faint: #868c95;
+  --primary: #8a7cf7;
+  --primary-fg: #111111;
+  --ok: #14eb78;
+  --warn: #f49514;
+  --bad: #f28b88;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Pop, Plex, system-ui, sans-serif; background: var(--surface); color: var(--fg); font-size: 13px; width: 1366px; height: 768px; overflow: hidden; }
+.num, .ltr { font-family: Pop, monospace; direction: ltr; unicode-bidi: isolate; }
+.app { display: grid; grid-template-columns: 196px 1fr; height: 768px; }
+.side { background: var(--surface); border-inline-start: 1px solid var(--border); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 16px; padding: 4px 8px 14px; }
+.brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--secondary); display: grid; place-items: center; font-style: normal; color: var(--primary); }
+.nav { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
+.nav.on { background: var(--secondary); color: var(--fg); box-shadow: inset -3px 0 0 var(--primary); }
+.nav .n { font-size: 11px; color: var(--faint); }
+.nav.sub { padding-inline-start: 22px; font-size: 12px; }
+.side-foot { margin-top: auto; display: flex; gap: 6px; padding: 8px; color: var(--faint); font-size: 11px; justify-content: space-between; }
+.side-foot b { color: var(--muted); font-weight: 400; }
+.main { display: grid; grid-template-rows: 48px 1fr; min-width: 0; height: 768px; }
+.top { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.top h1 { font-size: 16px; font-weight: 500; }
+.srv { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 8px; background: var(--secondary); color: var(--fg); }
+.srv small { color: var(--muted); font-size: 11px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: var(--ok); }
+.dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.sp { flex: 1; }
+.search { width: 220px; height: 30px; border-radius: 8px; background: var(--secondary); color: var(--faint); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; }
+.kbd { font-size: 10px; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); position: relative; }
+.badge-n { position: absolute; top: 2px; left: 2px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--warn); color: #111; font-size: 9px; display: grid; place-items: center; }
+.content { padding: 12px; display: grid; gap: 12px; min-height: 0; overflow: hidden; }
+.panel { background: var(--panel); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.ph { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--border); flex: none; }
+.ph h2 { font-size: 13px; font-weight: 500; }
+.ph .meta { color: var(--faint); font-size: 11px; }
+.tabs { display: flex; gap: 2px; background: var(--surface); border-radius: 7px; padding: 2px; }
+.tabs span { padding: 2px 9px; border-radius: 5px; color: var(--muted); font-size: 11px; }
+.tabs span.on { background: var(--secondary); color: var(--fg); }
+.pb { padding: 6px; overflow-y: auto; min-height: 0; flex: 1; }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 7px; height: 40px; }
+.row + .row { margin-top: 2px; }
+.row:nth-child(odd) { background: var(--row); }
+.row.sel { background: var(--row-hover); box-shadow: inset -3px 0 0 var(--primary); }
+.rt { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.rt b { font-weight: 500; }
+.rm { color: var(--faint); font-size: 11px; white-space: nowrap; }
+.chip { font-size: 10px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--border); color: var(--muted); }
+.chip.x { color: var(--warn); border-color: rgba(244,149,20,.4); }
+.val { font-family: Pop; font-size: 14px; direction: ltr; unicode-bidi: isolate; }
+.kpi svg { width: 90px; height: 40px; }
+.chart { height: 150px; margin: 8px 12px 10px; position: relative; }
+.chart svg { width: 100%; height: 100%; }
+.legend { display: flex; gap: 12px; color: var(--muted); font-size: 11px; padding: 0 12px 8px; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-inline-end: 4px; vertical-align: middle; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; padding: 10px 12px; font-size: 12px; }
+.kv span { color: var(--faint); }
+.sec { padding: 10px 12px; border-top: 1px solid var(--border); }
+.sec h3 { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+.cause { display: grid; gap: 6px; }
+.step { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; font-size: 12px; line-height: 1.6; }
+.step i { width: 18px; height: 18px; border-radius: 50%; background: var(--secondary); border: 1px solid var(--border); font-style: normal; font-size: 10px; display: grid; place-items: center; color: var(--muted); }
+.cmd { font-family: monospace; direction: ltr; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; font-size: 11.5px; color: var(--fg); display: flex; justify-content: space-between; gap: 8px; }
+.cmd small { color: var(--faint); font-family: Plex; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 7px; font-size: 12px; border: 1px solid var(--border); color: var(--fg); background: none; }
+.btn.pri { background: var(--primary); color: var(--primary-fg); border: 0; font-weight: 500; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi { background: var(--panel); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 1fr 90px; align-items: center; height: 74px; }
+.kpi span { color: var(--muted); font-size: 12px; }
+.kpi b { font-family: Pop; font-size: 22px; font-weight: 500; display: block; direction: ltr; text-align: right; }
+.kpi small { color: var(--faint); font-size: 11px; }
+.status { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 10px; padding: 0 14px; height: 44px; }
+.status b { font-weight: 500; }
+.status .rm { margin-inline-start: auto; }
+.scrim { position: fixed; inset: 0; background: rgba(5,7,10,.55); }
+.sheet { position: fixed; top: 0; bottom: 0; left: 0; width: 540px; background: #232830; border-inline-start: 1px solid var(--border); display: flex; flex-direction: column; box-shadow: 20px 0 60px rgba(0,0,0,.5); }
+.sheet.back { left: 0; width: 580px; filter: brightness(.7); }
+.sheet .sh { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.sheet .sh h2 { font-size: 15px; font-weight: 500; }
+.crumb { color: var(--faint); font-size: 11px; }
+.sheet .sb { overflow-y: auto; flex: 1; }
+.mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 14px; }
+.mini div { background: var(--panel); border-radius: 8px; padding: 8px 10px; }
+.mini span { color: var(--faint); font-size: 11px; display: block; }
+.mini b { font-family: Pop; font-size: 16px; font-weight: 500; }
+.bar { height: 4px; border-radius: 2px; background: var(--surface); overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; background: var(--muted); }
+.note { color: var(--muted); font-size: 12px; line-height: 1.7; }
+.callout { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; }
+.ai { background: linear-gradient(90deg, #7ba9ec, #fdd0d8, #fe9fc1); color: #111; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><i>◉</i> vpswatch</div>
+    <div class="nav" data-nav="home">الرئيسية <span class="n">4</span></div>
+    <div class="nav">التطبيقات</div>
+    <div class="nav">الأمان</div>
+    <div class="nav">الملفات</div>
+    <div class="nav">التقرير</div>
+    <div class="nav">تفاصيل تقنية</div>
+    <div class="nav sub" data-nav="cpu">المعالج <span class="n">47</span></div>
+    <div class="nav sub">الذاكرة</div>
+    <div class="nav sub">الخدمات</div>
+    <div class="nav sub">صحة النظام</div>
+    <div class="nav sub">الأحداث</div>
+    <div class="nav">الإعدادات</div>
+    <div class="side-foot"><span>English</span><b class="num">17:56</b></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <h1 id="title">تحليل المعالج</h1>
+      <div class="srv"><span class="dot"></span><b class="ltr">main</b><small class="ltr">rc.9 · 6 vCPU · 11.7 GiB</small> ▾</div>
+      <span class="sp"></span>
+      <div class="search">بحث <span class="kbd">Ctrl K</span></div>
+      <div class="icon">🔔<span class="badge-n">4</span></div>
+      <div class="icon" title="مباشر"><span class="dot"></span></div>
+    </header>
+    <section class="content" id="content"></section>
+  </div>
+</div>
+<div id="overlay"></div>
+<script>
+const spikes = [
+  ["cron.service", "كل ساعة عند الدقيقة 17", 6, "83.2%", "آخرها 17:17 · 10 ثوانٍ"],
+  ["pm2:ExistaServer", "مرة واحدة", 1, "69.0%", "16:10 · 5 ثوانٍ"],
+  ["mysqld", "يومياً 03:00 (نسخ احتياطي)", 2, "71.4%", "أمس 03:00 · 4 دقائق"],
+  ["php-fpm: novaserver", "مع ارتفاع الطلبات", 3, "64.8%", "13:42 · 22 ثانية"],
+  ["node: NovaServer", "مرة واحدة", 1, "58.1%", "12:05 · 7 ثوانٍ"],
+  ["snapd", "مرة واحدة", 1, "52.3%", "09:40 · 3 ثوانٍ"],
+];
+function chart(h) {
+  let p = "M0," + h, x = 0;
+  for (let i = 0; i < 240; i++) { x = i * 4.6; const y = h - (h * (0.18 + 0.08 * Math.sin(i / 3) + 0.06 * Math.random())) - (i === 90 ? h * 0.55 : 0) - (i === 150 ? h * 0.45 : 0); p += " L" + x.toFixed(1) + "," + y.toFixed(1); }
+  return `<svg viewBox="0 0 1100 ${h}" preserveAspectRatio="none"><path d="${p} L${x},${h} Z" fill="rgba(138,124,247,.22)" stroke="#a9afb8" stroke-width="1"/><line x1="0" x2="1100" y1="${h * 0.2}" y2="${h * 0.2}" stroke="#3a414b" stroke-dasharray="3 4"/></svg>`;
+}
+const rows = spikes.map((s, i) => `<div class="row ${i === 0 ? "sel" : ""}"><div><div class="rt"><b class="ltr">${s[0]}</b>${s[2] > 1 ? `<span class="chip x">×${s[2]}</span>` : ""}<span class="rm">${s[1]}</span></div><div class="rm">${s[4]}</div></div><span class="val">${s[3]}</span></div>`).join("");
+const detail = `
+  <div class="ph"><h2>cron.service ×6</h2><span class="meta">نمط متكرر</span><span class="sp"></span><span class="btn">فتح التفاصيل</span></div>
+  <div class="pb" style="padding:0">
+    <div class="kv"><span>النمط</span><b>كل ساعة عند الدقيقة 17، 6 مرات اليوم</b><span>الذروة</span><b><span class="num">83.2%</span> من السيرفر كله (5 من 6 أنوية)</b><span>المدة</span><b>6 إلى 11 ثانية</b></div>
+    <div class="sec"><h3>السبب الأرجح</h3><div class="cause">
+      <div class="step"><i>1</i><span>يبدأ <b class="ltr">cron</b> مهمة كل ساعة عند الدقيقة 17.</span></div>
+      <div class="step"><i>2</i><span>المهمة تشغّل <b class="ltr">php artisan schedule:run</b> لتطبيق <b class="ltr">ExistaServer</b>.</span></div>
+      <div class="step"><i>3</i><span>تأخذ 5 أنوية لـ 10 ثوانٍ، فيبطؤ <b class="ltr">NovaServer</b> في نفس اللحظة.</span></div>
+    </div></div>
+    <div class="sec"><h3>الحل المقترح</h3><p class="note">وزّع المهمة على دقائق مختلفة، أو شغّلها بأولوية أقل حتى لا تزاحم التطبيقات.</p>
+      <div class="cmd" style="margin-top:6px"><span>nice -n 10 php artisan schedule:run</span><small>نسخ</small></div></div>
+  </div>`;
+function cpu(sheet) {
+  document.getElementById("title").textContent = "تحليل المعالج";
+  document.querySelector('[data-nav="cpu"]').classList.add("on");
+  const c = document.getElementById("content");
+  c.style.gridTemplateRows = "236px 1fr";
+  c.innerHTML = `
+    <div class="panel"><div class="ph"><h2>المعالج</h2><span class="meta">النشاط <b class="num">22.5%</b> · مشغول 21.9% · انتظار القرص 0.6%</span><span class="sp"></span><div class="tabs"><span class="on">ساعة</span><span>6 ساعات</span><span>يوم</span><span>أسبوع</span></div></div>
+      <div class="chart">${chart(150)}</div>
+      <div class="legend"><span><i style="background:#a9afb8"></i>مشغول</span><span><i style="background:#f49514"></i>انتظار القرص</span><span><i style="background:#f28b88"></i>ارتفاع</span></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0">
+      <div class="panel"><div class="ph"><h2>الارتفاعات</h2><span class="meta">47 اليوم في 6 مصادر</span><span class="sp"></span><div class="tabs"><span class="on">مجمّعة</span><span>بالترتيب</span></div></div><div class="pb">${rows}${rows}</div></div>
+      <div class="panel">${detail}</div>
+    </div>`;
+  if (sheet) stack();
+}
+function home() {
+  document.getElementById("title").textContent = "الرئيسية";
+  document.querySelector('[data-nav="home"]').classList.add("on");
+  const c = document.getElementById("content");
+  c.style.gridTemplateRows = "44px 74px 1fr";
+  const ins = [
+    ["bad", "cron.service يرفع المعالج كل ساعة", "يبطئ NovaServer عند الدقيقة 17"],
+    ["warn", "القرص <span class=ltr>/opt/claude-code</span> ممتلئ <span class=num>92.7%</span>", "يمتلئ خلال 9 أيام بهذا المعدل"],
+    ["warn", "ExistaServer يستهلك ذاكرة متزايدة", "<span class=num>+38 MiB</span> في 6 ساعات"],
+    ["warn", "شهادة novaserver.com تنتهي بعد 12 يوماً", "التجديد التلقائي لم يعمل أمس"],
+  ].map((x, i) => `<div class="row ${i === 0 ? "sel" : ""}"><div><div class="rt"><span class="dot ${x[0]}"></span><b>${x[1]}</b></div><div class="rm">${x[2]}</div></div><span class="rm">‹</span></div>`).join("");
+  const top = [["ExistaServer", "1.2 GiB", 70], ["NovaServer", "860 MiB", 50], ["mysqld", "640 MiB", 38], ["php-fpm", "410 MiB", 24], ["redis", "120 MiB", 8], ["nginx", "48 MiB", 3]].map(x => `<div class="row"><div><div class="rt"><b class="ltr">${x[0]}</b></div><div class="bar"><i style="width:${x[2]}%"></i></div></div><span class="val">${x[1]}</span></div>`).join("");
+  c.innerHTML = `
+    <div class="status"><span class="dot warn"></span><b>السيرفر يعمل، و4 أمور تحتاج انتباهك</b><span class="rm">أكمل إعداد vpswatch (5 أسئلة) ›</span></div>
+    <div class="kpis">
+      <div class="kpi"><div><span>المعالج</span><b>22.5%</b><small>من 6 أنوية</small></div>${chart(40)}</div>
+      <div class="kpi"><div><span>الذاكرة الفعلية</span><b>3.4 GiB</b><small>من 11.7 GiB</small></div>${chart(40)}</div>
+      <div class="kpi"><div><span>القرص</span><b>92.7%</b><small style="color:var(--warn)" class="ltr">/opt/claude-code</small></div>${chart(40)}</div>
+      <div class="kpi"><div><span>الحمل</span><b>0.84</b><small>لكل نواة 0.14</small></div>${chart(40)}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.15fr 1fr 0.85fr;gap:12px;min-height:0">
+      <div class="panel"><div class="ph"><h2>يحتاج انتباهك</h2><span class="meta">4</span></div><div class="pb">${ins}</div></div>
+      <div class="panel"><div class="ph"><h2>المعالج، آخر ساعة</h2><span class="sp"></span><div class="tabs"><span class="on">ساعة</span><span>يوم</span></div></div><div class="chart" style="height:100%;margin:10px">${chart(300)}</div></div>
+      <div class="panel"><div class="ph"><h2>الأكثر استهلاكاً</h2><span class="sp"></span><div class="tabs"><span class="on">ذاكرة</span><span>معالج</span></div></div><div class="pb">${top}</div></div>
+    </div>`;
+}
+function stack() {
+  document.getElementById("overlay").innerHTML = `
+    <div class="scrim"></div>
+    <aside class="sheet back"><div class="sh"><h2 class="ltr">cron.service ×6</h2></div><div class="sb">${detail}</div></aside>
+    <aside class="sheet">
+      <div class="sh"><span class="btn">‹ رجوع</span><div><div class="crumb">الارتفاعات › cron.service ›</div><h2 class="ltr">ExistaServer</h2></div><span class="sp"></span><span class="btn">فتح كصفحة</span><span class="btn">✕</span></div>
+      <div class="sb">
+        <div class="mini"><div><span>المعالج الآن</span><b class="num">3.1%</b></div><div><span>الذاكرة</span><b class="num">1.2 GiB</b></div><div><span>الحالة</span><b style="font-family:Plex;font-size:14px"><span class="dot"></span> يعمل</b></div></div>
+        <div class="sec"><h3>ما يحتاج انتباهك</h3>
+          <div class="row sel"><div><div class="rt"><span class="dot bad"></span><b>مهمة cron كل ساعة تأخذ 5 أنوية</b></div><div class="rm">schedule:run · 6 مرات اليوم</div></div><span class="rm">‹</span></div>
+          <div class="row"><div><div class="rt"><span class="dot warn"></span><b>الذاكرة تزيد ببطء</b></div><div class="rm"><span class="num">+38 MiB</span> في 6 ساعات</div></div><span class="rm">‹</span></div></div>
+        <div class="sec"><h3>المعالج، آخر 6 ساعات</h3><div class="chart" style="height:90px;margin:0">${chart(90)}</div></div>
+        <div class="sec"><h3>العمليات</h3>
+          <div class="row"><div class="rt"><b class="ltr">node dist/main.js</b><span class="rm">pm2 · PORT 3001</span></div><span class="val">860 MiB</span></div>
+          <div class="row"><div class="rt"><b class="ltr">php artisan queue:work</b></div><span class="val">340 MiB</span></div></div>
+        <div class="sec"><div class="callout note"><b>اسأل الـ AI</b> عن هذا التطبيق: يفحص البيانات ويقترح حلاً، ولا ينفّذ شيئاً إلا بموافقتك.<div style="margin-top:8px"><span class="btn ai">اسأل عن ExistaServer</span></div></div></div>
+      </div>
+    </aside>`;
+}
+const v = new URLSearchParams(location.search).get("v") || "cpu";
+if (v === "home") home(); else cpu(v === "stack");
+</script>
+</body>
+</html>

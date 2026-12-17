@@ -46,6 +46,7 @@
 - [ ] ‏palette ‏60-30-10 بـ skill ‏`color-palette`، ومعاها فحص التباين.
 - [ ] صور قبل وبعد (mockups بـ mock data) لصفحة المعالج والرئيسية والـ Top Bar.
   - **التحقق:** موافقة الـ owner على الـ spec والصور قبل أي كود.
+  - اتكتب: `Plan/UX/spec.md`، و `before-*.png` (اتقاست على الـ stack الحقيقي)، و `after-cpu.png` و `after-home.png` و `after-stack.png` (من `mockups.html`)، و `palette-preview.png`. مستني موافقة الـ owner.
 
 ### 1. الأساسات
 - [ ] ‏`SheetStack`: مكوّن واحد للـ sheets فوق بعض، مربوط بالـ URL، وفيه focus trap و `Esc` و RTL. ‏`ServiceDrawer` الحالي بيتنقل عليه.
