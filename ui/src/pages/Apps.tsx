@@ -3,6 +3,7 @@ import { Async } from "../components/Async";
 import { Ltr } from "../components/Ltr";
 import { Track } from "../components/Parts";
 import { Panel } from "../components/Card";
+import { FilterSeg } from "../components/FilterSeg";
 import { Icon } from "../components/Icon";
 import { useSheets } from "../lib/sheets";
 import { useApps, useSettingsView } from "../lib/hooks";
@@ -94,29 +95,21 @@ export function Apps() {
 
   return (
     <div className="page-fit apps">
-      <div className="apps-bar">
+      <div className="filter-bar">
         <input className="search" type="search" placeholder={t("apps.search")} aria-label={t("apps.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="seg" role="group" aria-label={t("apps.filter")}>
-          {FILTERS.map((f) => {
-            const n = all.filter((a) => matchesFilter(a, f)).length;
-            return (
-              <button key={f} type="button" className="seg-btn" data-empty={n === 0} aria-pressed={f === filter} onClick={() => setFilter(f)}>
-                {t(`apps.f.${f}` as Key)} <span className="num">{count(n)}</span>
-              </button>
-            );
-          })}
-        </div>
+        <FilterSeg
+          label={t("apps.filter")}
+          options={FILTERS.map((f) => ({ key: f, label: t(`apps.f.${f}` as Key), n: all.filter((a) => matchesFilter(a, f)).length }))}
+          value={filter}
+          onChange={(k) => setFilter(k as Filter)}
+        />
         {projectList.length > 0 && (
-          <div className="seg" role="group" aria-label={t("apps.projectFilter")}>
-            <button type="button" className="seg-btn" aria-pressed={activeProject === null} onClick={() => setProject(null)}>
-              {t("apps.allProjects")}
-            </button>
-            {projectList.map((p) => (
-              <button key={p.name} type="button" className="seg-btn" aria-pressed={activeProject === p.name} onClick={() => setProject(p.name)}>
-                <span dir="auto">{p.name}</span> <span className="num">{count((p.apps ?? []).length)}</span>
-              </button>
-            ))}
-          </div>
+          <FilterSeg
+            label={t("apps.projectFilter")}
+            options={[{ key: "", label: t("apps.allProjects") }, ...projectList.map((p) => ({ key: p.name, label: <span dir="auto">{p.name}</span>, n: (p.apps ?? []).length }))]}
+            value={activeProject ?? ""}
+            onChange={(k) => setProject(k === "" ? null : k)}
+          />
         )}
       </div>
       <Panel title={t("nav.apps")} icon="services" sub={t("apps.intro")}>
