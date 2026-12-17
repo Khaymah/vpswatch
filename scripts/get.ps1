@@ -48,7 +48,21 @@ try {
     Expand-Archive -Path "$Tmp\$Name.zip" -DestinationPath $Tmp -Force
     $Dir = Join-Path $env:LOCALAPPDATA 'vpswatch'
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
-    Copy-Item "$Tmp\$Name\vpswatch.exe" (Join-Path $Dir 'vpswatch.exe') -Force
+    $Exe = Join-Path $Dir 'vpswatch.exe'
+    $Old = $null
+    Get-ChildItem $Dir -Filter 'vpswatch.exe.*.old' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    if (Test-Path $Exe) {
+        Remove-Item "$Exe.old" -Force -ErrorAction SilentlyContinue
+        $Old = if (Test-Path "$Exe.old") { "$Exe.$([guid]::NewGuid().ToString('N')).old" } else { "$Exe.old" }
+        Move-Item $Exe $Old -Force
+    }
+    try {
+        Copy-Item "$Tmp\$Name\vpswatch.exe" $Exe -Force
+    } catch {
+        if ($Old) { Move-Item $Old $Exe -Force -ErrorAction SilentlyContinue }
+        throw
+    }
+    if ($Old) { Remove-Item $Old -Force -ErrorAction SilentlyContinue }
     Write-Host "Installed $Dir\vpswatch.exe"
 
     $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
