@@ -76,7 +76,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   let lastGroup = "";
   return (
     <>
-      <div className="drawer-scrim" onClick={onClose} />
+      <div className="palette-scrim" onClick={onClose} />
       <div className="palette" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t("header.search")} onKeyDown={onKey}>
         <div className="palette-input">
           <Icon name="search" size={18} />

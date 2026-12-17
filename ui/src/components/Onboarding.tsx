@@ -184,7 +184,7 @@ function Panel({ view }: { view: SettingsView }) {
           <p className="set-help">{t("onb.bannerHelp")}</p>
         </div>
         <div className="btn-row">
-          <button type="button" className="btn btn-aurora" onClick={() => setOpen(true)}>
+          <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
             {n === 0 ? t("onb.start") : t("onb.resume")}
           </button>
           <button type="button" className="btn btn-ghost edge-light" onClick={() => setClosed(true)}>
@@ -251,7 +251,7 @@ function Panel({ view }: { view: SettingsView }) {
         )}
       </div>
       <div className="btn-row">
-        <button type="button" className="btn btn-aurora" disabled={w.busy} onClick={() => void advance()}>
+        <button type="button" className="btn btn-primary" disabled={w.busy} onClick={() => void advance()}>
           {w.busy ? t("common.saving") : last ? t("onb.finish") : step === "found" ? t("onb.confirm") : t("onb.next")}
         </button>
         {n > 0 && (

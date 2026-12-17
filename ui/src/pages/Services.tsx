@@ -2,10 +2,9 @@ import { t, type Key } from "../i18n";
 import { Ltr } from "../components/Ltr";
 import { useMemo, useState } from "react";
 import { Async } from "../components/Async";
-import { Card } from "../components/Card";
+import { Panel } from "../components/Card";
 import { KindTag, UsageBadge, VerdictBadge, VERDICT_RANK } from "../components/Parts";
-import { ServiceDrawer } from "../components/ServiceDrawer";
-import { useNav, useSearchParam } from "../lib/router";
+import { useSheets } from "../lib/sheets";
 import { useServices, useStatus } from "../lib/hooks";
 import { bytes, pct } from "../lib/format";
 import type { ServiceReport, Usage, Verdict } from "../lib/types";
@@ -79,8 +78,7 @@ function ServiceTable({ rows, selected, onSelect }: { rows: ServiceReport[]; sel
 export function Services() {
   const services = useServices();
   const status = useStatus();
-  const { navigate } = useNav();
-  const key = useSearchParam("key");
+  const { stack, open } = useSheets();
   const [query, setQuery] = useState("");
   const [usage, setUsage] = useState<Usage | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -97,9 +95,8 @@ export function Services() {
       .sort((a, b) => VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict] || b.cpu_pct - a.cpu_pct);
   }, [all, query, usage, verdict]);
 
-  const selected = key ? all.find((s) => s.group_key === key) : undefined;
-  const select = (k: string) => navigate(`/services?key=${encodeURIComponent(k)}`, { replace: true });
-  const close = () => navigate("/services", { replace: true });
+  const selected = [...stack].reverse().find((s) => s.kind === "service")?.id ?? null;
+  const select = (k: string) => open("service", k);
 
   return (
     <>
@@ -117,7 +114,7 @@ export function Services() {
         <Chips label={t("svc.usage")} options={USAGES} value={usage} onChange={setUsage} labelOf={(o) => t(`usage.${o}` as Key)} />
         <Chips label={t("svc.verdict")} options={VERDICTS} value={verdict} onChange={setVerdict} labelOf={(o) => t(`verdict.${o}` as Key)} />
       </div>
-      <Card title={t("svc.title")} icon="services" sub={all.length > 0 ? t("tech.ofN", { a: rows.length, b: all.length }) : undefined}>
+      <Panel title={t("svc.title")} icon="services" sub={all.length > 0 ? t("tech.ofN", { a: rows.length, b: all.length }) : undefined}>
         <Async state={services} isEmpty={(l) => l.length === 0} emptyTitle={t("svc.empty")} emptyHint={hasStore === false ? t("svc.emptyOff") : t("svc.emptyHint")} skeletonHeight={320}>
           {() =>
             rows.length === 0 ? (
@@ -126,12 +123,11 @@ export function Services() {
                 <span>{t("svc.noMatchHint")}</span>
               </div>
             ) : (
-              <ServiceTable rows={rows} selected={selected?.group_key ?? null} onSelect={select} />
+              <ServiceTable rows={rows} selected={selected} onSelect={select} />
             )
           }
         </Async>
-      </Card>
-      {selected && <ServiceDrawer key={selected.group_key} svc={selected} hasStore={hasStore} onClose={close} />}
+      </Panel>
     </>
   );
 }

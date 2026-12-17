@@ -12,13 +12,14 @@ interface CardProps {
   className?: string;
   id?: string;
   accent?: Accent;
+  panel?: boolean;
 }
 
 type Accent = "blue" | "violet" | "amber" | "coral" | "green";
 
-export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id, accent }: CardProps) {
+export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id, accent, panel }: CardProps) {
   return (
-    <section id={id} className={`surface-card card ${className ?? ""}`} data-tint={accent}>
+    <section id={id} className={`surface-card card ${panel ? "is-panel" : ""} ${className ?? ""}`} data-tint={accent}>
       <header className="card-head">
         {icon && (
           <span className="icon-well">
@@ -35,9 +36,13 @@ export function Card({ title, icon, linkTo, linkLabel, sub, children, className,
           </Link>
         )}
       </header>
-      {children}
+      {panel ? <div className="card-body">{children}</div> : children}
     </section>
   );
+}
+
+export function Panel(props: Omit<CardProps, "panel">) {
+  return <Card {...props} panel />;
 }
 
 interface KpiProps {

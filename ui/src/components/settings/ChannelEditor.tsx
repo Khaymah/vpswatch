@@ -142,7 +142,7 @@ export function ChannelEditor({ view, initial, onClose, onSaved }: Props) {
         </div>
       </details>
       <div className="btn-row">
-        <button type="submit" className="btn btn-aurora" disabled={w.busy}>
+        <button type="submit" className="btn btn-primary" disabled={w.busy}>
           {w.busy ? t("common.saving") : t("common.save")}
         </button>
         <button type="button" className="btn btn-ghost edge-light" onClick={onClose}>
