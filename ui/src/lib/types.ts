@@ -258,6 +258,17 @@ export interface AgentStatus {
   interval_ns: number;
   baseline_cpu_pct: number;
   has_store: boolean;
+  update?: UpdateState;
+}
+
+export interface UpdateState {
+  checked_at: string;
+  current?: string;
+  latest?: string;
+  installed?: string;
+  channel?: string;
+  error?: string;
+  failed?: string;
 }
 
 export interface GroupMem {

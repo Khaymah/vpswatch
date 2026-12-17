@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/user"
+	"path/filepath"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/config"
@@ -12,6 +13,7 @@ import (
 	"github.com/Khaymah/vpswatch/internal/model"
 	"github.com/Khaymah/vpswatch/internal/redact"
 	"github.com/Khaymah/vpswatch/internal/store"
+	"github.com/Khaymah/vpswatch/internal/update"
 )
 
 var lookupGroup = user.LookupGroup
@@ -63,6 +65,7 @@ type agentStatus struct {
 	Kernel      string        `json:"kernel"`
 	BootTime    time.Time     `json:"boot_time"`
 	Panel       string        `json:"panel"`
+	Update      *update.State `json:"update,omitempty"`
 }
 
 func decode(raw json.RawMessage, dst any) error {
@@ -266,6 +269,11 @@ func (a *agent) status() agentStatus {
 		Panel:       a.layout.Panel,
 	}
 	st.Hostname, st.OSName, st.Kernel = a.identity()
+	if a.cfg.Agent.StateDir != "" {
+		if u, ok := update.ReadState(filepath.Join(a.cfg.Agent.StateDir, "update.json")); ok {
+			st.Update = &u
+		}
+	}
 	self := int32(os.Getpid())
 	for _, p := range snap.Procs {
 		if p.Key.PID == self {

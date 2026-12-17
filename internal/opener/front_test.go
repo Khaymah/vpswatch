@@ -229,3 +229,46 @@ func TestFront_LaunchTokenGrantsTheCookieOnlyWithinItsLifetime(t *testing.T) {
 		t.Errorf("cookie name %q is not scoped to the port", h.f.cookie)
 	}
 }
+
+func TestFront_CLIUpdateNeedsTheWriteGuardsAndReportsTheInstalledVersion(t *testing.T) {
+	a := newUpstream(t, "from a")
+	h := newHarness(t, nil, a.session("tok-a"))
+	calls := 0
+	h.f.o.CLI = &CLI{
+		Status: func() CLIStatus { return CLIStatus{Version: "v0.5.0-rc.8", Latest: "v0.5.0-rc.9"} },
+		Update: func(context.Context) (CLIStatus, error) {
+			calls++
+			return CLIStatus{Version: "v0.5.0-rc.8", Latest: "v0.5.0-rc.9", Installed: "v0.5.0-rc.9"}, nil
+		},
+	}
+	if res := h.do(t, http.MethodGet, "/__opener/cli", "", nil); res.StatusCode != http.StatusForbidden {
+		t.Errorf("cli without cookie: %d", res.StatusCode)
+	}
+	h.do(t, http.MethodGet, "/?t=tok-a", "", nil)
+	<-a.hosts
+
+	var st CLIStatus
+	res := h.do(t, http.MethodGet, "/__opener/cli", "", nil)
+	if err := json.NewDecoder(res.Body).Decode(&st); err != nil || st.Latest != "v0.5.0-rc.9" {
+		t.Fatalf("cli %d %+v %v", res.StatusCode, st, err)
+	}
+	if res := h.do(t, http.MethodGet, "/__opener/servers", "", nil); res.StatusCode != http.StatusNotFound {
+		t.Errorf("servers with no saved servers: %d", res.StatusCode)
+	}
+	if res := h.do(t, http.MethodPost, "/__opener/update", "", func(r *http.Request) { r.Header.Set("Origin", "http://evil.example") }); res.StatusCode != http.StatusForbidden {
+		t.Errorf("update from another origin: %d", res.StatusCode)
+	}
+	if res := h.do(t, http.MethodGet, "/__opener/update", "", switchReq(h)); res.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("update by GET: %d", res.StatusCode)
+	}
+	if calls != 0 {
+		t.Fatalf("guarded requests ran the update %d times", calls)
+	}
+	res = h.do(t, http.MethodPost, "/__opener/update", "", switchReq(h))
+	var out struct {
+		Status CLIStatus `json:"status"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil || res.StatusCode != http.StatusOK || out.Status.Installed != "v0.5.0-rc.9" || calls != 1 {
+		t.Errorf("update %d %+v %v calls %d", res.StatusCode, out, err, calls)
+	}
+}

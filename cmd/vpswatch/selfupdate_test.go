@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Khaymah/vpswatch/internal/update"
 )
 
 func TestCLIUpdateBlocked_WindowsOnlyUnderLocalAppData(t *testing.T) {
@@ -65,7 +67,7 @@ func TestCLIUpdateState_RoundTrips(t *testing.T) {
 		t.Fatalf("missing file gave %+v", st)
 	}
 	at := time.Date(2026, 12, 16, 18, 0, 0, 0, time.UTC)
-	want := cliUpdateState{CheckedAt: at, Latest: "v0.5.0-rc.7", Error: "boom"}
+	want := update.State{CheckedAt: at, Latest: "v0.5.0-rc.7", Error: "boom"}
 	if err := saveCLIState(path, want); err != nil {
 		t.Fatal(err)
 	}

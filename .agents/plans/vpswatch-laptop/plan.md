@@ -53,6 +53,11 @@ Status: in progress. الـ owner قال "نفّذ الخطة كلها بالت�
 ### 5. Docs
 - [ ] الـ README (قسم Windows)، و `docs/ARCHITECTURE.md` (السطر 245 قديم، وكمان الـ cosign في مقابل ssh-sig)، وسجل اليوم في `Plan/Progress/`.
 
+### 6. النسخ والتحديث في الـ Dashboard (طلب الـ owner في 2026-12-17)
+- [ ] مرحلة أ (rc.9): chip في الـ header فيه نسخة السيرفر ونسخة اللابتوب، وتنبيه لو فيه تحديث (من `update.json` على الناحيتين)، وزرار «تحقّق/حدّث» للابتوب عن طريق `POST /__opener/update`.
+  - اتنفّذ في `feat/update-visibility`: الـ tests عدّت، وفيه screenshot بـ mock data. هيتعلّم بعد ما rc.9 يتجرّب على Windows والسيرفر.
+- [ ] مرحلة ب: زرار تحديث السيرفر (ADR-0009، Proposed). التنفيذ بعد موافقة الـ owner.
+
 ## برا الـ scope
 - Desktop app أو tray icon (قرار الـ owner).
 - auto-update لحزم `.deb` و `.rpm`: ثغرة معروفة، ومحتاجة قرار منفصل.

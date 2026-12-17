@@ -19,6 +19,20 @@ const (
 	grantTTL   = 60 * time.Second
 )
 
+type CLIStatus struct {
+	Version   string    `json:"version"`
+	Latest    string    `json:"latest,omitempty"`
+	Installed string    `json:"installed,omitempty"`
+	CheckedAt time.Time `json:"checked_at"`
+	Error     string    `json:"error,omitempty"`
+	Blocked   string    `json:"blocked,omitempty"`
+}
+
+type CLI struct {
+	Status func() CLIStatus
+	Update func(context.Context) (CLIStatus, error)
+}
+
 type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
 type session struct {
@@ -68,6 +82,7 @@ type front struct {
 	cur     *session
 	name    string
 	busy    bool
+	upd     bool
 	pending map[string]time.Time
 	live    map[*session]bool
 	work    sync.WaitGroup
@@ -163,7 +178,7 @@ type serversView struct {
 }
 
 func (f *front) serveOpener(w http.ResponseWriter, r *http.Request) {
-	if len(f.o.Servers) == 0 {
+	if len(f.o.Servers) == 0 && f.o.CLI == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -173,7 +188,27 @@ func (f *front) serveOpener(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case openerPath + "cli":
+		if f.o.CLI == nil {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method"})
+			return
+		}
+		writeJSON(w, http.StatusOK, f.o.CLI.Status())
+	case openerPath + "update":
+		if f.o.CLI == nil {
+			http.NotFound(w, r)
+			return
+		}
+		f.serveUpdate(w, r)
 	case openerPath + "servers":
+		if len(f.o.Servers) == 0 {
+			http.NotFound(w, r)
+			return
+		}
 		if r.Method != http.MethodGet {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method"})
 			return
@@ -186,19 +221,60 @@ func (f *front) serveOpener(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, v)
 	case openerPath + "switch":
+		if len(f.o.Servers) == 0 {
+			http.NotFound(w, r)
+			return
+		}
 		f.serveSwitch(w, r)
 	default:
 		http.NotFound(w, r)
 	}
 }
 
-func (f *front) serveSwitch(w http.ResponseWriter, r *http.Request) {
+func (f *front) writeAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method"})
-		return
+		return false
 	}
 	if r.Header.Get("Origin") != f.origin || r.Header.Get("X-Vpswatch-Write") != "1" {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
+		return false
+	}
+	return true
+}
+
+func (f *front) serveUpdate(w http.ResponseWriter, r *http.Request) {
+	if !f.writeAllowed(w, r) {
+		return
+	}
+	f.mu.Lock()
+	if f.upd {
+		f.mu.Unlock()
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "update in progress"})
+		return
+	}
+	f.upd = true
+	f.work.Add(1)
+	f.mu.Unlock()
+	defer func() {
+		f.mu.Lock()
+		f.upd = false
+		f.mu.Unlock()
+		f.work.Done()
+	}()
+	st, err := f.o.CLI.Update(f.ctx)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "status": st})
+		return
+	}
+	if st.Installed != "" && st.Installed != st.Version {
+		_, _ = fmt.Fprintf(f.o.Out, "vpswatch updated to %s (takes effect next launch)\n", st.Installed)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": st})
+}
+
+func (f *front) serveSwitch(w http.ResponseWriter, r *http.Request) {
+	if !f.writeAllowed(w, r) {
 		return
 	}
 	var in struct {

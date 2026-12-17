@@ -32,7 +32,7 @@ func cmdOpen(ctx context.Context, args []string) error {
 	if len(rest) > 0 && rest[0] == "--" {
 		rest = rest[1:]
 	}
-	opts := opener.Options{SSH: *sshBin, SSHArgs: rest, RemoteCmd: *remoteCmd, RemoteSocket: *socket, Stdio: *stdio, NoBrowser: *noBrowser}
+	opts := opener.Options{SSH: *sshBin, SSHArgs: rest, RemoteCmd: *remoteCmd, RemoteSocket: *socket, Stdio: *stdio, NoBrowser: *noBrowser, CLI: openerCLI()}
 	if book, s, ok := savedServer(target); ok {
 		opts.Name = s.Name
 		opts.Target = s.Target()
@@ -71,7 +71,7 @@ func switchable(book profile.Book, extra []string, stdio bool) []opener.Server {
 
 func openServer(ctx context.Context, s profile.Server, extra []string, noBrowser bool) error {
 	stdio := runtime.GOOS == "windows"
-	opts := opener.Options{Name: s.Name, Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: s.Stdio || stdio, NoBrowser: noBrowser}
+	opts := opener.Options{Name: s.Name, Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: s.Stdio || stdio, NoBrowser: noBrowser, CLI: openerCLI()}
 	if book, _, ok := savedServer(s.Name); ok {
 		opts.Servers = switchable(book, extra, stdio)
 	}

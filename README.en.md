@@ -353,7 +353,7 @@ or install with `--no-auto-update`. Channels: `auto` (from the installed version
 
 Auto-update skips `.deb`/`.rpm` installs (use apt or dnf), Docker (`docker compose pull && docker compose up -d`) and development builds.
 
-**On the laptop:** `vpswatch` (or `vpswatch open`) looks for a newer release in the background at most once a day, verifies its signature and installs it for the next launch. This applies when you installed with `get.ps1` or `get.sh` without sudo. `vpswatch update` tells you whether one is available and `vpswatch update --apply` installs it now. To turn it off, set `"auto_update": false` in `servers.json`.
+**On the laptop:** `vpswatch` (or `vpswatch open`) looks for a newer release in the background at most once a day, verifies its signature and installs it for the next launch. This applies when you installed with `get.ps1` or `get.sh` without sudo. `vpswatch update` tells you whether one is available and `vpswatch update --apply` installs it now. To turn it off, set `"auto_update": false` in `servers.json`. The dashboard header shows the server and laptop versions, and updates the laptop with one click. If your laptop runs a release older than rc.7, reinstall once with `get.ps1` or `get.sh`; self-update starts at rc.7.
 
 ## Verifying releases
 
