@@ -113,6 +113,7 @@ a.nav-item:hover { color: var(--text-primary); background: var(--color-surface-i
 :is(.card.is-panel, .fill-row > .card) > .card-head > .card-link { grid-area: link; justify-self: end; }
 :is(.card.is-panel, .fill-row > .card) > .card-head > .seg { grid-area: act; justify-self: end; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; overscroll-behavior-x: contain; }
 :is(.card.is-panel, .fill-row > .card) > .card-head > .seg > .seg-btn { flex: none; }
+.seg[data-dragging], .seg[data-dragging] .seg-btn { cursor: grabbing; user-select: none; }
 .card-link { font-size: var(--text-2xs); color: var(--text-tertiary); display: inline-flex; align-items: center; gap: 4px; }
 .card-link:hover { color: var(--text-primary); }
 .card-sub { font-size: var(--text-xs); color: var(--text-tertiary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

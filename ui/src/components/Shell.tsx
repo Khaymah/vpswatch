@@ -4,6 +4,7 @@ import { Icon } from "./Icon";
 import { Palette } from "./Palette";
 import { SheetStack } from "./SheetStack";
 import { OverflowTip } from "./OverflowTip";
+import { DragScroll } from "./DragScroll";
 import { Link, useNav } from "../lib/router";
 import { NAV, NAV_MAIN, NAV_TECH, isTech, normalize } from "../lib/nav";
 import { getLang, setLang, t, useLang } from "../i18n";
@@ -161,6 +162,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <SheetStack />
       <OverflowTip />
+      <DragScroll />
     </div>
   );
 }
