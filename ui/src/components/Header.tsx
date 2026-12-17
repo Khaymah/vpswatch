@@ -3,6 +3,7 @@ import { Bell } from "./Bell";
 import { Icon } from "./Icon";
 import { Ltr } from "./Ltr";
 import { useLive, useStatus } from "../lib/hooks";
+import { fetchServers, switchServer, type OpenerServers } from "../lib/opener";
 import { dataOf } from "../lib/feed";
 import { bytes, clock, dateOnly, isZeroTime, relative, uptime } from "../lib/format";
 import { getLang, setLang, t, useLang } from "../i18n";
@@ -50,6 +51,47 @@ function Identity() {
   );
 }
 
+function ServerSwitch() {
+  const [list, setList] = useState<OpenerServers | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    void fetchServers().then((v) => {
+      if (live) setList(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!list || list.servers.length < 2) return null;
+  const pick = async (name: string) => {
+    if (name === list.current) return;
+    setBusy(name);
+    setError("");
+    const r = await switchServer(name);
+    if (r.kind === "ok") {
+      window.location.assign(r.url);
+      return;
+    }
+    setBusy("");
+    setError(t(r.kind === "busy" ? "header.switchBusy" : "header.switchFailed", { name }));
+  };
+  return (
+    <span className="server-switch">
+      <select className="input" aria-label={t("header.switchServer")} value={busy || list.current} disabled={busy !== ""} onChange={(e) => void pick(e.target.value)}>
+        {list.servers.map((s) => (
+          <option key={s.name} value={s.name}>
+            {s.name === list.current ? t("header.currentServer", { name: s.name }) : s.name}
+          </option>
+        ))}
+      </select>
+      {busy && <span className="server-switch-note" role="status">{t("header.switching", { name: busy })}</span>}
+      {error && <span className="server-switch-note bad" role="alert">{error}</span>}
+    </span>
+  );
+}
+
 function Specs() {
   const live = dataOf(useLive());
   if (!live || live.host.cpu_count === 0) return null;
@@ -79,6 +121,7 @@ export function Header({ title, open, onMenu, onSearch }: { title: string; open:
       </button>
       <h1>{title}</h1>
       <Identity />
+      <ServerSwitch />
       <span className="topbar-spacer" />
       <Specs />
       <Clock />

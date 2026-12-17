@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
@@ -29,6 +30,8 @@ type Options struct {
 	Stdio        bool
 	NoBrowser    bool
 	Out          io.Writer
+	Name         string
+	Servers      []Server
 }
 
 func (o *Options) defaults() {
@@ -46,83 +49,34 @@ func (o *Options) defaults() {
 	}
 }
 
+type Server struct {
+	Name    string
+	Target  string
+	SSHArgs []string
+	Stdio   bool
+}
+
 func Open(ctx context.Context, o Options) error {
 	o.defaults()
 	if o.Target == "" || strings.HasPrefix(o.Target, "-") {
 		return fmt.Errorf("opener: %q is not a server (expected user@host)", o.Target)
 	}
-	port, err := freePort()
-	if err != nil {
-		return err
-	}
-	if !o.Stdio {
-		err := openTunnel(ctx, o, port)
-		if !errors.Is(err, ErrNoToken) && !errors.Is(err, ErrForwardFailed) {
-			return err
-		}
-		_, _ = fmt.Fprintln(o.Out, "unix socket forwarding failed, falling back to stdio bridge")
-	}
-	return openStdio(ctx, o, port)
-}
-
-func TunnelArgs(o Options, port int) []string {
-	args := append([]string{}, o.SSHArgs...)
-	args = append(args, "-T", "-o", "ExitOnForwardFailure=yes", "-L", fmt.Sprintf("127.0.0.1:%d:%s", port, o.RemoteSocket), "--", o.Target)
-	return append(args, launchCmd(o, port)...)
-}
-
-func launchCmd(o Options, port int) []string {
-	return []string{o.RemoteCmd, "launch", "--port", strconv.Itoa(port)}
-}
-
-func openTunnel(ctx context.Context, o Options, port int) error {
-	cmd := exec.CommandContext(ctx, o.SSH, TunnelArgs(o, port)...)
-	return runLaunch(ctx, o, port, cmd, nil, true)
-}
-
-func openStdio(ctx context.Context, o Options, port int) error {
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("opener: listen: %w", err)
 	}
 	defer func() { _ = ln.Close() }()
-	args := append(append([]string{}, o.SSHArgs...), "-T", "--", o.Target)
-	cmd := exec.CommandContext(ctx, o.SSH, append(args, launchCmd(o, port)...)...)
-	return runLaunch(ctx, o, port, cmd, func() { go acceptBridges(ctx, o, ln) }, false)
-}
-
-func runLaunch(ctx context.Context, o Options, port int, cmd *exec.Cmd, onToken func(), probe bool) error {
-	stdin, err := cmd.StdinPipe()
+	port := ln.Addr().(*net.TCPAddr).Port
+	s, err := startSession(ctx, o, port)
 	if err != nil {
-		return fmt.Errorf("opener: %w", err)
-	}
-	defer func() { _ = stdin.Close() }()
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return fmt.Errorf("opener: %w", err)
-	}
-	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("opener: start ssh: %w", err)
-	}
-	token, err := ReadToken(stdout, 60*time.Second)
-	if err != nil {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
 		return err
 	}
-	if probe {
-		if err := ProbeTunnel(port, 10*time.Second); err != nil {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-			return fmt.Errorf("%w: %w", ErrForwardFailed, err)
-		}
-	}
-	if onToken != nil {
-		onToken()
-	}
-	url := fmt.Sprintf("http://127.0.0.1:%d/?t=%s", port, token)
-	_, _ = fmt.Fprintf(o.Out, "vpswatch is open at http://127.0.0.1:%d (Ctrl+C to close)\n", port)
+	f := newFront(ctx, o, port, s)
+	srv := &http.Server{Handler: f, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	defer func() { _ = srv.Close() }()
+	url := fmt.Sprintf("%s/?t=%s", f.origin, s.token)
+	_, _ = fmt.Fprintf(o.Out, "vpswatch is open at %s (Ctrl+C to close)\n", f.origin)
 	if !o.NoBrowser {
 		if err := OpenBrowser(url); err != nil {
 			_, _ = fmt.Fprintf(o.Out, "open this URL in your browser within 60s: %s\n", url)
@@ -130,14 +84,90 @@ func runLaunch(ctx context.Context, o Options, port int, cmd *exec.Cmd, onToken 
 	} else {
 		_, _ = fmt.Fprintf(o.Out, "open this URL within 60s: %s\n", url)
 	}
-	err = cmd.Wait()
-	if ctx.Err() != nil {
-		return nil
+	return f.wait()
+}
+
+func startSession(ctx context.Context, o Options, port int) (*session, error) {
+	if !o.Stdio {
+		s, err := startTunnel(ctx, o, port)
+		if !errors.Is(err, ErrNoToken) && !errors.Is(err, ErrForwardFailed) {
+			return s, err
+		}
+		_, _ = fmt.Fprintln(o.Out, "unix socket forwarding failed, falling back to stdio bridge")
 	}
+	return startStdio(ctx, o, port)
+}
+
+func TunnelArgs(o Options, localPort, launchPort int) []string {
+	args := append([]string{}, o.SSHArgs...)
+	args = append(args, "-T", "-o", "ExitOnForwardFailure=yes", "-L", fmt.Sprintf("127.0.0.1:%d:%s", localPort, o.RemoteSocket), "--", o.Target)
+	return append(args, launchCmd(o, launchPort)...)
+}
+
+func launchCmd(o Options, port int) []string {
+	return []string{o.RemoteCmd, "launch", "--port", strconv.Itoa(port)}
+}
+
+func startTunnel(ctx context.Context, o Options, port int) (*session, error) {
+	inner, err := freePort()
 	if err != nil {
-		return fmt.Errorf("opener: ssh exited: %w", err)
+		return nil, err
 	}
-	return nil
+	addr := fmt.Sprintf("127.0.0.1:%d", inner)
+	var d net.Dialer
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return d.DialContext(ctx, "tcp", addr) }
+	return launch(ctx, o, TunnelArgs(o, inner, port), func(context.Context) dialFunc { return dial }, inner)
+}
+
+func startStdio(ctx context.Context, o Options, port int) (*session, error) {
+	args := append(append([]string{}, o.SSHArgs...), "-T", "--", o.Target)
+	return launch(ctx, o, append(args, launchCmd(o, port)...), func(sctx context.Context) dialFunc { return bridgeDialer(sctx, o) }, 0)
+}
+
+func launch(ctx context.Context, o Options, args []string, dialer func(context.Context) dialFunc, probePort int) (*session, error) {
+	sctx, cancel := context.WithCancel(ctx)
+	cmd := exec.CommandContext(sctx, o.SSH, args...)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("opener: %w", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("opener: %w", err)
+	}
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return nil, fmt.Errorf("opener: start ssh: %w", err)
+	}
+	fail := func(err error) (*session, error) {
+		cancel()
+		_ = cmd.Wait()
+		return nil, err
+	}
+	token, err := ReadToken(stdout, 60*time.Second)
+	if err != nil {
+		return fail(err)
+	}
+	if probePort > 0 {
+		if err := ProbeTunnel(probePort, 10*time.Second); err != nil {
+			return fail(fmt.Errorf("%w: %w", ErrForwardFailed, err))
+		}
+	}
+	s := newSession(token, dialer(sctx), func() {
+		_ = stdin.Close()
+		cancel()
+	})
+	go func() {
+		err := cmd.Wait()
+		if err != nil && sctx.Err() == nil {
+			s.err = fmt.Errorf("opener: ssh exited: %w", err)
+		}
+		close(s.done)
+	}()
+	return s, nil
 }
 
 func ReadToken(r io.Reader, timeout time.Duration) (string, error) {
@@ -167,24 +197,26 @@ func ReadToken(r io.Reader, timeout time.Duration) (string, error) {
 	}
 }
 
-func acceptBridges(ctx context.Context, o Options, ln net.Listener) {
-	for {
-		conn, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		go bridge(ctx, o, conn)
-	}
-}
-
-func bridge(ctx context.Context, o Options, conn net.Conn) {
-	defer func() { _ = conn.Close() }()
+func bridgeDialer(ctx context.Context, o Options) dialFunc {
 	args := append(append([]string{}, o.SSHArgs...), "-T", "--", o.Target, o.RemoteCmd, "bridge")
-	cmd := exec.CommandContext(ctx, o.SSH, args...)
-	cmd.Stdin = conn
-	cmd.Stdout = conn
-	if err := cmd.Run(); err != nil && ctx.Err() == nil {
-		slog.Debug("bridge ended", "err", err)
+	return func(_ context.Context, _, _ string) (net.Conn, error) {
+		local, remote := net.Pipe()
+		cmd := exec.CommandContext(ctx, o.SSH, args...)
+		cmd.Stdin = remote
+		cmd.Stdout = remote
+		cmd.WaitDelay = time.Second
+		if err := cmd.Start(); err != nil {
+			_ = local.Close()
+			_ = remote.Close()
+			return nil, fmt.Errorf("opener: start bridge: %w", err)
+		}
+		go func() {
+			if err := cmd.Wait(); err != nil && ctx.Err() == nil {
+				slog.Debug("bridge ended", "err", err)
+			}
+			_ = remote.Close()
+		}()
+		return local, nil
 	}
 }
 

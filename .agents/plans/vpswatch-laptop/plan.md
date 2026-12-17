@@ -48,6 +48,7 @@ Status: in progress. الـ owner قال "نفّذ الخطة كلها بالت�
 - [ ] الـ opener (`internal/opener`) يفتح local endpoint (على loopback وبالـ launch token) يرجّع قائمة السيرفرات المحفوظة من غير الـ SSH args، ويستقبل "افتح سيرفر X". الـ endpoint ده بيفتح tunnel جديد ويحوّل التاب. القائمة بتيجي من `profile.Book` بس، ومفيش أي target حر من الـ browser.
 - [ ] الـ UI: قائمة سيرفرات في الـ header (بالعربي، RTL)، والسيرفر الحالي معلّم.
   - **التحقق:** tests للـ endpoint (رفض اسم مش محفوظ، ورفض لو الـ Origin غلط)، و `make ui-test`، وتجربة يدوية على سيرفرين.
+  - اتنفّذ في `feat/server-switcher`: الـ opener بقى front proxy على نفس الـ port (مش endpoint على port تاني). الـ tests عدّت، و `make ui-test` عدّى، واتجرّب end-to-end بـ ssh مزيّف وسيرفرين (`alpha` ثم `beta`). البنود هتتعلّم بعد التجربة اليدوية على سيرفرين حقيقيين.
 
 ### 5. Docs
 - [ ] الـ README (قسم Windows)، و `docs/ARCHITECTURE.md` (السطر 245 قديم، وكمان الـ cosign في مقابل ssh-sig)، وسجل اليوم في `Plan/Progress/`.

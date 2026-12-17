@@ -33,10 +33,12 @@ func cmdOpen(ctx context.Context, args []string) error {
 		rest = rest[1:]
 	}
 	opts := opener.Options{SSH: *sshBin, SSHArgs: rest, RemoteCmd: *remoteCmd, RemoteSocket: *socket, Stdio: *stdio, NoBrowser: *noBrowser}
-	if s, ok := savedServer(target); ok {
+	if book, s, ok := savedServer(target); ok {
+		opts.Name = s.Name
 		opts.Target = s.Target()
 		opts.SSHArgs = append(s.SSHArgs(), rest...)
 		opts.Stdio = opts.Stdio || s.Stdio
+		opts.Servers = switchable(book, rest, *stdio)
 		return opener.Open(ctx, opts)
 	}
 	if target == "" {
@@ -46,18 +48,32 @@ func cmdOpen(ctx context.Context, args []string) error {
 	return opener.Open(ctx, opts)
 }
 
-func savedServer(arg string) (profile.Server, bool) {
+func savedServer(arg string) (profile.Book, profile.Server, bool) {
 	path, err := profile.DefaultPath()
 	if err != nil {
-		return profile.Server{}, false
+		return profile.Book{}, profile.Server{}, false
 	}
 	book, err := profile.Load(path)
 	if err != nil {
-		return profile.Server{}, false
+		return profile.Book{}, profile.Server{}, false
 	}
-	return book.Resolve(arg)
+	s, ok := book.Resolve(arg)
+	return book, s, ok
+}
+
+func switchable(book profile.Book, extra []string, stdio bool) []opener.Server {
+	out := make([]opener.Server, 0, len(book.Servers))
+	for _, s := range book.Servers {
+		out = append(out, opener.Server{Name: s.Name, Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: stdio || s.Stdio})
+	}
+	return out
 }
 
 func openServer(ctx context.Context, s profile.Server, extra []string, noBrowser bool) error {
-	return opener.Open(ctx, opener.Options{Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: s.Stdio || runtime.GOOS == "windows", NoBrowser: noBrowser})
+	stdio := runtime.GOOS == "windows"
+	opts := opener.Options{Name: s.Name, Target: s.Target(), SSHArgs: append(s.SSHArgs(), extra...), Stdio: s.Stdio || stdio, NoBrowser: noBrowser}
+	if book, _, ok := savedServer(s.Name); ok {
+		opts.Servers = switchable(book, extra, stdio)
+	}
+	return opener.Open(ctx, opts)
 }

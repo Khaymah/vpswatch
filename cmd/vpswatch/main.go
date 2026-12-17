@@ -39,7 +39,7 @@ server:
 func main() {
 	args := os.Args[1:]
 	if len(args) == 0 {
-		if _, ok := savedServer(""); !ok {
+		if _, _, ok := savedServer(""); !ok {
 			fmt.Fprint(os.Stderr, usage)
 			fmt.Fprintln(os.Stderr, "\nFirst time? Run: vpswatch setup")
 			os.Exit(2)
