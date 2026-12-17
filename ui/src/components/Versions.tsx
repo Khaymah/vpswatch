@@ -4,7 +4,6 @@ import { useStatus } from "../lib/hooks";
 import { dataOf } from "../lib/feed";
 import { fetchCLI, updateCLI, type CLIStatus } from "../lib/opener";
 import { cliNote, serverNote, type VersionNote } from "../lib/versions";
-import { usePopover } from "../lib/usePopover";
 import { t } from "../i18n";
 
 function noteText(n: VersionNote, side: "server" | "cli"): string {
@@ -22,12 +21,11 @@ function noteText(n: VersionNote, side: "server" | "cli"): string {
   }
 }
 
-export function Versions() {
+export function useVersions() {
   const status = dataOf(useStatus());
   const [cli, setCli] = useState<CLIStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const { open, setOpen, wrap, btn, pop, onBlur } = usePopover();
 
   useEffect(() => {
     let live = true;
@@ -39,10 +37,10 @@ export function Versions() {
     };
   }, []);
 
-  if (!status?.version) return null;
-  const server = serverNote(status.version, status.update);
+  const version = status?.version ?? "";
+  const server = version ? serverNote(version, status?.update) : null;
   const laptop = cli ? cliNote(cli) : null;
-  const attention = server.kind !== "current" || (laptop !== null && laptop.kind !== "current");
+  const attention = (server !== null && server.kind !== "current") || (laptop !== null && laptop.kind !== "current");
 
   const run = async () => {
     setBusy(true);
@@ -58,38 +56,36 @@ export function Versions() {
     setMsg(r.kind === "busy" ? t("ver.cliBusy") : t("ver.cliFailed"));
   };
 
+  return { version, updateError: status?.update?.error, server, cli, laptop, attention, busy, msg, run };
+}
+
+export type VersionsState = ReturnType<typeof useVersions>;
+
+export function VersionRows({ v }: { v: VersionsState }) {
+  if (!v.server) return null;
   return (
-    <div className="bell-wrap" ref={wrap} onBlur={onBlur}>
-      <button ref={btn} type="button" className="chip-static ver-btn num" aria-label={t("ver.label", { v: status.version })} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
-        <Ltr>{status.version}</Ltr>
-        {attention && <i className="dot warn" aria-hidden="true" />}
-      </button>
-      {open && (
-        <div className="bell-pop" ref={pop} tabIndex={-1} role="dialog" aria-label={t("ver.title")}>
-          <div className="bell-title">{t("ver.title")}</div>
-          <div className="ver-row">
-            <span className="ver-side">{t("ver.server")}</span>
-            <Ltr className="mono">{status.version}</Ltr>
-            <span className="ver-note">{noteText(server, "server")}</span>
-            {status.update?.error && <span className="ver-note">{status.update.error}</span>}
-          </div>
-          {cli && laptop && (
-            <div className="ver-row">
-              <span className="ver-side">{t("ver.cli")}</span>
-              <Ltr className="mono">{cli.version}</Ltr>
-              <span className="ver-note">{noteText(laptop, "cli")}</span>
-              {cli.blocked ? (
-                <span className="ver-note">{t("ver.cliBlocked", { r: cli.blocked })}</span>
-              ) : laptop.kind !== "installed" ? (
-                <button type="button" className="btn btn-ghost edge-light btn-sm" disabled={busy} onClick={() => void run()}>
-                  {busy ? t("ver.cliUpdating") : laptop.kind === "available" ? t("ver.cliUpdate", { v: laptop.version }) : t("ver.cliCheck")}
-                </button>
-              ) : null}
-              {msg && <span className="ver-note" role="status">{msg}</span>}
-            </div>
-          )}
+    <>
+      <div className="ver-row">
+        <span className="ver-side">{t("ver.server")}</span>
+        <Ltr className="mono">{v.version}</Ltr>
+        <span className="ver-note">{noteText(v.server, "server")}</span>
+        {v.updateError && <span className="ver-note">{v.updateError}</span>}
+      </div>
+      {v.cli && v.laptop && (
+        <div className="ver-row">
+          <span className="ver-side">{t("ver.cli")}</span>
+          <Ltr className="mono">{v.cli.version}</Ltr>
+          <span className="ver-note">{noteText(v.laptop, "cli")}</span>
+          {v.cli.blocked ? (
+            <span className="ver-note">{t("ver.cliBlocked", { r: v.cli.blocked })}</span>
+          ) : v.laptop.kind !== "installed" ? (
+            <button type="button" className={`btn btn-sm ${v.laptop.kind === "available" ? "btn-primary" : "btn-ghost edge-light"}`} disabled={v.busy} onClick={() => void v.run()}>
+              {v.busy ? t("ver.cliUpdating") : v.laptop.kind === "available" ? t("ver.cliUpdate", { v: v.laptop.version }) : t("ver.cliCheck")}
+            </button>
+          ) : null}
+          {v.msg && <span className="ver-note" role="status">{v.msg}</span>}
         </div>
       )}
-    </div>
+    </>
   );
 }

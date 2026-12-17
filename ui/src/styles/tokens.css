@@ -1,14 +1,15 @@
 :root {
-  --color-frame: #05070a;
-  --color-canvas: #0c1015;
-  --color-sidebar: #13171c;
-  --color-surface: #1a1e23;
-  --color-surface-top: #2a2e31;
-  --color-surface-inset: #161a1e;
-  --color-surface-raised: #22262b;
-  --color-bubble: #191d21;
-  --color-input: #05060f;
-  --color-track: #34383d;
+  --color-canvas: #0b0e12;
+  --color-frame: var(--color-canvas);
+  --color-sidebar: var(--color-canvas);
+  --color-surface: #2e343d;
+  --color-surface-top: var(--color-surface);
+  --color-surface-inset: #232830;
+  --color-surface-raised: #383f49;
+  --color-bubble: var(--color-surface-inset);
+  --color-input: #12161b;
+  --color-track: #444b56;
+  --color-scrim: rgba(5, 7, 10, 0.6);
 
   --border-subtle: rgba(255, 255, 255, 0.06);
   --border-default: rgba(255, 255, 255, 0.1);
@@ -16,11 +17,12 @@
 
   --text-primary: #f3f4f6;
   --text-secondary: #b4b8bf;
-  --text-tertiary: #9ca2ab;
-  --text-muted: #868c95;
+  --text-tertiary: #a9afb8;
+  --text-muted: #9ca2ab;
   --text-on-light: #16161c;
+  --text-on-accent: #111111;
 
-  --accent-violet: #6a5ae0;
+  --accent-violet: #8a7cf7;
   --accent-violet-soft: #b379e1;
   --accent-amber: #f49514;
   --accent-amber-soft: #e8c17e;
@@ -29,15 +31,16 @@
   --accent-blue: #68b3ec;
   --accent-blue-strong: #2f6fdb;
   --accent-blue-soft: #77a3e2;
-  --accent-coral: #ed7572;
+  --accent-coral: #f28b88;
   --accent-danger: #d33a3a;
 
   --gradient-aurora: linear-gradient(90deg, #7ba9ec 0%, #a9c0ea 20%, #ece1e9 44%, #fdd0d8 60%, #fe9fc1 82%, #f5a9ca 100%);
-  --gradient-edge: linear-gradient(90deg, rgba(242, 170, 125, 0.95) 0%, rgba(255, 255, 255, 0.28) 22%, rgba(255, 255, 255, 0.1) 55%, rgba(110, 155, 225, 0.95) 100%);
-  --gradient-card: linear-gradient(180deg, var(--color-surface-top) 0%, var(--color-surface) 60%);
-  --gradient-row: linear-gradient(180deg, #1c2025 0%, #14181c 100%);
+  --gradient-card: var(--color-surface);
+  --gradient-row: var(--color-surface-inset);
 
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-card: none;
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --shadow-sheet: 0 0 60px rgba(0, 0, 0, 0.55);
 
   --radius-xs: 6px;
   --radius-sm: 10px;
@@ -58,6 +61,7 @@
   --layout-rail: 72px;
   --layout-topbar: 64px;
   --layout-gap: 12px;
+  --layout-sheet: 540px;
 
   --font-sans: "Poppins", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -89,8 +93,8 @@
 
 .edge-light {
   --edge-fill: var(--color-canvas);
-  border: 1px solid transparent;
-  background: linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box, var(--gradient-edge) border-box;
+  border: 1px solid var(--border-default);
+  background: var(--edge-fill);
 }
 
 .surface-card {
@@ -99,25 +103,6 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
-
-.surface-card[data-accent]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: radial-gradient(70px 46px at 0 0, var(--card-accent), transparent 72%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-[data-accent="violet"] { --card-accent: var(--accent-violet); }
-[data-accent="amber"] { --card-accent: var(--accent-amber); }
-[data-accent="green"] { --card-accent: var(--accent-green); }
-[data-accent="blue"] { --card-accent: var(--accent-blue-strong); }
-[data-accent="coral"] { --card-accent: var(--accent-coral); }
 
 .aurora { background: var(--gradient-aurora); color: var(--text-on-light); }
 
@@ -130,13 +115,13 @@
   height: 34px;
   flex: none;
   border-radius: var(--radius-pill);
-  background: radial-gradient(circle at 50% 30%, #2c3036, #1b1f24);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-inset);
+  border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
 }
 
 :where(a, button, input, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent-blue);
+  outline: 2px solid var(--accent-violet);
   outline-offset: 2px;
 }
 

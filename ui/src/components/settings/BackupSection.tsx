@@ -94,7 +94,7 @@ export function BackupSection({ view, readOnly, onReplaced }: { view: SettingsVi
           </ul>
           <p>{t("backup.importKeeps")}</p>
           <div className="btn-row">
-            <button type="button" className="btn btn-aurora" disabled={w.busy} onClick={() => void apply()}>
+            <button type="button" className="btn btn-primary" disabled={w.busy} onClick={() => void apply()}>
               {t("backup.importYes")}
             </button>
             <button type="button" className="btn btn-ghost edge-light" onClick={() => setPlan(null)}>

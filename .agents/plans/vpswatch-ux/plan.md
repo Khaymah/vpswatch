@@ -49,12 +49,15 @@
   - اتكتب: `Plan/UX/spec.md`، و `before-*.png` (اتقاست على الـ stack الحقيقي)، و `after-cpu.png` و `after-home.png` و `after-stack.png` (من `mockups.html`)، و `palette-preview.png`. مستني موافقة الـ owner.
 
 ### 1. الأساسات
-- [ ] ‏`SheetStack`: مكوّن واحد للـ sheets فوق بعض، مربوط بالـ URL، وفيه focus trap و `Esc` و RTL. ‏`ServiceDrawer` الحالي بيتنقل عليه.
-- [ ] ‏`Panel`: لوحة بتملا المساحة المتاحة، وفيها scroll داخلي و header ثابت.
-- [ ] ‏`CompactList`: صفوف مضغوطة، وتجميع للمتكرر، و virtualization لو القايمة أكبر من 200 صف.
-- [ ] tokens الألوان الجديدة، وشيل أي لون hard-coded.
-- [ ] الـ Top Bar الجديد، والـ chip بتاع النسخ (PR 34) بيتنقل جوه dropdown السيرفر.
+- [x] ‏`SheetStack`: مكوّن واحد للـ sheets فوق بعض، مربوط بالـ URL، وفيه focus trap و `Esc` و RTL. ‏`ServiceDrawer` الحالي بيتنقل عليه.
+- [x] ‏`Panel`: لوحة بتملا المساحة المتاحة، وفيها scroll داخلي و header ثابت.
+- [x] ‏`CompactList`: صفوف مضغوطة، وتجميع للمتكرر، و virtualization لو القايمة أكبر من 200 صف.
+- [x] tokens الألوان الجديدة، وشيل أي لون hard-coded.
+- [x] الـ Top Bar الجديد، والـ chip بتاع النسخ (PR 34) بيتنقل جوه dropdown السيرفر.
   - **التحقق:** `make ui-test`، وصور على 1366×768 و 1920×1080 والموبايل، وفحص التباين.
+  - اتعمل: `make ui-test` (‏169)، وتجربة Playwright على الـ stack الحقيقي (فتح وتراكب و `Esc` و «رجوع» وزرار back وتنضيف الأنواع المجهولة، ومفيش console errors)، والصور `Plan/UX/phase1-*.png`.
+  - ‏`Panel` اتعمل كـ `panel` prop على `Card` (مكوّن واحد بدل اتنين)، والخدمات أول صفحة عليه. و`CompactList` جاهز ومتختبر، وأول استخدام ليه في المرحلة 2.
+  - ‏`/services?key=` القديم بقى `?s=service:`. أي bookmark قديم هيفتح الصفحة من غير التفاصيل.
 
 ### 2. صفحة صفحة
 - [ ] المعالج: الرسم والقايمة المجمّعة وتفاصيل الارتفاع في viewport واحد، والتفاصيل في sheet.

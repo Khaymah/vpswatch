@@ -2,13 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Header } from "./Header";
 import { Icon } from "./Icon";
 import { Palette } from "./Palette";
+import { SheetStack } from "./SheetStack";
 import { Link, useNav } from "../lib/router";
 import { NAV, NAV_MAIN, NAV_TECH, isTech, normalize } from "../lib/nav";
-import { t } from "../i18n";
+import { getLang, setLang, t, useLang } from "../i18n";
 import { dataOf } from "../lib/feed";
 import { useIncidents, useLive, useOverview, useStatus } from "../lib/hooks";
 import { attentionInsights } from "../lib/insights";
-import { bytes, isOpen, pct } from "../lib/format";
+import { bytes, clock, dateOnly, isOpen, pct } from "../lib/format";
 
 const DAY_MS = 86_400_000;
 
@@ -24,6 +25,29 @@ function useBadges(): Record<string, number> {
 function NavBadge({ n }: { n: number | undefined }) {
   if (!n) return null;
   return <em className="nav-count num">{n}</em>;
+}
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date().toISOString()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <time className="side-clock num" dateTime={now}>
+      {dateOnly(now)} {clock(now)}
+    </time>
+  );
+}
+
+function LangButton() {
+  const lang = useLang();
+  return (
+    <button type="button" className="nav-item side-lang" aria-label={t("header.langLabel")} title={t("header.langLabel")} onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>
+      <span className="side-lang-mark" aria-hidden="true">{lang === "ar" ? "EN" : "ع"}</span>
+      <span className="label" lang={lang === "ar" ? "en" : "ar"}>{t("header.lang")}</span>
+    </button>
+  );
 }
 
 function Footer() {
@@ -121,6 +145,8 @@ export function Shell({ children }: { children: ReactNode }) {
             )}
           </nav>
           <div className="nav-bottom">
+            <LangButton />
+            <Clock />
             <div className="sidebar-foot">{t("nav.readOnly")}</div>
           </div>
         </div>
@@ -132,6 +158,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="content">{children}</main>
         <Footer />
       </div>
+      <SheetStack />
     </div>
   );
 }

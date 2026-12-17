@@ -7,7 +7,7 @@ import { t } from "../i18n";
 export function ExplainButton({ ex }: { ex: ExplainState }) {
   if (!ex.available) return null;
   return (
-    <button type="button" className="btn btn-ghost edge-light btn-sm" disabled={ex.w.busy} aria-busy={ex.w.busy} onClick={ex.ask}>
+    <button type="button" className="btn btn-aurora btn-sm" disabled={ex.w.busy} aria-busy={ex.w.busy} onClick={ex.ask}>
       {ex.w.busy ? t("ai.explaining") : t("ai.explain")}
     </button>
   );

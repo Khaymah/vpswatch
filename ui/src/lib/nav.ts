@@ -37,7 +37,7 @@ export function isTech(path: string): boolean {
 
 export function groupLink(key: string): string {
   if (key.startsWith("host:")) return `/health?mount=${encodeURIComponent(key.slice(5))}#disks`;
-  return `/services?key=${encodeURIComponent(key)}`;
+  return `/services?s=service:${encodeURIComponent(key)}`;
 }
 
 export function appLink(id: string): string {

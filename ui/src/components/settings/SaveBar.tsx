@@ -6,7 +6,7 @@ export function SaveBar({ w, dirty, onSave, label }: { w: WriteState; dirty: boo
   return (
     <>
       <div className="save-bar">
-        <button type="button" className="btn btn-aurora" disabled={w.busy || !dirty} onClick={onSave}>
+        <button type="button" className="btn btn-primary" disabled={w.busy || !dirty} onClick={onSave}>
           {w.busy ? t("common.saving") : (label ?? t("common.save"))}
         </button>
         {w.done && !dirty && (

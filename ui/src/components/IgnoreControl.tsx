@@ -58,7 +58,7 @@ export function IgnoreControl({ insightId }: { insightId: string }) {
         <input id={noteId} className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="btn-row">
-        <button type="submit" className="btn btn-aurora btn-sm" disabled={w.busy}>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={w.busy}>
           {w.busy ? t("common.saving") : t("ignore.confirm")}
         </button>
         <button type="button" className="btn btn-ghost edge-light btn-sm" onClick={() => setOpen(false)}>

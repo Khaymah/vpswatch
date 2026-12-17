@@ -5,9 +5,15 @@ interface Loc {
   search: string;
 }
 
+interface NavOpts {
+  replace?: boolean;
+  keepScroll?: boolean;
+  state?: unknown;
+}
+
 interface Nav {
   loc: Loc;
-  navigate: (to: string, opts?: { replace?: boolean }) => void;
+  navigate: (to: string, opts?: NavOpts) => void;
 }
 
 const Ctx = createContext<Nav | null>(null);
@@ -23,10 +29,11 @@ export function Router({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", on);
     return () => window.removeEventListener("popstate", on);
   }, []);
-  const navigate = useCallback((to: string, opts?: { replace?: boolean }) => {
-    if (opts?.replace) window.history.replaceState(null, "", to);
-    else window.history.pushState(null, "", to);
+  const navigate = useCallback((to: string, opts?: NavOpts) => {
+    if (opts?.replace) window.history.replaceState(opts?.state ?? null, "", to);
+    else window.history.pushState(opts?.state ?? null, "", to);
     setLoc(current());
+    if (opts?.keepScroll) return;
     document.querySelector(".content")?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, []);
