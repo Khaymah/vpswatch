@@ -1,12 +1,17 @@
 import { t } from "../i18n";
 import { Ltr } from "../components/Ltr";
 import { Async } from "../components/Async";
-import { Card } from "../components/Card";
+import { Panel } from "../components/Card";
+import { CompactList } from "../components/CompactList";
 import { CpuHistoryCard } from "../components/CpuHistoryCard";
 import { IncidentCause } from "../components/IncidentCause";
 import { CauseBadge, KindTag, StackBar, Track } from "../components/Parts";
+import { useMemo, useState } from "react";
 import { useNav, useSearchParam } from "../lib/router";
-import { useIncident, useIncidents, useLive } from "../lib/hooks";
+import { useSheets } from "../lib/sheets";
+import type { Group } from "../lib/compact";
+import { useIncident, useIncidents, useLive, useServices } from "../lib/hooks";
+import { dataOf } from "../lib/feed";
 import { bytes, cmdline, dateTime, incidentDuration, isOpen, pct, relative } from "../lib/format";
 import type { Cause, Incident, Live } from "../lib/types";
 
@@ -17,38 +22,60 @@ const CAUSE_COLOR: Record<Cause, string> = {
   unknown: "var(--text-tertiary)",
 };
 
-function IncidentList({ list, selected }: { list: Incident[]; selected: number | null }) {
+type View = "grouped" | "ordered" | "live";
+const VIEWS: View[] = ["grouped", "ordered", "live"];
+
+function groupOf(i: Incident): string {
+  return i.culprits?.[0]?.group_key ?? `cause:${i.cause}`;
+}
+
+function CulpritName({ i }: { i: Incident }) {
+  const top = i.culprits?.[0];
+  return top ? <Ltr>{top.group_key}</Ltr> : <>{t("cpu.noCulprit")}</>;
+}
+
+function IncidentList({ list, view, selected }: { list: Incident[]; view: "grouped" | "ordered"; selected: Incident | null }) {
   const { navigate } = useNav();
+  const pick = (g: Group<Incident>) => navigate(`/cpu?incident=${g.items[0]!.id}`, { replace: true, keepScroll: true });
+  const row = (g: Group<Incident>) => {
+    const last = g.items[0]!;
+    const peak = Math.max(...g.items.map((i) => i.peak_cpu_pct));
+    return {
+      title: <CulpritName i={last} />,
+      tag: (
+        <>
+          {isOpen(last) && <span className="badge" data-tone="open">{t("tech.open")}</span>} {view === "grouped" ? t("cpu.lastAt", { t: relative(last.started_at) }) : `${dateTime(last.started_at)} · ${incidentDuration(last)}`}
+        </>
+      ),
+      value: pct(peak),
+    };
+  };
+  const selectedKey = selected ? (view === "grouped" ? groupOf(selected) : String(selected.id)) : null;
   return (
-    <div className="list" role="list">
-      {list.map((i) => {
-        const open = isOpen(i);
-        const top = i.culprits?.[0];
-        return (
-          <button
-            key={i.id}
-            type="button"
-            role="listitem"
-            className={`row row-incident-list ${open ? "is-open" : ""}`}
-            aria-current={i.id === selected ? "true" : undefined}
-            onClick={() => navigate(`/cpu?incident=${i.id}`, { replace: true })}
-          >
-            <div className="row-main">
-              <span className="row-title">{top ? <Ltr>{top.group_key}</Ltr> : t("cpu.noCulprit")}</span>
-              <span className="row-meta num">
-                #{i.id} · {dateTime(i.started_at)} · {incidentDuration(i)}
-              </span>
-              <span className="row-meta">
-                {open ? <span className="badge" data-tone="open">{t("tech.open")}</span> : null} <CauseBadge cause={i.cause} />
-              </span>
-            </div>
-            <div className="row-end">
-              <span className="row-val num">{pct(i.peak_cpu_pct)}</span>
-              <span className="row-meta">{t("tech.peak")}</span>
-            </div>
-          </button>
-        );
-      })}
+    <CompactList
+      items={list}
+      keyOf={(i) => String(i.id)}
+      groupBy={view === "grouped" ? groupOf : undefined}
+      row={row}
+      label={t("cpu.incidents")}
+      empty={t("cpu.noIncidents")}
+      onOpen={pick}
+      selected={selectedKey}
+    />
+  );
+}
+
+function Occurrences({ group, selected }: { group: Incident[]; selected: number }) {
+  const { navigate } = useNav();
+  if (group.length < 2) return null;
+  return (
+    <div className="occurrences" role="group" aria-label={t("cpu.occurrences", { n: group.length })}>
+      <span className="ver-side">{t("cpu.occurrences", { n: group.length })}</span>
+      {group.slice(0, 24).map((i) => (
+        <button key={i.id} type="button" className="chip num" aria-pressed={i.id === selected} title={`#${i.id} · ${pct(i.peak_cpu_pct)}`} onClick={() => navigate(`/cpu?incident=${i.id}`, { replace: true, keepScroll: true })}>
+          {dateTime(i.started_at)}
+        </button>
+      ))}
     </div>
   );
 }
@@ -89,6 +116,8 @@ function PeakBreakdown({ incident }: { incident: Incident }) {
 }
 
 function Detail({ incident }: { incident: Incident }) {
+  const sheets = useSheets();
+  const known = new Set((dataOf(useServices()) ?? []).map((s) => s.group_key));
   const open = isOpen(incident);
   const culprits = incident.culprits ?? [];
   const procs = incident.new_procs ?? [];
@@ -134,7 +163,14 @@ function Detail({ incident }: { incident: Incident }) {
           {culprits.map((c) => (
             <div className="culprit" key={c.group_key}>
               <span className="name" title={c.group_key}>
-                <Ltr>{c.group_key}</Ltr> <KindTag kind={c.kind} />
+                {!known.has(c.group_key) ? (
+                  <Ltr>{c.group_key}</Ltr>
+                ) : (
+                  <button type="button" className="link-btn inline" onClick={() => sheets.open("service", c.group_key)}>
+                    <Ltr>{c.group_key}</Ltr>
+                  </button>
+                )}{" "}
+                <KindTag kind={c.kind} />
               </span>
               <output className="num">{pct(c.cpu_pct)}</output>
               <output className="num">{pct(c.share_pct)}</output>
@@ -182,7 +218,7 @@ function Detail({ incident }: { incident: Incident }) {
   );
 }
 
-function DetailPanel({ id }: { id: number | null }) {
+function DetailPanel({ id, group }: { id: number | null; group: Incident[] }) {
   const state = useIncident(id);
   if (id === null) {
     return (
@@ -194,7 +230,12 @@ function DetailPanel({ id }: { id: number | null }) {
   }
   return (
     <Async state={state} skeletonHeight={320}>
-      {(i) => <Detail incident={i} />}
+      {(i) => (
+        <>
+          <Occurrences group={group} selected={i.id} />
+          <Detail incident={i} />
+        </>
+      )}
     </Async>
   );
 }
@@ -244,32 +285,47 @@ export function CpuForensics() {
   const incidents = useIncidents();
   const live = useLive();
   const param = useSearchParam("incident");
+  const [view, setView] = useState<View>("grouped");
   const parsed = param && /^\d+$/.test(param) ? Number.parseInt(param, 10) : NaN;
   const list = incidents.status === "ok" ? incidents.data : incidents.status === "error" ? (incidents.data ?? []) : [];
-  const selected = Number.isFinite(parsed) && parsed > 0 ? parsed : (list[0]?.id ?? null);
+  const selectedId = Number.isFinite(parsed) && parsed > 0 ? parsed : (list[0]?.id ?? null);
+  const selected = list.find((i) => i.id === selectedId) ?? null;
+  const group = selected ? list.filter((i) => groupOf(i) === groupOf(selected)) : [];
+  const groups = useMemo(() => new Set(list.map(groupOf)).size, [list]);
+  const since = list.length > 0 ? list[list.length - 1]!.started_at : null;
 
   return (
-    <>
-      <div className="page-head">
-        <p>{t("cpu.intro")}</p>
+    <div className="page-fit">
+      <CpuHistoryCard compact />
+      <div className="grid grid-1-2 fill-row">
+        <Panel
+          title={t("cpu.incidents")}
+          icon="incident"
+          sub={view !== "live" && list.length > 0 && since ? t("cpu.countSince", { n: list.length, g: groups, t: relative(since) }) : view === "live" ? t("cpu.topSub") : undefined}
+          actions={
+            <div className="seg" role="group" aria-label={t("cpu.viewLabel")}>
+              {VIEWS.map((v) => (
+                <button key={v} type="button" className="seg-btn" aria-pressed={v === view} onClick={() => setView(v)}>
+                  {t(`cpu.view.${v}`)}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          {view === "live" ? (
+            <Async state={live} isEmpty={(l) => l.procs === null || l.procs.length === 0} emptyTitle={t("cpu.noProcs")} skeletonHeight={240}>
+              {(l) => <LiveProcs live={l} />}
+            </Async>
+          ) : (
+            <Async state={incidents} isEmpty={(l) => l.length === 0} emptyTitle={t("cpu.noIncidents")} emptyHint={t("cpu.noIncidentsHint")} skeletonHeight={240}>
+              {(l) => <IncidentList list={l} view={view} selected={selected} />}
+            </Async>
+          )}
+        </Panel>
+        <Panel title={t("cpu.detail")} icon="cpu">
+          <DetailPanel id={selectedId} group={group} />
+        </Panel>
       </div>
-      <CpuHistoryCard />
-      <div className="grid grid-1-2">
-        <Card title={t("cpu.incidents")} icon="incident" sub={list.length > 0 ? t("tech.recorded", { n: list.length }) : undefined}>
-          <Async state={incidents} isEmpty={(l) => l.length === 0} emptyTitle={t("cpu.noIncidents")} emptyHint={t("cpu.noIncidentsHint")} skeletonHeight={240}>
-            {(l) => <IncidentList list={l} selected={selected} />}
-          </Async>
-        </Card>
-        <Card title={t("cpu.detail")} icon="cpu">
-          <DetailPanel id={selected} />
-        </Card>
-      </div>
-      <Card title={t("cpu.top")} icon="load" sub={t("cpu.topSub")}>
-        <Async state={live} isEmpty={(l) => l.procs === null || l.procs.length === 0} emptyTitle={t("cpu.noProcs")} skeletonHeight={240}>
-          {(l) => <LiveProcs live={l} />}
-        </Async>
-      </Card>
-    </>
+    </div>
   );
 }
-

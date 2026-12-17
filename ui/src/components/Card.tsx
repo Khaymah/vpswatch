@@ -13,11 +13,12 @@ interface CardProps {
   id?: string;
   accent?: Accent;
   panel?: boolean;
+  actions?: ReactNode;
 }
 
 type Accent = "blue" | "violet" | "amber" | "coral" | "green";
 
-export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id, accent, panel }: CardProps) {
+export function Card({ title, icon, linkTo, linkLabel, sub, children, className, id, accent, panel, actions }: CardProps) {
   return (
     <section id={id} className={`surface-card card ${panel ? "is-panel" : ""} ${className ?? ""}`} data-tint={accent}>
       <header className="card-head">
@@ -29,6 +30,7 @@ export function Card({ title, icon, linkTo, linkLabel, sub, children, className,
         <h2>{title}</h2>
         <span className="spacer" />
         {sub && <span className="card-sub">{sub}</span>}
+        {actions}
         {linkTo && (
           <Link to={linkTo} className="card-link">
             {linkLabel ?? ""}

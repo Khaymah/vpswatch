@@ -5,7 +5,6 @@ import { bucketize, niceMax, timeTicks, type Bucket } from "../lib/series";
 import { useWidth } from "../lib/useWidth";
 import { clock, dateTime, isOpen, pct } from "../lib/format";
 
-const HEIGHT = 220;
 const M = { l: 34, r: 8, t: 8, b: 22 };
 
 interface Layer {
@@ -25,9 +24,10 @@ interface Props {
   incidents: Incident[];
   windowMs: number;
   resolution: number;
+  height?: number;
 }
 
-export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
+export function CpuChart({ points, incidents, windowMs, resolution, height: HEIGHT = 220 }: Props) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
 
@@ -100,9 +100,9 @@ export function CpuChart({ points, incidents, windowMs, resolution }: Props) {
           <span>{t("chart.hover")}</span>
         )}
       </div>
-      <div className="chart-wrap" ref={ref} dir="ltr">
+      <div className="chart-wrap" ref={ref} dir="ltr" style={{ minHeight: HEIGHT }}>
         {width > 0 && (
-          <svg viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={t("chart.cpuAria", { range: rangeLabel, peak: pct(peak) })}>
+          <svg viewBox={`0 0 ${width} ${HEIGHT}`} style={{ height: HEIGHT }} role="img" aria-label={t("chart.cpuAria", { range: rangeLabel, peak: pct(peak) })}>
             <g className="chart-grid">
               {[0, yMax / 2, yMax].map((v) => (
                 <line key={v} x1={M.l} x2={M.l + plotW} y1={y(v)} y2={y(v)} />
