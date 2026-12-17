@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchServers, switchServer } from "./opener";
+import { fetchServers, switchServer, updateCLI } from "./opener";
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -45,5 +45,24 @@ describe("switchServer", () => {
     expect(await switchServer("b")).toEqual({ kind: "busy" });
     vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "could not connect" }, 502)));
     expect(await switchServer("b")).toEqual({ kind: "failed" });
+  });
+});
+
+describe("updateCLI", () => {
+  it("posts with the write header and returns the new status", async () => {
+    const f = vi.fn(async () => reply({ status: { version: "v1", installed: "v2", checked_at: "" } }));
+    vi.stubGlobal("fetch", f);
+    expect(await updateCLI()).toEqual({ kind: "ok", status: { version: "v1", installed: "v2", checked_at: "" } });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/__opener/update");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toMatchObject({ "X-Vpswatch-Write": "1" });
+  });
+
+  it("maps 409 to busy and failures to failed with the status when present", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "update in progress" }, 409)));
+    expect(await updateCLI()).toEqual({ kind: "busy" });
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "x", status: { version: "v1", blocked: "development build", checked_at: "" } }, 502)));
+    expect(await updateCLI()).toEqual({ kind: "failed", status: { version: "v1", blocked: "development build", checked_at: "" } });
   });
 });

@@ -37,6 +37,8 @@ func cmdUpdate(ctx context.Context, args []string) error {
 		return nil
 	}
 	channel := update.ResolveChannel(cfg.Update.Channel, current)
+	st := update.State{CheckedAt: time.Now().UTC(), Current: current.String(), Latest: current.String(), Channel: channel}
+	defer func() { recordServerState(cfg, st) }()
 	if channel == update.ChannelOff {
 		fmt.Println("updates are off (update.channel: off)")
 		return nil
@@ -47,9 +49,17 @@ func cmdUpdate(ctx context.Context, args []string) error {
 	releases, err := update.FetchReleases(ctx, client, update.DefaultAPI)
 	if err != nil {
 		fmt.Printf("could not check for updates, will try again next run: %v\n", err)
+		prev, _ := update.ReadState(serverStatePath(cfg))
+		st.Latest, st.Failed, st.Error = prev.Latest, prev.Failed, "could not check for updates"
+		if st.Latest == "" {
+			st.Latest = current.String()
+		}
 		return nil
 	}
 	rel, next, found := update.Pick(releases, current, channel)
+	if found {
+		st.Latest = next.String()
+	}
 	if !found {
 		fmt.Printf("vpswatch %s is up to date on the %s channel\n", current, channel)
 		return nil
@@ -59,34 +69,64 @@ func cmdUpdate(ctx context.Context, args []string) error {
 		return nil
 	}
 	if failed, _ := os.ReadFile(failedFile); strings.TrimSpace(string(failed)) == next.String() {
+		st.Failed = next.String()
 		fmt.Printf("not updating: %s failed its health check before; waiting for a newer release (delete %s to retry)\n", next, failedFile)
 		return nil
 	}
-	err = applyUpdate(ctx, cfg, client, rel, next)
-	if err != nil && strings.Contains(err.Error(), "rolled back") {
+	if reason := updateBlocked(); reason != "" {
+		st.Error = "this server cannot update itself: " + reason
+	}
+	installed, err := applyUpdate(ctx, cfg, client, rel, next)
+	switch {
+	case err != nil && strings.Contains(err.Error(), "rolled back"):
+		st.Failed, st.Error = next.String(), "the update failed its health check and was rolled back"
 		if werr := recordFailed(next.String()); werr != nil {
 			slog.Warn("could not record the failed version", "err", werr)
 		}
+	case err != nil:
+		st.Error = "the update could not be installed"
+	case installed:
+		st.Installed = next.String()
 	}
 	return err
 }
 
-func applyUpdate(ctx context.Context, cfg config.Config, client *http.Client, rel update.Release, next update.Version) error {
+func serverStatePath(cfg config.Config) string {
+	if cfg.Agent.StateDir == "" {
+		return ""
+	}
+	return filepath.Join(cfg.Agent.StateDir, "update.json")
+}
+
+func recordServerState(cfg config.Config, st update.State) {
+	path := serverStatePath(cfg)
+	if path == "" || os.Geteuid() != 0 {
+		return
+	}
+	if fi, err := os.Lstat(filepath.Dir(path)); err != nil || !fi.IsDir() {
+		return
+	}
+	if err := update.WriteState(path, st, 0o644); err != nil {
+		slog.Warn("could not record the update state", "err", err)
+	}
+}
+
+func applyUpdate(ctx context.Context, cfg config.Config, client *http.Client, rel update.Release, next update.Version) (bool, error) {
 	if reason := updateBlocked(); reason != "" {
 		fmt.Printf("not updating: %s\n", reason)
-		return nil
+		return false, nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return err
+		return false, err
 	}
 	exe, err = filepath.EvalSymlinks(exe)
 	if err != nil {
-		return err
+		return false, err
 	}
 	keys, err := update.ParseTrustedKeys(update.TrustedKeys)
 	if err != nil {
-		return err
+		return false, err
 	}
 	u := update.Updater{
 		Client:  client,
@@ -99,10 +139,10 @@ func applyUpdate(ctx context.Context, cfg config.Config, client *http.Client, re
 	}
 	slog.Info("updating vpswatch", "from", version, "to", next.String())
 	if err := u.Apply(ctx, rel, next); err != nil {
-		return err
+		return false, err
 	}
 	slog.Info("vpswatch updated", "version", next.String())
-	return nil
+	return true, nil
 }
 
 const failedFile = "/var/lib/vpswatch-update/failed"

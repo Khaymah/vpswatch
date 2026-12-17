@@ -32,6 +32,7 @@ type Options struct {
 	Out          io.Writer
 	Name         string
 	Servers      []Server
+	CLI          *CLI
 }
 
 func (o *Options) defaults() {

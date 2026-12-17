@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell } from "./Bell";
 import { Icon } from "./Icon";
 import { Ltr } from "./Ltr";
+import { Versions } from "./Versions";
 import { useLive, useStatus } from "../lib/hooks";
 import { fetchServers, switchServer, type OpenerServers } from "../lib/opener";
 import { dataOf } from "../lib/feed";
@@ -124,6 +125,7 @@ export function Header({ title, open, onMenu, onSearch }: { title: string; open:
       <ServerSwitch />
       <span className="topbar-spacer" />
       <Specs />
+      <Versions />
       <Clock />
       <button type="button" className="search-btn edge-light" aria-label={t("header.search")} aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}>
         <Icon name="search" size={16} />
