@@ -6,7 +6,12 @@ import { Fact, Section } from "../Section";
 import { useServices, useStatus } from "../../lib/hooks";
 import { dataOf } from "../../lib/feed";
 import { bytes, pct, relative } from "../../lib/format";
-import { t, tx } from "../../i18n";
+import { t, tx, type Key } from "../../i18n";
+
+function ruleName(rule: string): string {
+  const key = `rule.${rule}` as Key;
+  return t(key) === key ? rule : t(key);
+}
 
 function Tags({ items, className }: { items: string[]; className?: string }) {
   if (items.length === 0) return <>{t("app.none")}</>;
@@ -52,11 +57,11 @@ export function ServiceSheet({ id }: { id: string }) {
             <div className="finding" key={f.id}>
               <div className="finding-head">
                 <VerdictBadge verdict={f.verdict} />
-                <strong>{f.rule}</strong>
+                <strong>{ruleName(f.rule)}</strong>
                 <span className="row-meta">{t("svc.firstSeen", { t: relative(f.first_seen) })} · {t("svc.lastSeen", { t: relative(f.last_seen) })}</span>
               </div>
-              <p dir="auto">{f.evidence}</p>
-              <p className="advice" dir="auto">{f.advice}</p>
+              <p>{tx(f.evidence)}</p>
+              <p className="advice">{tx(f.advice)}</p>
             </div>
           ))}
         </Section>

@@ -1,0 +1,2 @@
+ALTER TABLE findings ADD COLUMN evidence_ar TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN advice_ar TEXT NOT NULL DEFAULT '';

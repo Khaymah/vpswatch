@@ -23,9 +23,9 @@ func DiskFindings(disks []model.DiskUsage, now time.Time) map[string][]model.Fin
 		key := HostGroupPrefix + d.Mount
 		out[key] = nil
 		bytesPct, inodePct := d.UsedPct(), d.InodesUsedPct()
-		worst, what := bytesPct, "space"
+		worst, what, whatAR := bytesPct, "space", "المساحة"
 		if inodePct > worst {
-			worst, what = inodePct, "inodes"
+			worst, what, whatAR = inodePct, "inodes", "الملفات (inodes)"
 		}
 		rule := ""
 		switch {
@@ -38,8 +38,14 @@ func DiskFindings(disks []model.DiskUsage, now time.Time) map[string][]model.Fin
 		}
 		out[key] = []model.Finding{{
 			GroupKey: key, Rule: rule, Verdict: model.VerdictStarved, FirstSeen: now, LastSeen: now,
-			Evidence: fmt.Sprintf("%s %.1f%% used on %s (%s, %s free)", what, worst, d.Mount, d.Device, humanBytes(d.AvailBytes)),
-			Advice:   "check File Audit for waste under this mount; rotate logs and move backups off-host",
+			Evidence: model.Text{
+				AR: fmt.Sprintf("%s مستخدمة بنسبة %.1f%% على %s (%s، والمتاح %s)", whatAR, worst, d.Mount, d.Device, humanBytes(d.AvailBytes)),
+				EN: fmt.Sprintf("%s %.1f%% used on %s (%s, %s free)", what, worst, d.Mount, d.Device, humanBytes(d.AvailBytes)),
+			},
+			Advice: model.Text{
+				AR: "راجع صفحة الملفات بحثاً عن ملفات لا حاجة لها تحت هذا المسار، ودوّر السجلات، وانقل النسخ الاحتياطية خارج السيرفر.",
+				EN: "check File Audit for waste under this mount; rotate logs and move backups off-host",
+			},
 		}}
 	}
 	return out

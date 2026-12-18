@@ -73,6 +73,11 @@ describe("tx", () => {
     expect(tx(null)).toBe("");
     expect(tx(undefined)).toBe("");
   });
+  it("passes through a plain string from an older agent", () => {
+    expect(tx("grew 5 MiB")).toBe("grew 5 MiB");
+    setLang("ar");
+    expect(tx("grew")).toBe(isolateLatin("grew"));
+  });
 });
 
 describe("countForm", () => {

@@ -188,8 +188,8 @@ export interface Finding {
   group_key: string;
   rule: string;
   verdict: Verdict;
-  evidence: string;
-  advice: string;
+  evidence: LText;
+  advice: LText;
   first_seen: string;
   last_seen: string;
   resolved: boolean;
