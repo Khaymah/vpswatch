@@ -911,3 +911,13 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 @media (max-width: 1279px) { .chart-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) { .chart-tiles { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1023px) { .page-fit.health > .card.is-panel { flex: none; height: 560px; } }
+
+.ev-table { min-width: 860px; table-layout: fixed; }
+.ev-table td { height: 40px; white-space: nowrap; }
+.ev-table th:nth-child(1) { width: 170px; }
+.ev-table th:nth-child(2) { width: 96px; }
+.ev-table th:nth-child(3) { width: 150px; }
+.ev-table th:nth-child(5) { width: 32%; }
+.ev-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-clip > * { white-space: nowrap; }
+.filter-bar .ev-kind { flex: none; width: auto; max-width: 200px; height: 34px; padding: 0 12px; }

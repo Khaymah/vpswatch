@@ -1,5 +1,6 @@
 import { Link } from "../lib/router";
 import { groupLink } from "../lib/nav";
+import { useServiceKeys } from "../lib/hooks";
 import { t, tx, type Key } from "../i18n";
 import { Ltr } from "./Ltr";
 import { clock, dateTime, relative } from "../lib/format";
@@ -43,15 +44,20 @@ export function EventDetail({ e }: { e: VpsEvent }) {
 }
 
 export function EventTarget({ e }: { e: VpsEvent }) {
+  const known = useServiceKeys();
+  const g = e.group_key;
   return (
     <>
-      {e.group_key && (
-        <Link to={groupLink(e.group_key)} className="inline-link" title={e.group_key}>
-          <Ltr>{e.group_key}</Ltr>
-        </Link>
-      )}
-      {e.group_key && e.path ? " · " : ""}
-      {e.path && <Ltr className="mono" title={e.path}>{e.path}</Ltr>}
+      {g &&
+        (g.startsWith("host:") || known.has(g) ? (
+          <Link to={groupLink(g)} className="inline-link">
+            <Ltr>{g}</Ltr>
+          </Link>
+        ) : (
+          <Ltr>{g}</Ltr>
+        ))}
+      {g && e.path ? " · " : ""}
+      {e.path && <Ltr className="mono">{e.path}</Ltr>}
     </>
   );
 }
