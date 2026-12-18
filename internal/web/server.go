@@ -122,6 +122,7 @@ func (s *Server) secure(st site, next http.Handler) http.Handler {
 			http.Error(w, "read-only", http.StatusMethodNotAllowed)
 			return
 		}
+		r = r.WithContext(context.WithValue(r.Context(), remoteKey{}, st.remote))
 		if token := r.URL.Query().Get("t"); token != "" && r.URL.Path == "/" {
 			s.exchange(st, w, r, token)
 			return
