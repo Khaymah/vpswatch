@@ -5,7 +5,8 @@ import { Ltr } from "./Ltr";
 import { VersionRows, useVersions } from "./Versions";
 import { useLive, useStatus } from "../lib/hooks";
 import { useSheets } from "../lib/sheets";
-import { useChatAvailable } from "./sheets/ChatSheet";
+import { Link, useNav } from "../lib/router";
+import { useChatAvailable } from "../lib/chat";
 import { fetchServers, switchServer, type OpenerServers } from "../lib/opener";
 import { dataOf } from "../lib/feed";
 import { bytes, isZeroTime, relative, uptime } from "../lib/format";
@@ -123,13 +124,14 @@ function ServerMenu() {
 
 function ChatButton() {
   const available = useChatAvailable();
-  const { stack, open } = useSheets();
-  if (!available) return null;
-  const top = stack[stack.length - 1];
+  const { stack } = useSheets();
+  const { loc } = useNav();
+  if (!available || loc.path === "/chat") return null;
+  const from = [loc.path, ...stack.map((s) => `${s.kind}:${s.id}`)].join(" ");
   return (
-    <button type="button" className="icon-btn chat-btn edge-light" aria-label={t("chat.open")} title={t("chat.open")} aria-pressed={top?.kind === "chat"} onClick={() => top?.kind !== "chat" && open("chat", "new")}>
+    <Link to={`/chat?from=${encodeURIComponent(from)}`} className="icon-btn chat-btn edge-light" aria-label={t("chat.open")} title={t("chat.open")}>
       <Icon name="chat" size={18} />
-    </button>
+    </Link>
   );
 }
 

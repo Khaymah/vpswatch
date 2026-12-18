@@ -14,6 +14,7 @@ export const NAV_MAIN: NavItem[] = [
   { to: "/logs", label: "nav.logs", icon: "logs" },
   { to: "/files", label: "nav.files", icon: "files" },
   { to: "/report", label: "nav.report", icon: "load" },
+  { to: "/chat", label: "nav.chat", icon: "chat" },
   { to: "/settings", label: "nav.settings", icon: "settings" },
 ];
 
