@@ -21,7 +21,7 @@ vpswatch tells you in plain words whether the server is fine, what needs you, wh
 - **Reports:** each app's and project's share of the server over a month (CSV and a printable page), and all your servers in one place from your computer.
 - **Arabic first:** the UI is built right-to-left; English is an option.
 
-vpswatch is **read-only**: it never stops a service, deletes a file or changes anything on the server. Commands are shown as text for you to run.
+vpswatch is **read-only**: it never stops a service, deletes a file or changes anything on the server on its own. Commands are shown as text for you to run. The only exception is the [allowed actions](#allowed-actions-optional) you list yourself.
 
 ## Requirements
 

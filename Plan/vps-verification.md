@@ -308,3 +308,113 @@ vpswatch overview
 - نتيجة كل checkbox.
 - screenshot للرئيسية ولصفحة الأمان.
 - أي جملة عربي مش واضحة أو غلط، بنصّها.
+
+---
+
+# تجربة الأفعال المسموحة (ADR-0011، PR 49) على السيرفر الحقيقي
+
+> **English summary:** manual check of the root executor on a real systemd VPS before merging PR 49: socket permissions, each verb, refusals, limits, audit log and the dashboard flow.
+
+الهدف: نتأكد إن الـ executor اللي بيشتغل root بيعمل اللي المفروض يعمله تحت systemd بجد، مع pm2 و nginx حقيقيين. السيرفر لازم يكون systemd (مش Alpine). التجربة بتاخد حوالي 20 دقيقة.
+
+## 0. التثبيت من الـ branch (السيرفر فيه vpswatch متثبت قبل كده)
+
+على اللابتوب:
+
+```bash
+git fetch origin feat/allowlisted-actions && git checkout feat/allowlisted-actions
+```
+
+```bash
+make ui build-linux
+```
+
+```bash
+scp bin/linux-amd64/vpswatch bin/linux-amd64/vpswatch-agent deploy/systemd/vpswatch-act.socket deploy/systemd/vpswatch-act@.service user@vps:/tmp/
+```
+
+على السيرفر، أوقف التحديث التلقائي طول التجربة علشان ما يرجّعش الـ binaries للـ release:
+
+```bash
+sudo systemctl stop vpswatch-update.timer
+```
+
+```bash
+sudo install -m 0755 /tmp/vpswatch /tmp/vpswatch-agent /usr/local/bin/ && sudo install -m 0644 /tmp/vpswatch-act.socket /tmp/vpswatch-act@.service /etc/systemd/system/
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now vpswatch-act.socket && sudo systemctl restart vpswatch-agent vpswatch-web
+```
+
+- [ ] `ls -l /run/vpswatch-act/act.sock` بيطلّع `srw-------` والمالك `vpswatch`
+
+## 1. من غير ملف
+
+- [ ] صفحة **الإجراءات** في الـ dashboard (المفتوح بـ `vpswatch open`) بتقول إن مفيش ملف، ومعاها مثال
+- [ ] مفيش أي زرار تنفيذ
+
+## 2. الملف
+
+اكتب `/etc/vpswatch/actions.yaml` كـ root بتطبيق pm2 حقيقي، وخدمة مش مهمة (زي `redis-server.service` لو موجودة)، و nginx:
+
+```yaml
+actions:
+  - id: restart-app
+    verb: pm2_restart
+    target: <اسم التطبيق في pm2 list>
+    user: <المستخدم اللي شغّال بيه pm2>
+    pm2_bin: <ناتج: sudo -u USER bash -lc 'command -v pm2'>
+  - id: restart-svc
+    verb: unit_restart
+    target: <خدمة>.service
+  - id: reload-nginx
+    verb: nginx_reload
+```
+
+```bash
+sudo chown root:root /etc/vpswatch/actions.yaml && sudo chmod 0644 /etc/vpswatch/actions.yaml && sudo vpswatch actions
+```
+
+- [ ] `vpswatch actions` بيعرض التلاتة بالأوامر بالظبط
+- [ ] الصفحة بتعرض التلاتة، وكل واحد معاه الأمر اللي هيتنفّذ
+
+## 3. التنفيذ
+
+- [ ] **pm2:** اضغط، بعدين أكّد. النتيجة نجاح، و `pm2 list` (بالمستخدم ده) بيبيّن إن الـ restart counter زاد والـ uptime اتصفّر
+- [ ] الـ daemon بتاع pm2 لسه شغّال بعد التنفيذ بدقيقة، والتطبيقات التانية ما وقفتش (`pm2 list` تاني)
+- [ ] **الخدمة:** نجاح، و `systemctl status <الخدمة>` بيبيّن وقت تشغيل جديد
+- [ ] **nginx:** نجاح، و `journalctl -u nginx -n 5` فيه reload. ولو فشل بسبب الـ sandbox ابعتلي الـ output اللي ظاهر في الصفحة بنصّه
+- [ ] كل تنفيذ بيبعت إشعار (لو عندك قناة) وبيظهر في الأحداث
+- [ ] الـ history في الصفحة بيبيّن التلاتة
+
+## 4. الرفض
+
+- [ ] نفس الفعل تاني قبل دقيقتين: بيترفض برسالة عربي واضحة
+- [ ] `sudo -u <مستخدم pm2> pm2 kill`، وبعدين نفّذ فعل pm2: بيترفض بـ «الـ pm2 مش شغّال» ومن غير ما يتحسب. بعدها شغّل pm2 تاني بـ `pm2 resurrect`
+- [ ] غيّر سطر في الملف (زي الـ target) والصفحة مفتوحة على التأكيد، واضغط تأكيد: بيترفض لأن الفعل اتغيّر
+- [ ] `sudo chmod 0666 /etc/vpswatch/actions.yaml`: الصفحة بتقول إن الملف مش صالح ومفيش تنفيذ. رجّعه `0644`
+- [ ] لو عندك remote mode (proxy أو private أو direct): الصفحة بتعرض الأفعال من غير زرار تنفيذ، ومن غير output في السجل
+
+## 5. السجل والحماية
+
+```bash
+sudo tail -n 6 /var/lib/vpswatch-act/audit.log
+```
+
+- [ ] لكل تنفيذ سطرين: started، وبعده النتيجة
+- [ ] `sudo ls -ld /var/lib/vpswatch-act` بيطلّع `drwx------ root`
+- [ ] `sudo -u vpswatch-web sh -c 'echo x | nc -U /run/vpswatch-act/act.sock'` بيترفض (Permission denied). لو `nc` مش موجود اكتب "مفيش nc"
+- [ ] `journalctl -u 'vpswatch-act@*' -n 20` فيه سطر لكل تنفيذ، ومفيش أي password أو token ظاهر
+
+## 6. بعد التجربة
+
+```bash
+sudo systemctl start vpswatch-update.timer
+```
+
+## اللي تبعتهولي
+
+- نتيجة كل checkbox.
+- الـ output بتاع أي فعل فشل، بنصّه.
+- screenshot لصفحة الأفعال بعد التنفيذ.
