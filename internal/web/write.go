@@ -173,10 +173,38 @@ func (s *Server) handleChatSend(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad conversation id")
 		return
 	}
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(chatWithin + 10*time.Second))
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(chatWithin + 10*time.Second))
+	started := false
+	line := func(v any) {
+		if !started {
+			h := w.Header()
+			h.Set("Content-Type", "application/x-ndjson")
+			h.Set("Cache-Control", "no-store")
+			h.Set("X-Accel-Buffering", "no")
+			w.WriteHeader(http.StatusOK)
+			started = true
+		}
+		_ = json.NewEncoder(w).Encode(v)
+		_ = rc.Flush()
+	}
+	ctx := ipc.WithEvents(ipc.WithTimeout(r.Context(), chatWithin), func(raw json.RawMessage) {
+		line(map[string]json.RawMessage{"event": raw})
+	})
 	var out json.RawMessage
-	err := s.agent.Call(ipc.WithTimeout(r.Context(), chatWithin), ipc.MethodChatSend, body, &out)
-	s.writeResult(w, err, out)
+	err := s.agent.Call(ctx, ipc.MethodChatSend, body, &out)
+	switch {
+	case !started:
+		s.writeResult(w, err, out)
+	case err == nil:
+		line(map[string]json.RawMessage{"result": out})
+	case errors.Is(err, ipc.ErrInvalid):
+		line(map[string]any{"error": map[string]string{"kind": "invalid", "message": err.Error()}})
+	case errors.Is(err, ipc.ErrNotFound):
+		line(map[string]any{"error": map[string]string{"kind": "invalid", "message": "not found"}})
+	default:
+		line(map[string]any{"error": map[string]string{"kind": "down"}})
+	}
 }
 
 func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {

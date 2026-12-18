@@ -176,3 +176,38 @@ func TestWrite_RemoteNeedsAFreshSession(t *testing.T) {
 		t.Errorf("agent calls %d", agent.calls)
 	}
 }
+
+type streamAgent struct{ err error }
+
+func (a streamAgent) Call(ctx context.Context, _ string, _, out any) error {
+	on := ipc.Events(ctx)
+	on(json.RawMessage(`{"type":"tool","name":"list_apps"}`))
+	on(json.RawMessage(`{"type":"text","text":"hi"}`))
+	if a.err != nil {
+		return a.err
+	}
+	return json.Unmarshal([]byte(`{"conversation_id":4}`), out)
+}
+
+func TestChatSend_StreamsEventsThenTheResultOrError(t *testing.T) {
+	ss := NewSessions(time.Minute, time.Minute)
+	for _, c := range []struct {
+		err  error
+		last string
+	}{
+		{nil, `{"result":{"conversation_id":4}}`},
+		{ipc.Invalid(errors.New("the hourly limit of chat messages is reached")), `{"error":{"kind":"invalid","message":"the hourly limit of chat messages is reached"}}`},
+		{errors.New("boom"), `{"error":{"kind":"down"}}`},
+	} {
+		srv := New(streamAgent{err: c.err}, ss)
+		cookie := login(t, srv, ss)
+		rec := post(srv.Handler(), "/api/chat/send", testHost, `{"text":"hi"}`, okHeaders, cookie)
+		lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/x-ndjson" || rec.Header().Get("X-Accel-Buffering") != "no" || len(lines) != 3 {
+			t.Fatalf("%v: %d %v %q", c.err, rec.Code, rec.Header(), rec.Body)
+		}
+		if lines[0] != `{"event":{"type":"tool","name":"list_apps"}}` || lines[2] != c.last {
+			t.Errorf("%v: lines %q", c.err, lines)
+		}
+	}
+}
