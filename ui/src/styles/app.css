@@ -754,7 +754,24 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .db-tables { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--text-xs); }
 .db-tables li { display: flex; justify-content: space-between; gap: 12px; }
 
-.sec-page { width: 100%; max-width: 880px; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; }
+.sec-split { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.sec-split > .card.is-panel { min-height: 0; }
+.sec-detail { min-height: 0; display: flex; flex-direction: column; }
+.sec-detail > .sec-card { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sec-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sec-check { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; border-inline-start: 3px solid transparent; }
+.sec-check:hover { background: var(--color-surface-inset); }
+.sec-check[aria-current="true"] { background: var(--color-surface-raised); border-inline-start-color: var(--accent-violet); }
+.sec-check[data-state="attention"] b { color: var(--accent-amber); }
+.sec-check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sec-check-head b { font-weight: var(--weight-medium); font-size: var(--text-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-check-head .badge { flex: none; }
+.sec-check-sentence { font-size: var(--text-xs); color: var(--text-tertiary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 1023px) {
+  .sec-split { display: flex; flex: none; }
+  .sec-split > .card.is-panel { flex: none; }
+  .sec-detail > .sec-card { overflow: visible; }
+}
 .sec-card { padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .sec-card[data-state="attention"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-amber) 45%, transparent); }
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
