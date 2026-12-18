@@ -107,3 +107,20 @@ func TestStore_Migration8_FixesIncidentCauseText(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestStore_EventsBetween_ReachesAnOldWindowPastNewerRows(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	old := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	evs := []model.Event{{At: old, Kind: "unit_failed"}}
+	for i := 0; i < 5; i++ {
+		evs = append(evs, model.Event{At: old.Add(time.Duration(i+1) * time.Hour), Kind: "noise"})
+	}
+	if err := s.InsertEvents(ctx, evs); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.EventsBetween(ctx, old, old.Add(time.Minute), 2)
+	if err != nil || len(got) != 1 || got[0].Kind != "unit_failed" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}

@@ -65,7 +65,11 @@ func (s *Store) InsertEvents(ctx context.Context, events []model.Event) error {
 }
 
 func (s *Store) Events(ctx context.Context, since time.Time, limit int) ([]model.Event, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail, text_ar, text_en FROM events WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?`, since.Unix(), limit)
+	return s.EventsBetween(ctx, since, time.Unix(1<<62, 0), limit)
+}
+
+func (s *Store) EventsBetween(ctx context.Context, from, to time.Time, limit int) ([]model.Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail, text_ar, text_en FROM events WHERE at >= ? AND at <= ? ORDER BY at DESC, id DESC LIMIT ?`, from.Unix(), to.Unix(), limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: query events: %w", err)
 	}

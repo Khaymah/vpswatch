@@ -130,11 +130,20 @@ export interface Recurrence {
   text: LText;
 }
 
+export interface SiteImpact {
+  app_id: string;
+  app: string;
+  errors_5xx: number;
+  usual_errors_5xx: number;
+}
+
 export interface Incident {
   id: number;
   app_id?: string;
   trigger?: Trigger;
   recurrence?: Recurrence;
+  during?: VpsEvent[] | null;
+  sites?: SiteImpact[] | null;
   before?: VpsEvent[] | null;
   started_at: string;
   ended_at: string;

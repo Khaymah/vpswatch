@@ -141,7 +141,7 @@ func (a *agent) appTraffic(app model.App, now time.Time) []model.HourTraffic {
 func (a *agent) eventsBetween(ctx context.Context, from, to time.Time, keep func(model.Event) bool, limit int) []model.Event {
 	var all []model.Event
 	if a.store != nil {
-		if list, err := a.store.Events(ctx, from, 2000); err == nil {
+		if list, err := a.store.EventsBetween(ctx, from, to, 2000); err == nil {
 			all = list
 		}
 	}
@@ -310,16 +310,24 @@ func (a *agent) appLogErrors(app model.App, now time.Time) ([]model.LogErrorGrou
 	return out, perHour
 }
 
+const (
+	impactAfter    = 5 * time.Minute
+	maxImpactSites = 10
+)
+
 type incidentView struct {
 	model.Incident
-	App        string            `json:"app_id,omitempty"`
-	Trigger    model.Trigger     `json:"trigger"`
-	Before     []model.Event     `json:"before"`
-	Recurrence *model.Recurrence `json:"recurrence,omitempty"`
+	App        string             `json:"app_id,omitempty"`
+	Trigger    model.Trigger      `json:"trigger"`
+	Before     []model.Event      `json:"before"`
+	Recurrence *model.Recurrence  `json:"recurrence,omitempty"`
+	During     []model.Event      `json:"during"`
+	Sites      []model.SiteImpact `json:"sites"`
 }
 
 func (a *agent) incidentView(ctx context.Context, inc model.Incident) incidentView {
 	out := incidentView{Incident: inc}
+	now := time.Now()
 	apps := a.view.Apps()
 	in := analyze.TriggerInput{Start: inc.StartedAt, Cron: a.view.Inventory().Cron}
 	culprit := analyze.IncidentGroup(inc)
@@ -328,7 +336,7 @@ func (a *agent) incidentView(ctx context.Context, inc model.Incident) incidentVi
 			out.App = id
 			if app, ok := a.view.App(id); ok {
 				in.App = app.Name
-				in.Traffic = a.appTraffic(app, time.Now())
+				in.Traffic = a.appTraffic(app, now)
 			}
 		}
 	}
@@ -337,8 +345,28 @@ func (a *agent) incidentView(ctx context.Context, inc model.Incident) incidentVi
 	}, 30)
 	in.Events = out.Before
 	out.Trigger = analyze.IncidentTrigger(in)
-	if r, ok := analyze.GroupRecurrence(a.view.Incidents(), culprit, time.Now()); ok {
+	if r, ok := analyze.GroupRecurrence(a.view.Incidents(), culprit, now); ok {
 		out.Recurrence = &r
+	}
+	end := inc.EndedAt
+	if end.IsZero() {
+		end = now
+	}
+	out.During = a.eventsBetween(ctx, inc.StartedAt, end.Add(impactAfter), func(e model.Event) bool {
+		return analyze.ImpactEvent(e) && (culprit == "" || e.GroupKey != culprit)
+	}, 20)
+	out.Sites = []model.SiteImpact{}
+	for _, app := range apps {
+		if len(app.Domains) == 0 || app.ID == out.App {
+			continue
+		}
+		if errs, usual, ok := analyze.SiteErrors(inc.StartedAt, end, a.appTraffic(app, now)); ok {
+			out.Sites = append(out.Sites, model.SiteImpact{AppID: app.ID, App: app.Name, Errors5xx: errs, UsualErrors5xx: usual})
+		}
+	}
+	sort.Slice(out.Sites, func(i, j int) bool { return out.Sites[i].Errors5xx > out.Sites[j].Errors5xx })
+	if len(out.Sites) > maxImpactSites {
+		out.Sites = out.Sites[:maxImpactSites]
 	}
 	return out
 }
