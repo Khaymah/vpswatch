@@ -921,3 +921,14 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .ev-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-clip > * { white-space: nowrap; }
 .filter-bar .ev-kind { flex: none; width: auto; max-width: 200px; height: 34px; padding: 0 12px; }
+
+.files-status { flex: none; }
+.status-card.files-status { padding-block: 12px; gap: 2px; }
+.files-status .status-sentence { font-size: var(--text-lg); }
+.waste-table { table-layout: fixed; min-width: 640px; }
+.waste-table .waste-kind { width: 150px; }
+.waste-table .waste-owner { width: 200px; }
+.waste-table .waste-size { width: 100px; }
+.waste-table .mono { overflow-wrap: anywhere; }
+.db-body { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 1023px) { .page-fit.files > .card.is-panel { flex: none; height: 560px; } }

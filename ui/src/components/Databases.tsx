@@ -82,8 +82,7 @@ export function Databases({ databases, slow, pgSlow }: { databases: Database[]; 
   const hasPg = databases.some((d) => d.engine === "postgres");
   const hasPgNumber = databases.some((d) => d.engine === "postgres" && PG_OID.test(d.name));
   return (
-    <section className="home-section" aria-labelledby="f-db">
-      <h2 id="f-db">{t("db.title")}</h2>
+    <div className="db-body">
       {databases.length === 0 ? (
         <div className="state">
           <strong>{t("db.none")}</strong>
@@ -124,6 +123,6 @@ export function Databases({ databases, slow, pgSlow }: { databases: Database[]; 
           )}
         </>
       )}
-    </section>
+    </div>
   );
 }
