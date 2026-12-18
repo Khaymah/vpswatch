@@ -37,11 +37,6 @@ func actionsAgent(t *testing.T, l act.Allowlist, loadErr error, f *fakeExec) *ag
 	a.actions.load = func() (act.Allowlist, error) { return l, loadErr }
 	a.actions.call = func(_ string, req act.Request, _ time.Duration) (act.Response, error) {
 		f.reqs = append(f.reqs, req)
-		if f.resp.Record != nil {
-			r := *f.resp.Record
-			r.RunID = req.RunID
-			f.resp.Record = &r
-		}
 		return f.resp, f.err
 	}
 	return a
@@ -102,14 +97,14 @@ func TestRunAction_NeedsAFreshNonceForTheSameSession(t *testing.T) {
 		t.Fatalf("run %+v %v", rec, err)
 	}
 	req := f.reqs[0]
-	if req.Op != act.OpRun || req.Hash != agentList.Actions[0].Hash() || req.Source != act.SourceChat || len(req.RunID) != 16 {
+	if req.Op != act.OpRun || req.Hash != agentList.Actions[0].Hash() || req.Source != act.SourceChat {
 		t.Fatalf("req %+v", req)
 	}
 	if _, err := a.runAction(runParams{ID: "redis", Nonce: p.Nonce, Session: "web-aa"}); err == nil {
 		t.Fatal("a nonce ran twice")
 	}
 	e := <-a.eventCh
-	if e.Kind != model.EventActionRun || e.Severity != model.SeverityWarning || !strings.HasPrefix(e.Detail, "run="+req.RunID) {
+	if e.Kind != model.EventActionRun || e.Severity != model.SeverityWarning || !strings.HasPrefix(e.Detail, "run="+rec.RunID) {
 		t.Fatalf("event %+v", e)
 	}
 }

@@ -21,7 +21,7 @@ import (
 const (
 	nonceTTL       = 60 * time.Second
 	maxNonces      = 20
-	actionCallWait = act.RunTimeout + 30*time.Second
+	actionCallWait = 100 * time.Second
 	reconcileSpan  = 24 * time.Hour
 
 	ReasonNoFile     = "no_file"
@@ -203,6 +203,13 @@ func (a *agent) takeNonce(p runParams, now time.Time) (pendingAction, error) {
 	if !ok || now.After(pa.expires) || pa.id != p.ID || pa.session == "" || pa.session != p.Session {
 		return pendingAction{}, ipc.Invalid(errors.New("this confirmation expired; press the button again"))
 	}
+	return pa, nil
+}
+
+func (a *agent) spendSlot(now time.Time) error {
+	s := &a.actions
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	kept := s.history[:0]
 	for _, t := range s.history {
 		if now.Sub(t) < time.Hour {
@@ -211,10 +218,10 @@ func (a *agent) takeNonce(p runParams, now time.Time) (pendingAction, error) {
 	}
 	s.history = kept
 	if len(s.history) >= act.MaxPerHour {
-		return pendingAction{}, ipc.Invalid(fmt.Errorf("at most %d actions an hour", act.MaxPerHour))
+		return ipc.Invalid(fmt.Errorf("at most %d actions an hour", act.MaxPerHour))
 	}
 	s.history = append(s.history, now)
-	return pa, nil
+	return nil
 }
 
 func (a *agent) runAction(p runParams) (act.Record, error) {
@@ -234,15 +241,14 @@ func (a *agent) runAction(p runParams) (act.Record, error) {
 	if reason != "" {
 		return act.Record{}, ipc.Invalid(fmt.Errorf("actions are not available (%s)", reason))
 	}
+	if err := a.spendSlot(now); err != nil {
+		return act.Record{}, err
+	}
 	source := act.SourceDashboard
 	if p.Source == act.SourceChat {
 		source = act.SourceChat
 	}
-	b := make([]byte, 8)
-	if _, err := rand.Read(b); err != nil {
-		return act.Record{}, err
-	}
-	resp, err := a.actions.exec(act.Request{Op: act.OpRun, RunID: hex.EncodeToString(b), ID: pa.id, Hash: pa.hash, Source: source}, actionCallWait)
+	resp, err := a.actions.exec(act.Request{Op: act.OpRun, ID: pa.id, Hash: pa.hash, Source: source}, actionCallWait)
 	if resp.Record == nil {
 		if err == nil {
 			err = errors.New("act: the executor returned no result")
@@ -289,7 +295,7 @@ func (a *agent) reconcileActions(ctx context.Context) {
 		return
 	}
 	since := time.Now().Add(-reconcileSpan)
-	events, err := a.store.Events(ctx, since.Add(-time.Minute), 5000)
+	events, err := a.store.EventsOfKind(ctx, model.EventActionRun, since.Add(-time.Minute), 5000)
 	if err != nil {
 		slog.Warn("reconcile actions", "err", err)
 		return

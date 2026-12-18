@@ -124,3 +124,19 @@ func TestStore_EventsBetween_ReachesAnOldWindowPastNewerRows(t *testing.T) {
 		t.Fatalf("got %+v %v", got, err)
 	}
 }
+
+func TestStore_EventsOfKind_SkipsOtherKinds(t *testing.T) {
+	s := openTest(t)
+	now := time.Unix(1764600000, 0)
+	evs := []model.Event{{At: now.Add(-2 * time.Hour), Kind: model.EventActionRun, Detail: "old"}, {At: now, Kind: model.EventActionRun, Detail: "run=a"}}
+	for i := 0; i < 20; i++ {
+		evs = append(evs, model.Event{At: now.Add(time.Duration(i) * time.Second), Kind: model.EventFileChanged})
+	}
+	if err := s.InsertEvents(ctx, evs); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.EventsOfKind(ctx, model.EventActionRun, now.Add(-time.Hour), 5)
+	if err != nil || len(got) != 1 || got[0].Detail != "run=a" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}
