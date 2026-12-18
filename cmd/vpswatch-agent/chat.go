@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -120,6 +121,14 @@ func chatEvents(list []model.Event, ai config.AI, lang string) []chatEvent {
 
 func (a *agent) chatTools(conf config.Config, lang string) ([]chat.Tool, []string) {
 	idProp := map[string]any{"id": map[string]any{"type": "string", "description": "The app id from list_apps."}}
+	watchProps := map[string]any{
+		"target":      map[string]any{"type": "string", "description": "app:<app id> or project:<project name>."},
+		"metric":      map[string]any{"type": "string", "enum": model.WatchMetrics},
+		"op":          map[string]any{"type": "string", "enum": []string{model.WatchAbove, model.WatchBelow}},
+		"value":       map[string]any{"type": "number"},
+		"for_minutes": map[string]any{"type": "integer", "description": "How long the condition must hold before the alert, 0 to 1440."},
+		"severity":    map[string]any{"type": "string", "enum": []string{model.SeverityInfo, model.SeverityWarning, model.SeverityCritical}},
+	}
 	all := []chat.Tool{
 		{Name: "server_overview", Scope: config.ChatScopeSummary, Description: "The server's overall state and the current problems vpswatch found, each with why it matters, what to do and ready commands.", Run: func(context.Context, json.RawMessage) (any, error) {
 			o := a.view.Overview()
@@ -174,6 +183,14 @@ func (a *agent) chatTools(conf config.Config, lang string) ([]chat.Tool, []strin
 				}
 			}
 			return app, nil
+		}},
+		{Name: "propose_watch", Scope: config.ChatScopeApps, Description: "Check a watch the owner asked for and return it as a block to show them. It saves nothing. target is app:<id from list_apps> or project:<project name>. value units: ram_bytes in megabytes, cpu_pct and error_pct in percent, requests_24h as a count; down needs no op or value.", Properties: watchProps, Required: []string{"target", "metric", "severity"}, Run: func(_ context.Context, raw json.RawMessage) (any, error) {
+			w, err := a.proposeWatch(conf, raw)
+			if err != nil {
+				return nil, err
+			}
+			b, _ := json.Marshal(w)
+			return "Copy this block into your answer unchanged:\n```vpswatch-watch\n" + string(b) + "\n```", nil
 		}},
 		{Name: "list_spikes", Scope: config.ChatScopeIncidents, Description: "Recent CPU spikes (incidents): when, how high, the cause and the culprit groups.", Run: func(context.Context, json.RawMessage) (any, error) {
 			list := a.view.Incidents()
@@ -435,4 +452,37 @@ func (a *agent) chatHandlers(h map[string]ipc.Handler) {
 		}
 		return map[string]int64{"deleted": n}, nil
 	}
+}
+
+func (a *agent) proposeWatch(conf config.Config, raw json.RawMessage) (model.Watch, error) {
+	var p struct {
+		Target     string  `json:"target"`
+		Metric     string  `json:"metric"`
+		Op         string  `json:"op"`
+		Value      float64 `json:"value"`
+		ForMinutes int     `json:"for_minutes"`
+		Severity   string  `json:"severity"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return model.Watch{}, err
+	}
+	w := model.Watch{ID: "new", Target: p.Target, Metric: p.Metric, Op: p.Op, Value: p.Value, For: time.Duration(p.ForMinutes) * time.Minute, Severity: p.Severity}
+	if w.Metric == model.WatchRAMBytes {
+		w.Value = math.Round(p.Value * (1 << 20))
+	}
+	if w.Metric == model.WatchDown {
+		w.Op, w.Value = "", 0
+	}
+	if err := config.ValidateWatch(w); err != nil {
+		return model.Watch{}, err
+	}
+	if id, ok := strings.CutPrefix(w.Target, model.WatchTargetApp); ok {
+		if _, found := a.view.App(id); !found {
+			return model.Watch{}, errors.New("no app with this id, call list_apps first")
+		}
+	} else if name := strings.TrimPrefix(w.Target, model.WatchTargetProject); !slices.ContainsFunc(conf.Projects, func(p config.Project) bool { return p.Name == name }) {
+		return model.Watch{}, errors.New("no project with this name; the owner defines projects in Settings")
+	}
+	w.ID = ""
+	return w, nil
 }

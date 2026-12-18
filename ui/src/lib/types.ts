@@ -548,6 +548,19 @@ export interface ProjectSettings {
   apps: string[] | null;
 }
 
+export type WatchMetric = "ram_bytes" | "cpu_pct" | "down" | "requests_24h" | "error_pct";
+export type WatchOp = "above" | "below" | "";
+
+export interface Watch {
+  id: string;
+  target: string;
+  metric: WatchMetric;
+  op: WatchOp;
+  value: number;
+  for_ns: number;
+  severity: Severity;
+}
+
 export interface SettingsData {
   language: "ar" | "en";
   onboarded: boolean;
@@ -563,6 +576,7 @@ export interface SettingsData {
   inventory: { panel: string; nginx_conf_dirs: string[] | null };
   insights: { unused_after_days: number; ignored: IgnoredInsight[] | null };
   projects: ProjectSettings[] | null;
+  watches: Watch[] | null;
   update: { channel: "auto" | "stable" | "rc" | "off" };
   checks: { sites: boolean; backup_dirs: string[] | null };
   ai: AISettings;

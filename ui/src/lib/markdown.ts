@@ -5,10 +5,10 @@ export type MdBlock =
   | { kind: "para"; text: string }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] }
-  | { kind: "code"; text: string }
+  | { kind: "code"; text: string; lang?: string }
   | { kind: "rule" };
 
-const FENCE = /^\s*```/;
+const FENCE = /^\s*```\s*([\w-]*)/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBER = /^\s*\d+[.)]\s+(.*)$/;
@@ -33,12 +33,14 @@ export function parseMarkdown(src: string): MdBlock[] {
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    if (FENCE.test(line)) {
+    const fence = FENCE.exec(line);
+    if (fence) {
       flush();
+      const lang = fence[1];
       const body: string[] = [];
       while (++i < lines.length && !FENCE.test(lines[i]!)) body.push(lines[i]!);
       const text = body.join("\n").replace(/\n+$/, "");
-      if (text.trim() !== "") out.push({ kind: "code", text });
+      if (text.trim() !== "") out.push(lang ? { kind: "code", text, lang } : { kind: "code", text });
       continue;
     }
     if (line.trim() === "") {

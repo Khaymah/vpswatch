@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { Markdown } from "../components/chat/Markdown";
+import { WatchProposal } from "../components/watch/WatchProposal";
 import { WriteNotice } from "../components/settings/WriteNotice";
 import { CHAT_MAX, chatErrorKey, deleteChats, sendChat, useChatAvailable, type ChatEvent } from "../lib/chat";
 import { dataOf } from "../lib/feed";
@@ -38,11 +39,18 @@ function useAppRef() {
     }
     return m;
   }, [apps]);
-  return { app: (s: string) => byName.get(s.trim().toLowerCase()) ?? null, onApp: (id: string) => open("app", id) };
+  const names = useMemo(() => new Map(apps.map((a) => [a.id, a.name])), [apps]);
+  return { app: (s: string) => byName.get(s.trim().toLowerCase()) ?? null, onApp: (id: string) => open("app", id), name: (id: string) => names.get(id) ?? null };
+}
+
+function useBlock(live: boolean) {
+  const ref = useAppRef();
+  return (lang: string, text: string) => (lang === "vpswatch-watch" ? <WatchProposal json={text} appName={ref.name} live={live} /> : undefined);
 }
 
 function Bubble({ m }: { m: ChatMessage }) {
   const ref = useAppRef();
+  const block = useBlock(false);
   if (m.role === "user") {
     return (
       <div className="chat-msg chat-user" dir="auto">
@@ -52,7 +60,7 @@ function Bubble({ m }: { m: ChatMessage }) {
   }
   return (
     <div className="chat-msg chat-bot">
-      <Markdown text={m.text} {...ref} />
+      <Markdown text={m.text} app={ref.app} onApp={ref.onApp} block={block} />
       {(m.tools?.length ?? 0) > 0 && (
         <details className="chat-read">
           <summary>{t("chat.readData")}</summary>
@@ -72,6 +80,7 @@ function Bubble({ m }: { m: ChatMessage }) {
 
 function Live({ d }: { d: Draft }) {
   const ref = useAppRef();
+  const block = useBlock(true);
   const writing = d.text.trim() !== "";
   return (
     <>
@@ -88,7 +97,7 @@ function Live({ d }: { d: Draft }) {
           ))}
           {!writing && d.tools.length === 0 && <span className="chat-step is-busy">{t("chat.thinkingShort")}</span>}
         </div>
-        {writing ? <Markdown text={d.text} {...ref} /> : <p className="chat-wait">{t("chat.wait")}</p>}
+        {writing ? <Markdown text={d.text} app={ref.app} onApp={ref.onApp} block={block} /> : <p className="chat-wait">{t("chat.wait")}</p>}
       </div>
     </>
   );

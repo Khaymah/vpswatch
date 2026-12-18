@@ -225,10 +225,12 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 - **التقرير** (`analyze.Report`): متوسطات كل group من عينات الساعة، والزيارات اليومية من جدول `traffic_days`، وحصة كل تطبيق ومشروع. الـ CSV بيتبني في الـ agent.
 - **أكتر من سيرفر:** ‏`vpswatch overview` على جهاز المستخدم بيشغّل `vpswatch summary` على كل سيرفر عبر SSH. مفيش listener جديد ولا خدمة مركزية.
 - **`internal/explain`**: طلب واحد لـ Claude بالـ SDK الرسمي، بعد `Redact`. مقفول by default.
+- **المتابعات** (`watches` في الإعدادات): ‏`analyze.Watches` (pure) بيحوّل الشرط اللي استمر مدته لـ `Insight` نوعه `watch`، فالتنبيه بيخرج ويتقفل من الـ dispatcher الموجود. الـ agent شايل وقت بداية كل شرط في الذاكرة بس.
 - **`internal/chat`** (ADR-0010): المحادثة بتشتغل في الـ agent (`chat.send` على الـ IPC)، بنفس المفتاح والتفعيل بتوع `explain`.
   الأدوات read-only على الـ view والـ store (`cmd/vpswatch-agent/chat.go`)، والأداة اللي الـ scope بتاعها مقفول (`ai.chat_scopes`) ما بتتبعتش للموديل أصلاً.
   كل نتيجة بتعدّي على `Sanitize`: ‏`Redact`، و `<>` بتتغيّر، وحد 8KB، وجوه `<tool_data>`. أوامر cron بتتشال إلا لو scope العمليات مفعّل.
   المحادثات في `chat_conversations` و `chat_messages` لحد ما الـ owner يمسحها، ونتايج الأدوات ما بتتخزنش. الحدود: 8 أدوات في الرد و20 رسالة في الساعة، وجواب واحد في المرة.
+  أداة `propose_watch` بترجع اقتراح متابعة بس، والحفظ بزرار من الـ owner.
   الرد بيوصل stream: الـ handler بيبعت `ipc.Emit` قبل الرد الأخير (‏`Response.Event`)، والـ web بيحوّلها NDJSON في `/api/chat/send`. الـ UI صفحة `/chat` بـ Markdown renderer داخلي من غير `innerHTML`.
 
 ## Budget
