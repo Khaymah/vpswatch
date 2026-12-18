@@ -92,7 +92,7 @@ function History({ rows }: { rows: ActionRecord[] }) {
 function Body({ v }: { v: ActionsView }) {
   const blocked = blockedKey(v);
   return (
-    <div className="page-fit actions-page">
+    <div className="actions-page">
       <section className="status-card surface-card" data-level={blocked ? "warning" : "normal"}>
         <p className="status-sentence">{t("actions.intro")}</p>
         {blocked && <p className="status-counts">{t(blocked)}</p>}
