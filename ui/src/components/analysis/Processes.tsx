@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Ltr } from "../Ltr";
 import { bytes, count, pct } from "../../lib/format";
+import { CpuPct } from "../CpuPct";
 import { largestShare } from "../../lib/heatmap";
 import { t } from "../../i18n";
 import type { AppProc } from "../../lib/types";
@@ -27,7 +28,7 @@ export function Processes({ procs }: { procs: AppProc[] }) {
               <Ltr className="mono">{p.name}</Ltr> <Ltr className="row-meta">#{p.pid}</Ltr>
             </span>
             <span className="proc-stats">
-              <span>{t("an.col.cpu")} <b className="num">{pct(p.cpu_pct)}</b></span>
+              <span>{t("an.col.cpu")} <b><CpuPct value={p.cpu_pct} /></b></span>
               <span>{t("an.col.mem")} <b className="num">{bytes(p.rss_bytes)}</b></span>
               <span>{t("an.col.threads")} <b className="num">{count(p.threads)}</b></span>
               <span>{t("an.col.files")} <b className="num">{count(p.fds)}</b></span>

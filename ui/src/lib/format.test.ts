@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { afterEach, beforeEach } from "vitest";
 import { iso, setLang } from "../i18n";
-import { bytes, durNs, durationSec, futureSpan, isZeroTime, rate, relative, since, until, uptime } from "./format";
+import { bytes, durNs, durationSec, futureSpan, isZeroTime, rate, relative, since, until, ofOneCore, uptime } from "./format";
 
 describe("bytes", () => {
   it("handles zero, negative and NaN", () => {
@@ -139,5 +139,17 @@ describe("durationSec", () => {
     expect(durationSec(120)).toBe("دقيقتان");
     expect(durationSec(3780)).toBe("ساعة و3 دقائق");
     expect(durationSec(0)).toBe("0 ثانية");
+  });
+});
+
+describe("ofOneCore", () => {
+  it("scales a whole-server share to one core like htop", () => {
+    expect(ofOneCore(25, 4)).toBe(100);
+    expect(ofOneCore(2.5, 8)).toBe(20);
+  });
+  it("has nothing to add on one core or unknown cores", () => {
+    expect(ofOneCore(50, 1)).toBeNull();
+    expect(ofOneCore(50, 0)).toBeNull();
+    expect(ofOneCore(Number.NaN, 4)).toBeNull();
   });
 });

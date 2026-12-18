@@ -10,7 +10,8 @@ import { useMemo, useState } from "react";
 import { useNav, useSearchParam } from "../lib/router";
 import { useSheets } from "../lib/sheets";
 import type { Group } from "../lib/compact";
-import { useIncident, useIncidents, useLive, useServiceKeys } from "../lib/hooks";
+import { useConfig, useIncident, useIncidents, useLive, useServiceKeys } from "../lib/hooks";
+import { dataOf } from "../lib/feed";
 import { bytes, cmdline, dateTime, incidentDuration, isOpen, pct, relative } from "../lib/format";
 import type { Cause, Incident, Live } from "../lib/types";
 
@@ -297,6 +298,8 @@ export function CpuForensics() {
   const group = selected ? list.filter((i) => groupOf(i) === groupOf(selected)) : [];
   const groups = useMemo(() => new Set(list.map(groupOf)).size, [list]);
   const since = list.length > 0 ? list[list.length - 1]!.started_at : null;
+  const kept = Number(dataOf(useConfig())?.agent?.max_incidents ?? 0);
+  const countKey = kept > 0 && list.length >= kept ? "cpu.countCapped" : "cpu.countSince";
 
   return (
     <div className="page-fit">
@@ -305,7 +308,7 @@ export function CpuForensics() {
         <Panel
           title={t("cpu.incidents")}
           icon="incident"
-          sub={view !== "live" && list.length > 0 && since ? t("cpu.countSince", { n: list.length, g: groups, t: relative(since) }) : view === "live" ? t("cpu.topSub") : undefined}
+          sub={view !== "live" && list.length > 0 && since ? t(countKey, { n: list.length, g: groups, t: relative(since) }) : view === "live" ? t("cpu.topSub") : undefined}
           actions={
             <div className="seg" role="group" aria-label={t("cpu.viewLabel")}>
               {VIEWS.map((v) => (
