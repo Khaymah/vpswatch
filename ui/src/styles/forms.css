@@ -14,6 +14,13 @@
   .settings-split > .card.is-panel { flex: none; }
   .settings-detail { overflow: visible; }
 }
+@media (max-width: 767px) {
+  .settings-split .card-body:has(> .set-nav) { display: flex; flex-direction: row; align-items: center; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  .set-nav { flex-direction: row; flex: none; }
+  .set-nav-btn { width: auto; white-space: nowrap; border-inline-start: 0; border-bottom: 2px solid transparent; border-radius: var(--radius-md) var(--radius-md) 0 0; }
+  .set-nav-btn[aria-current="true"] { border-bottom-color: var(--accent-violet); }
+  .set-nav-group { flex: none; margin: 0 8px; white-space: nowrap; }
+}
 .set-card { padding: 20px; gap: 16px; }
 .set-card .card-head h2 { font-weight: var(--weight-medium); }
 .set-help { color: var(--text-secondary); font-size: var(--text-sm); }

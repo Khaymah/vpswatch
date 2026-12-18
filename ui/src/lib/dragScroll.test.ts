@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRAG_THRESHOLD_PX, dragged, wheelToInline } from "./dragScroll";
+import { DRAG_THRESHOLD_PX, dragged, revealDelta, wheelToInline } from "./dragScroll";
 
 describe("dragged", () => {
   it("starts only past the threshold, in either direction", () => {
@@ -22,4 +22,12 @@ describe("wheelToInline", () => {
   it("leaves a horizontal wheel to the browser", () => {
     expect(wheelToInline(30, 10, false)).toBe(0);
   });
+});
+
+describe("revealDelta", () => {
+  const box = { left: 100, right: 300 };
+  it("leaves a visible tab alone", () => expect(revealDelta({ left: 120, right: 180 }, box)).toBe(0));
+  it("scrolls toward a tab cut on the right", () => expect(revealDelta({ left: 280, right: 340 }, box)).toBe(48));
+  it("scrolls toward a tab cut on the left", () => expect(revealDelta({ left: 60, right: 120 }, box)).toBe(-48));
+  it("ignores a tab wider than the strip", () => expect(revealDelta({ left: 0, right: 400 }, box)).toBe(0));
 });
