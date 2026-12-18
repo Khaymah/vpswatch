@@ -1,0 +1,1 @@
+UPDATE events SET text_ar = replace(replace(replace(text_ar, char(1), 'المعالج'), char(2), 'انتظار القرص'), char(3), 'ما يأخذه المزوّد من المعالج') WHERE kind IN ('incident_opened', 'incident_closed') AND (instr(text_ar, char(1)) > 0 OR instr(text_ar, char(2)) > 0 OR instr(text_ar, char(3)) > 0);

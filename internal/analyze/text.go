@@ -128,12 +128,12 @@ func diskName(mount string) model.Text {
 	return model.Text{AR: "القرص (" + mount + ")", EN: "Disk " + mount}
 }
 
-var causeAR = map[string]string{"cpu": "المعالج", "iowait": "انتظار القرص", "steal": "ما يأخذه المزوّد من المعالج", "mixed": "المعالج وانتظار القرص"}
+var causeAR = map[string]string{"unknown": "المعالج", "cpu": "المعالج", "iowait": "انتظار القرص", "steal": "ما يأخذه المزوّد من المعالج", "mixed": "المعالج وانتظار القرص"}
 
 func IncidentText(inc model.Incident, closed bool) model.Text {
-	cause := causeAR[string(inc.Cause)]
+	cause := causeAR[inc.Cause.String()]
 	if cause == "" {
-		cause = string(inc.Cause)
+		cause = inc.Cause.String()
 	}
 	if closed {
 		d := inc.EndedAt.Sub(inc.StartedAt).Round(time.Second)
