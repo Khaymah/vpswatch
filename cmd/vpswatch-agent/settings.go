@@ -121,6 +121,7 @@ var insightKinds = []string{
 	analyze.RuleCrashLoop, analyze.RuleStarved, analyze.InsightSiteDown, analyze.InsightSiteDNS, analyze.InsightCertExpiring, analyze.InsightCertProblem,
 	analyze.InsightExposed, analyze.InsightSSHPassword, analyze.InsightSSHRoot, analyze.InsightSSHNewLogin, analyze.InsightUpdates, analyze.InsightEOL,
 	analyze.InsightNoBackup, analyze.InsightHygiene, analyze.InsightSlowQueries, model.EventIncidentOpened, model.EventAgentUpdated, model.EventSettingsChanged,
+	model.EventProcessKilled, model.EventAccountAdded, analyze.InsightRecurring,
 }
 
 func (a *agent) settingsView() settingsView {

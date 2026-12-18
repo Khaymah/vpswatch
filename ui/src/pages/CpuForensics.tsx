@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
 import { Ltr } from "../components/Ltr";
 import { Async } from "../components/Async";
 import { Panel } from "../components/Card";
@@ -231,6 +231,11 @@ function DetailPanel({ id, group }: { id: number | null; group: Incident[] }) {
     <Async state={state} skeletonHeight={320}>
       {(i) => (
         <>
+          {i.recurrence && (
+            <p className="plain-sentence">
+              <b>{t("cpu.recurrence")}</b> {tx(i.recurrence.text)}
+            </p>
+          )}
           <Occurrences group={group} selected={i.id} />
           <Detail incident={i} />
         </>

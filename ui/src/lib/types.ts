@@ -118,10 +118,23 @@ export interface Trigger {
   evidence: string[] | null;
 }
 
+export interface Recurrence {
+  kind: "interval" | "hourly" | "daily";
+  every_min?: number;
+  hour: number;
+  minute: number;
+  count: number;
+  days?: number;
+  count_24h: number;
+  last_at: string;
+  text: LText;
+}
+
 export interface Incident {
   id: number;
   app_id?: string;
   trigger?: Trigger;
+  recurrence?: Recurrence;
   before?: VpsEvent[] | null;
   started_at: string;
   ended_at: string;

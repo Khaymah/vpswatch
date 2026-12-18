@@ -20,6 +20,7 @@ const (
 	InsightPressure    = "pressure"
 	InsightNotifyFail  = "notify_failed"
 	InsightDigest      = "digest"
+	InsightRecurring   = "recurring_spikes"
 
 	gib               = 1 << 30
 	wasteWorthBytes   = 1 * gib
@@ -39,6 +40,7 @@ type InsightsInput struct {
 	Channels  []model.ChannelStatus
 	Ignored   map[string]bool
 	Posture   model.Posture
+	Incidents []model.Incident
 }
 
 var severityWeight = map[string]float64{model.SeverityCritical: 100, model.SeverityWarning: 50, model.SeverityInfo: 10}
@@ -68,6 +70,7 @@ func Insights(in InsightsInput) []model.Insight {
 	add(unusedApps(in))
 	add(diskFilling(in))
 	add(diskWaste(in))
+	add(recurringSpikes(in))
 	for _, s := range in.Status {
 		add(pressure(s))
 	}
