@@ -102,6 +102,47 @@
 
 **مخاطر مقبولة:** client على PostgreSQL يقدر يزوّر أرقام الاستعلامات البطيئة (عن طريق `application_name` أو `RAISE LOG`) أو ينسبها لقاعدة موجودة تانية. مفيش نص بيخرج. ومستخدم postgres يقدر يوجّه القراءة لملف `.log` تاني، واللي بيخرج منه عدد ومدة بس.
 
+## Amendment 4 (2026-12-18): صفحة «السجلات» وقراءة أرقام من الـ journal
+
+> **English summary:** Proposed, waiting for the owner. A Logs page groups what vpswatch already reads (operations,
+> SSH, website numbers, slow queries) and adds four narrow journal readers: cron run times, repeated error messages
+> of one service on demand, kernel OOM kills and segfaults (process name and count), and sudo use and new accounts
+> (user names and counts). No raw line is stored or sent; commands, arguments and addresses never leave the agent.
+
+**الحالة: مقترح، مستني موافقة الـ owner.** الـ owner طلب متابعة السجلات (Operation و Run و Cron و Website و Security و SSH و Soft) واختار الخيار A في `Plan/UX/logs-analysis.md`، على مراحل.
+
+نفس قاعدة القرار: أرقام وأسماء، أو رسائل متكررة بعد `applog.Mask`، ومن غير تخزين سطور. والقراءة من الـ journal بس عن طريق `journalctl` بفلتر ضيق (زي قراءة SSH الموجودة في `checks.Logins`): مهلة 30 ثانية، وآخر 24 ساعة، وحد لعدد السطور، وحد 8MiB للناتج.
+
+### اللي مفيش فيه قراءة جديدة
+
+- **العمليات:** أحداث vpswatch نفسه (تغيير الإعدادات، والتحديث، وبداية الـ agent) من جدول الأحداث.
+- **المواقع:** أرقام الـ access logs وأخطاء nginx لكل تطبيق (Amendment 2)، متجمّعة في جدول واحد.
+- **SSH:** محاولات الدخول الموجودة في فحوصات الأمان.
+- **الأعطال (جزء):** الاستعلامات البطيئة (MySQL و PostgreSQL) وسجل php-fpm البطيء، زي ما هم.
+
+### القراءة الجديدة
+
+1. **آخر تشغيل لكل مهمة cron.** ‏`journalctl -t CRON` (و `-u cron -u crond`) لآخر 24 ساعة. من سطر `(user) CMD (...)` بنقارن الأمر جوه الـ agent بالأوامر اللي في الـ inventory (تطابق كامل بعد trim)، وبيخرج: رقم المهمة في الـ inventory، وآخر وقت تشغيل، وعدد مرات التشغيل. **نص الأمر من الـ journal ما بيخرجش**، والأمر اللي ما يطابقش مهمة معروفة بيتعدّ بس تحت «مهام غير معروفة».
+   - cron العادي ما بيسجّلش نجح ولا فشل، فالنتيجة بتتعرض «غير معروفة». الـ systemd timers نتيجتها معروفة من حالة الوحدة (موجودة النهارده).
+2. **رسائل الخطأ المتكررة لخدمة واحدة.** ‏`journalctl -u <unit> -p err` لآخر 24 ساعة، عند فتح شيت الخدمة بس، وما بتتخزنش. بنفس قواعد `applog`: الـ `Mask`، وأعلى 5 رسائل اتكررت مرتين على الأقل، و 160 byte للرسالة. الوحدة لازم تكون موجودة في تقرير الخدمات، والطلب مرة كل 20 ثانية لكل وحدة.
+3. **OOM و segfault من الـ kernel.** ‏`journalctl -k -p warning` لآخر 24 ساعة، مع دورة الفحوصات. بناخد من `Out of memory: Killed process N (name)` و `oom-kill:... task=name` و `name[N]: segfault at`: اسم العملية (`comm`، لحد 15 حرف من غير control أو bidi characters)، والعدد، وآخر وقت. العنوان والـ registers والمكتبة ما بيتقروش. وكل OOM kill جديد بيطلع حدث باسم العملية.
+4. **sudo والحسابات الجديدة.** ‏`journalctl -t sudo -t useradd -t usermod -t groupadd` لآخر 24 ساعة، مع دورة الفحوصات.
+   - من سطر sudo: المستخدم اللي شغّل (قبل أول ` : `) والمستخدم الهدف (`USER=`) بس، والعدد، وآخر وقت. السطر بيتقطع قبل `COMMAND=`، فالأمر ما بيتقريش أصلاً. ومحاولات الباسورد الغلط بتتعدّ.
+   - من useradd و usermod: اسم الحساب الجديد والـ UID، وإضافة حساب لجروب `sudo` أو `wheel` أو `admin`. كل واحدة بتطلع حدث.
+
+### الحدود والقيود
+
+- الأسماء (مستخدمين وعمليات) لازم تكون حروف وأرقام و `._-` بس، وأي حاجة تانية بتتبدّل بـ `?`.
+- مفيش سطر خام بيتخزن أو بيتبعت، ومفيش زرار بيعمل أي إجراء من الصفحة (report only).
+- لو `journalctl` مش موجود (Alpine أو OpenRC من غير journald) التبويب بيقول «غير متاح على هذا السيرفر»، ومفيش fallback لقراءة `/var/log/syslog` أو `auth.log` في المرحلة دي.
+- الـ parsers في `internal/checks` بـ fixtures، والتحليل في `internal/analyze` pure.
+
+### مخاطر مقبولة (مبدئياً، لحد المراجعة الأمنية)
+
+- أي مستخدم محلي يقدر يكتب في الـ journal بـ `logger -t CRON` أو `-t sudo` ويزوّر أرقام (عدد أو وقت) أو اسم مستخدم. مفيش نص حر بيخرج، والأسماء متفلترة. نقلل ده بقبول السطور اللي الـ `_UID` بتاعها 0 بس (`-o json` بدل `cat`)، والتكلفة parsing أتقل شوية.
+- اسم العملية في OOM أو segfault ممكن يكون أي اسم اختاره صاحب العملية. ده نفس الاسم اللي بيظهر في قايمة العمليات النهارده.
+- رسائل خطأ الخدمة ممكن يفضل فيها اسم شخص مكتوب من غير علامات تنصيص، زي حد سجلات pm2.
+
 ## Security review (2026-12-03)
 
 مراجعة للـ log reader والـ pm2 والـ setup قبل ما الـ repo يبقى public. مفيش Critical. اللي اتصلح:
