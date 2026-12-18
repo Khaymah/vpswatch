@@ -294,6 +294,7 @@ export const en: Record<Key, string> = {
   "sheet.insightGoneHint": "The cause may be gone or you ignored it. Go back to Home.",
   "home.attention": "What needs your attention",
   "home.attentionEmpty": "Nothing needs your attention right now",
+  "home.attentionWarming": "The first checks are still running; results appear within two minutes",
   "home.cleanup": "What you can delete or stop",
   "home.cleanupEmpty": "Nothing to clean up right now",
   "home.cleanupSummary": "You can free {ram} of memory and {disk} of disk.",

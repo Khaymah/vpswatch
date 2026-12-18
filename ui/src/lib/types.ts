@@ -504,6 +504,7 @@ export interface Insight {
 
 export interface Overview {
   at: string;
+  warming?: boolean;
   level: "unknown" | "normal" | "warning" | "critical";
   summary: LText;
   insights: Insight[] | null;
