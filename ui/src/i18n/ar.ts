@@ -552,6 +552,7 @@ export const ar = {
   "health.agentSub": "ميزانية الاستهلاك",
   "health.disks": "الأقراص",
   "health.disksSub": "لكل نقطة تركيب",
+  "health.view": "عرض صحة النظام",
   "health.history": "السجل",
   "health.rangeLabel": "مدى سجل الصحة",
   "health.psiNote": "PSI some avg10: نسبة آخر 10 ثوانٍ التي تعطّلت فيها المهام.",

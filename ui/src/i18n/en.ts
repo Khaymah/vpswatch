@@ -554,6 +554,7 @@ export const en: Record<Key, string> = {
   "health.agentSub": "budget check",
   "health.disks": "Disks",
   "health.disksSub": "per mount",
+  "health.view": "Health view",
   "health.history": "History",
   "health.rangeLabel": "Health history range",
   "health.psiNote": "PSI some avg10: share of the last 10 seconds tasks were stalled.",

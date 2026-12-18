@@ -1,8 +1,8 @@
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { Ltr } from "../components/Ltr";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Async } from "../components/Async";
-import { Card } from "../components/Card";
+import { Card, Panel } from "../components/Card";
 import { RangeSelect } from "../components/RangeSelect";
 import { SeriesChart } from "../components/SeriesChart";
 import { Track } from "../components/Parts";
@@ -149,8 +149,9 @@ function Charts({ series, range }: { series: HostSeries; range: Range }) {
   const avgSteal = pts.length > 0 ? pts.reduce((s, p) => s + p.cpu.steal_pct, 0) / pts.length : 0;
   const stealHigh = avgSteal > STEAL_FLAG_PCT;
   return (
-    <div className="grid grid-2">
-      <Card title={t("health.psiTitle")} icon="pressure">
+    <div className="chart-tiles">
+      <div className="chart-tile">
+        <h3 className="section-title">{t("health.psiTitle")}</h3>
         <SeriesChart
           lines={[
             { key: "cpu", label: t("signal.cpu"), color: "var(--cat-cpu)", data: pts.map((p) => ({ t: ts(p), v: p.cpu_pressure_pct ?? 0 })) },
@@ -161,10 +162,12 @@ function Charts({ series, range }: { series: HostSeries; range: Range }) {
           to={to}
           format={(v) => pct(v)}
           minMax={10}
+          height={130}
           label={t("health.ariaPsi")}
         />
-      </Card>
-      <Card title={t("health.stealTitle")} icon="cpu">
+      </div>
+      <div className="chart-tile">
+        <h3 className="section-title">{t("health.stealTitle")}</h3>
         <div className="badges">
           <span className="num card-sub">{t("health.stealAvg", { pct: pct(avgSteal) })}</span>
           {stealHigh ? <span className="badge" data-tone="warn">{t("health.stealHigh")}</span> : <span className="badge" data-tone="ok">{t("health.stealOk")}</span>}
@@ -175,20 +178,24 @@ function Charts({ series, range }: { series: HostSeries; range: Range }) {
           to={to}
           format={(v) => pct(v)}
           guide={{ value: STEAL_FLAG_PCT, label: t("health.flag", { pct: STEAL_FLAG_PCT }) }}
+          height={130}
           label={t("health.ariaSteal")}
         />
-      </Card>
-      <Card title={t("health.iowait")} icon="load">
+      </div>
+      <div className="chart-tile">
+        <h3 className="section-title">{t("health.iowait")}</h3>
         <SeriesChart
           lines={[{ key: "iowait", label: t("chart.iowait"), color: "var(--cat-iowait)", data: pts.map((p) => ({ t: ts(p), v: p.cpu.iowait_pct })), area: true }]}
           windowMs={w}
           to={to}
           format={(v) => pct(v)}
           minMax={1}
+          height={130}
           label={t("health.ariaIowait")}
         />
-      </Card>
-      <Card title={t("health.diskIo")} icon="disk">
+      </div>
+      <div className="chart-tile">
+        <h3 className="section-title">{t("health.diskIo")}</h3>
         <SeriesChart
           lines={[
             { key: "read", label: t("health.read"), color: "var(--accent-amber)", data: pts.map((p) => ({ t: ts(p), v: p.disk_read_bytes_per_sec ?? 0 })) },
@@ -198,10 +205,12 @@ function Charts({ series, range }: { series: HostSeries; range: Range }) {
           to={to}
           format={rate}
           minMax={1024}
+          height={130}
           label={t("health.ariaDisk")}
         />
-      </Card>
-      <Card title={t("health.network")} icon="network">
+      </div>
+      <div className="chart-tile">
+        <h3 className="section-title">{t("health.network")}</h3>
         <SeriesChart
           lines={[
             { key: "rx", label: t("health.rx"), color: "var(--accent-green)", data: pts.map((p) => ({ t: ts(p), v: p.net_rx_bytes_per_sec ?? 0 })) },
@@ -211,19 +220,22 @@ function Charts({ series, range }: { series: HostSeries; range: Range }) {
           to={to}
           format={rate}
           minMax={1024}
+          height={130}
           label={t("health.ariaNet")}
         />
-      </Card>
-      <Card title={t("health.swap")} icon="memory">
+      </div>
+      <div className="chart-tile">
+        <h3 className="section-title">{t("health.swap")}</h3>
         <SeriesChart
           lines={[{ key: "swap", label: t("tech.swap"), color: "var(--accent-amber-soft)", data: pts.map((p) => ({ t: ts(p), v: p.swap_used_bytes ?? 0 })), area: true }]}
           windowMs={w}
           to={to}
           format={bytes}
           minMax={1048576}
+          height={130}
           label={t("health.ariaSwap")}
         />
-      </Card>
+      </div>
     </div>
   );
 }
@@ -284,6 +296,11 @@ function Schedules({ inv }: { inv: Inventory }) {
   );
 }
 
+const TABS = ["disks", "history", "cron", "agent"] as const;
+type HealthTab = (typeof TABS)[number];
+const TAB_TITLE: Record<HealthTab, Key> = { disks: "health.disks", history: "health.history", cron: "health.cron", agent: "health.agent" };
+const TAB_ICON = { disks: "disk", history: "load", cron: "events", agent: "eye" } as const;
+
 export function Health() {
   const live = useLive();
   const inv = useInventory();
@@ -291,16 +308,13 @@ export function Health() {
   const [range, setRange] = useState<Range>("1h");
   const series = useHostSeries(range);
   const mount = useSearchParam("mount");
-  const disksReady = live.status === "ok";
-  useEffect(() => {
-    if (disksReady && window.location.hash === "#disks") document.getElementById("disks")?.scrollIntoView({ block: "start" });
-  }, [disksReady]);
+  const [tab, setTab] = useState<HealthTab>("disks");
   const note = series.status === "ok" ? resolutionNote(series.data.resolution_s) : null;
   const failedCount = inv.status === "ok" ? (inv.data.units ?? []).filter((u) => u.active_state === "failed").length : 0;
 
   return (
-    <>
-      <div className="grid grid-3">
+    <div className="page-fit health">
+      <div className="grid grid-2 health-now">
         <Card title={t("health.pressureNow")} icon="pressure">
           <Async state={live} isEmpty={(l) => isZeroTime(l.at)} emptyTitle={t("state.waitingSample")} skeletonHeight={120}>
             {(l) => <PressureNow live={l} />}
@@ -311,31 +325,49 @@ export function Health() {
             {(i) => <FailedUnits inv={i} />}
           </Async>
         </Card>
-        <Card title={t("health.agent")} icon="eye" sub={t("health.agentSub")}>
-          <Async state={status} skeletonHeight={180}>
-            {(s) => <AgentCard st={s} />}
+      </div>
+      <Panel
+        id="disks"
+        title={t(TAB_TITLE[tab])}
+        icon={TAB_ICON[tab]}
+        sub={tab === "disks" ? t("health.disksSub") : tab === "agent" ? t("health.agentSub") : undefined}
+        actions={
+          <div className="seg" role="group" aria-label={t("health.view")}>
+            {TABS.map((k) => (
+              <button key={k} type="button" className="seg-btn" aria-pressed={k === tab} onClick={() => setTab(k)}>
+                {t(TAB_TITLE[k])}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {tab === "disks" && (
+          <Async state={live} isEmpty={(l) => isZeroTime(l.at) || (l.host.disks ?? []).length === 0} emptyTitle={t("health.noDisk")} emptyHint={t("health.noDiskHint")} skeletonHeight={140}>
+            {(l) => <DisksTable disks={l.host.disks ?? []} mount={mount} />}
           </Async>
-        </Card>
-      </div>
-      <Card title={t("health.disks")} icon="disk" sub={t("health.disksSub")} id="disks">
-        <Async state={live} isEmpty={(l) => isZeroTime(l.at) || (l.host.disks ?? []).length === 0} emptyTitle={t("health.noDisk")} emptyHint={t("health.noDiskHint")} skeletonHeight={140}>
-          {(l) => <DisksTable disks={l.host.disks ?? []} mount={mount} />}
-        </Async>
-      </Card>
-      <div className="toolbar">
-        <h2 className="section-title" style={{ margin: 0 }}>{t("health.history")}</h2>
-        <RangeSelect value={range} onChange={setRange} label={t("health.rangeLabel")} />
-        {note && <span className="res-note">{note}</span>}
-      </div>
-      <Async state={series} isEmpty={(s) => !s.points || s.points.length === 0} emptyTitle={t("cpu.collecting")} emptyHint={t("cpu.collectingHint")} skeletonHeight={300}>
-        {(s) => <Charts series={s} range={range} />}
-      </Async>
-      <Card title={t("health.cron")} icon="events">
-        <Async state={inv} isEmpty={(i) => isZeroTime(i.at)} emptyTitle={t("health.noInventory")} skeletonHeight={160}>
-          {(i) => <Schedules inv={i} />}
-        </Async>
-      </Card>
-    </>
+        )}
+        {tab === "history" && (
+          <>
+            <div className="toolbar history-bar">
+              <RangeSelect value={range} onChange={setRange} label={t("health.rangeLabel")} />
+              {note && <span className="res-note">{note}</span>}
+            </div>
+            <Async state={series} isEmpty={(s) => !s.points || s.points.length === 0} emptyTitle={t("cpu.collecting")} emptyHint={t("cpu.collectingHint")} skeletonHeight={300}>
+              {(s) => <Charts series={s} range={range} />}
+            </Async>
+          </>
+        )}
+        {tab === "cron" && (
+          <Async state={inv} isEmpty={(i) => isZeroTime(i.at)} emptyTitle={t("health.noInventory")} skeletonHeight={160}>
+            {(i) => <Schedules inv={i} />}
+          </Async>
+        )}
+        {tab === "agent" && (
+          <Async state={status} skeletonHeight={180}>
+            {(st) => <AgentCard st={st} />}
+          </Async>
+        )}
+      </Panel>
+    </div>
   );
 }
-

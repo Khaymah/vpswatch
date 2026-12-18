@@ -902,3 +902,12 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .sheet-body .app-tech { padding: 12px 0 0; background: none; box-shadow: none; border-radius: 0; border-top: 1px solid var(--border-subtle); }
 .history-charts { display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 767px) { .sheet-body .fact { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.health-now { flex: none; }
+.health-now > .card { min-height: 0; }
+.history-bar { margin-bottom: 12px; }
+.chart-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.chart-tile { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--radius-md); background: var(--color-surface-inset); }
+@media (max-width: 1279px) { .chart-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .chart-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023px) { .page-fit.health > .card.is-panel { flex: none; height: 560px; } }
