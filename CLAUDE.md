@@ -10,7 +10,7 @@
 
 ## قواعد ثابتة
 
-- **Report فقط.** ممنوع أي كود بيعمل kill أو renice أو restart أو limit أو delete لأي حاجة على السيرفر. الاستثناء الوحيد هو `internal/update` (ADR-0003): بيبدّل binaries بتاعة vpswatch ويعمل restart لخدماتها هي بس، وده بعد ما يتأكد من التوقيع.
+- **Report فقط.** ممنوع أي كود بيعمل kill أو renice أو restart أو limit أو delete لأي حاجة على السيرفر. الاستثناء الوحيد هو `internal/update` (ADR-0003): بيبدّل binaries بتاعة vpswatch ويعمل restart لخدماتها هي بس، وده بعد ما يتأكد من التوقيع. والاستثناء التاني ADR-0011: ‏executor ‏root منفصل (`vpswatch act`) بينفّذ 3 أفعال بس (restart لتطبيق pm2 أو لخدمة، و `nginx -t` ثم reload) لأهداف مكتوبة في `/etc/vpswatch/actions.yaml`، بـ argv ثابت من غير shell، وبضغطة من الـ owner في الـ dashboard المفتوح عبر SSH بس. الـ allowlist ما بتتعدّلش من الـ API، وممنوع أي فعل تاني من غير ADR.
 - **Docker للمستخدمين بس** (`Dockerfile` و `deploy/docker/`، ADR-0002). الـ deployment بتاعنا والموصى بيه هو static binary + systemd/OpenRC (`deploy/`).
 - الـ release builds بـ `CGO_ENABLED=0`، وممنوع أي dependency محتاجة cgo.
 - `internal/model` مش بيعمل import لأي package من الـ repo ومش بيعمل I/O.

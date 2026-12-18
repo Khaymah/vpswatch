@@ -1,6 +1,6 @@
 # ADR-0011: تنفيذ أفعال من allowlist ثابتة، بموافقة الـ owner من SSH بس (المرحلة 2)
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-18)
 - **Date:** 2026-12-18
 - **Deciders:** Sabry Dawood
 - **Project:** vpswatch
@@ -28,9 +28,9 @@
 
 | الفعل | الأمر بالظبط (argv، من غير shell) | الهدف |
 |---|---|---|
-| `pm2_restart` | `runuser -u <user> -- pm2 restart <name>` | اسم التطبيق ومستخدمه من الـ allowlist |
-| `unit_restart` | `systemctl restart <unit>` (أو `rc-service <unit> restart` في OpenRC) | اسم الخدمة من الـ allowlist |
-| `nginx_reload` | `nginx -t` ثم `systemctl reload nginx` (أو `rc-service nginx reload`)، والـ reload ما بيحصلش لو `-t` فشل | ثابت |
+| `pm2_restart` | `<pm2_bin> restart <name>` بـ uid المستخدم و env ثابت (مش `runuser`، شوف «تقوية») | اسم التطبيق ومستخدمه من الـ allowlist |
+| `unit_restart` | `systemctl --no-ask-password restart -- <unit>` (‏OpenRC مؤجل) | اسم الخدمة من الـ allowlist |
+| `nginx_reload` | `nginx -t -c /etc/nginx/nginx.conf` ثم `systemctl reload nginx`، والـ reload ما بيحصلش لو `-t` فشل | ثابت |
 
 مفيش مسح، ولا تعديل ملفات، ولا أمر بيكتبه حد. أي فعل جديد محتاج ADR.
 
@@ -55,7 +55,8 @@ actions:
 
 ### الـ Executor
 
-- binary فرعي `vpswatch act` بيشتغل root، و systemd بيشغّله لكل اتصال من `vpswatch-act.socket` (‏`Accept=yes`). الـ socket ‏`/run/vpswatch/act.sock` صلاحياته `0660 root:vpswatch`، فالـ agent بس اللي يقدر يكلّمه.
+- binary فرعي `vpswatch act` بيشتغل root، و systemd بيشغّله لكل اتصال من `vpswatch-act.socket` (‏`Accept=yes`).
+- الـ socket ‏`/run/vpswatch-act/act.sock` بـ `SocketUser=vpswatch` و `SocketMode=0600`. **مش `0660` للـ group**، لأن مستخدم الـ web (`vpswatch-web`) عضو في group ‏`vpswatch`. والـ executor كمان بيتأكد بـ `SO_PEERCRED` إن الـ uid اللي بيكلّمه هو uid الـ agent، وإلا بيقفل الاتصال.
 - الـ executor **بيقرا الـ allowlist بنفسه من الملف** وبيرفض أي id مش موجود فيه، حتى لو الـ agent اتخرق.
 - بيشغّل الـ argv الثابت بـ timeout ‏60 ثانية، وبيرجّع exit code وآخر 2KB من الـ output بعد `Redact`.
 - الـ unit عليه sandbox: ‏`ProtectHome=read-only` و `PrivateTmp` و `RestrictAddressFamilies=AF_UNIX`، ومن غير شبكة.
@@ -109,6 +110,47 @@ actions:
 | أي أمر shell بموافقة | ده remote shell عبر المتصفح. كل حماية vpswatch بتقع |
 | الموافقة من أي mode بـ session حديثة | الـ owner اختار SSH بس |
 | الـ AI ينفّذ من غير ضغطة لو الفعل «آمن» | مفيش فعل آمن دايماً، و restart في وقت غلط بيقطع طلبات. والـ prompt injection ممكن يكرره |
+
+## تقوية من المراجعة الأمنية (جزء من القرار)
+
+المراجعة الأمنية على التصميم (قبل أي كود) طلّعت 3 مشاكل High و 4 Medium. الحلول دي بقت ملزمة:
+
+1. **أسماء الخدمات (High):** الـ regex لوحده كان بيعدّي `reboot.target`.
+   - لازم الاسم ينتهي بـ `.service`، وممنوع templates (`@`).
+   - ممنوع `vpswatch-*` و `sshd` و `ssh` و `systemd-*` و `dbus*`.
+   - قبل التنفيذ: `systemctl show -p LoadState,Id` لازم يرجّع `loaded` ونفس الاسم.
+   - الأمر: `systemctl --no-ask-password restart -- <unit>`.
+2. **pm2 (High):**
+   - من غير `runuser`. الـ executor بيغيّر الـ uid والـ gid والـ groups بنفسه (`SysProcAttr.Credential`) من `getpwnam`.
+   - env ثابت: ‏`HOME` و `PM2_HOME=<home>/.pm2` و `USER` و PATH بيبنيه الـ executor.
+   - مسار pm2 مطلق ومكتوب في `actions.yaml` (`pm2_bin`)، وما بيتدوّرش عليه في PATH.
+   - لو daemon بتاع pm2 مش شغال (`rpc.sock` مش موجود) الفعل بيترفض، علشان ما يتولدش daemon جوه cgroup الـ executor ويموت معاه.
+   - ممنوع الهدف `all` أو رقم بس. والرفض بيكون لـ uid ‏0 بعد الـ lookup، مش لاسم `root`.
+   - الـ sandbox بيتظبط على كده: `ProtectHome=no` مع capabilities محددة (`SETUID` و `SETGID` و `KILL`).
+3. **OpenRC (High):** مفيش socket activation فيه. **أول نسخة systemd بس**، و OpenRC بيعرض «غير متاح» لحد ما يتكتب له تصميم منفصل.
+4. **حد الموافقة (Medium):** الـ nonce والـ session في الـ web. علشان كده **الـ agent بيرفض الأفعال لو `web.listen` متحدد**، إلا لو `allow_with_listener: true` مكتوب في `actions.yaml` (ملف root). وموثّق إن خرق الـ web يقدر يشغّل الـ allowlist في حدود الـ rate limit.
+5. **nginx (Medium):** الأمر `nginx -t -c /etc/nginx/nginx.conf`. والـ executor بيرفض لو أي ملف أو مجلد في شجرة الـ includes مش ملك root أو قابل للكتابة من group أو other.
+6. **TOCTOU (Medium):**
+   - الـ nonce مربوط بـ SHA-256 للـ argv اللي اتعرض، والـ executor بيحسبه تاني وبيرفض لو اختلف.
+   - الملف بيتفتح بـ `O_NOFOLLOW`، ولازم يكون regular file ملك root ومش قابل للكتابة من group أو other، والمجلد ملك root.
+   - الـ parse صارم: حد للحجم، ومفيش id متكرر، والحقول المجهولة مرفوضة.
+7. **الـ rate limit والسجل (Medium):**
+   - flock عام في الـ executor، والعدّاد بيزيد قبل التنفيذ، و `MaxConnections=2`، وحد أدنى بين تنفيذين لنفس الـ id.
+   - الـ executor بيكتب سجل root-only. والـ agent بيقارنه بالـ store عند البداية، ولو لقى تنفيذ مش متسجّل بيطلّع تنبيه critical.
+8. **Low:**
+   - الـ executor في مسار ملك root.
+   - اختلاف النسخة بين الـ agent والـ executor بيرفض.
+   - الـ updater بيعمل restart للـ socket unit.
+   - الـ output بيتعرض escaped، وما بيروحش للموديل.
+
+## Threat model
+
+في `Plan/ADR/0011-threat-model.md`. الحمايات اللي زادت منه وبقت جزء من القرار:
+
+- الـ executor بيرفض `user: root` لـ pm2.
+- حد الـ 10 في الساعة متكرر في الـ executor نفسه، مش في الـ agent بس.
+- الـ nonce مربوط بالـ `id` وبالـ session.
+- الـ unit بتاع الـ executor عنده `RuntimeMaxSec=90`.
 
 ## Verification قبل الـ merge
 
