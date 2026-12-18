@@ -35,9 +35,55 @@ func (s *script) server(t *testing.T) *httptest.Server {
 		n := len(s.requests) - 1
 		body := s.replies[min(n, len(s.replies)-1)]
 		s.mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(body))
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte(sse(body)))
 	}))
+}
+
+func sse(body string) string {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		return body
+	}
+	var out strings.Builder
+	send := func(typ string, v map[string]any) {
+		v["type"] = typ
+		b, _ := json.Marshal(v)
+		fmt.Fprintf(&out, "event: %s\ndata: %s\n\n", typ, b)
+	}
+	content, _ := m["content"].([]any)
+	start := map[string]any{}
+	for k, v := range m {
+		start[k] = v
+	}
+	start["content"], start["stop_reason"] = []any{}, nil
+	send("message_start", map[string]any{"message": start})
+	for i, c := range content {
+		block := c.(map[string]any)
+		head := map[string]any{}
+		for k, v := range block {
+			head[k] = v
+		}
+		switch block["type"] {
+		case "text":
+			head["text"] = ""
+			send("content_block_start", map[string]any{"index": i, "content_block": head})
+			for _, part := range strings.SplitAfter(block["text"].(string), " ") {
+				send("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "text_delta", "text": part}})
+			}
+		case "tool_use":
+			head["input"] = map[string]any{}
+			send("content_block_start", map[string]any{"index": i, "content_block": head})
+			in, _ := json.Marshal(block["input"])
+			send("content_block_delta", map[string]any{"index": i, "delta": map[string]any{"type": "input_json_delta", "partial_json": string(in)}})
+		default:
+			send("content_block_start", map[string]any{"index": i, "content_block": head})
+		}
+		send("content_block_stop", map[string]any{"index": i})
+	}
+	send("message_delta", map[string]any{"delta": map[string]any{"stop_reason": m["stop_reason"]}, "usage": m["usage"]})
+	send("message_stop", map[string]any{})
+	return out.String()
 }
 
 func toolUse(id, name, input string) string {
@@ -219,5 +265,47 @@ func TestAsk_MarksACutAnswerKeepsTheLastTurnsAndWrapsToolErrors(t *testing.T) {
 	res := toolResults(s.requests[1])
 	if got := resultText(res[0]); res[0]["is_error"] != true || !strings.HasPrefix(got, "<tool_data>") || strings.Contains(got, "client-x") || strings.Contains(got, "<b>") {
 		t.Errorf("tool error %q", got)
+	}
+}
+
+func TestAsk_StreamsEventsAndSkipsWorkBeforeAFallback(t *testing.T) {
+	fallback := `{"id":"msg_fb","type":"message","role":"assistant","model":"claude-opus-4-8","content":[{"type":"text","text":"partial "},{"type":"tool_use","id":"t0","name":"app","input":{}},{"type":"fallback","from":{"model":"claude-opus-5-5"},"to":{"model":"claude-opus-4-8"}},{"type":"tool_use","id":"t1","name":"app","input":{}}],"stop_reason":"tool_use","usage":{"input_tokens":10,"output_tokens":5}}`
+	s := &script{replies: []string{fallback, text("all good here")}}
+	srv := s.server(t)
+	defer srv.Close()
+	runs := 0
+	tools := []Tool{{Name: "app", Run: func(context.Context, json.RawMessage) (any, error) {
+		runs++
+		return "ok", nil
+	}}}
+	var events []Event
+	r, err := New("k", srv.Client(), option.WithBaseURL(srv.URL)).Ask(context.Background(), Request{Question: "q", Tools: tools, OnEvent: func(e Event) { events = append(events, e) }})
+	if err != nil || r.Text != "all good here" || runs != 1 {
+		t.Fatalf("reply %+v %v runs=%d", r, err, runs)
+	}
+	var streamed strings.Builder
+	tool := 0
+	for _, e := range events {
+		switch e.Type {
+		case EventText:
+			streamed.WriteString(e.Text)
+		case EventTool:
+			tool++
+		}
+	}
+	if tool != 1 || streamed.String() != "partial all good here" {
+		t.Errorf("events: tools=%d text=%q", tool, streamed.String())
+	}
+	msgs := s.requests[1]["messages"].([]any)
+	echoed := msgs[1].(map[string]any)["content"].([]any)
+	var types []string
+	for _, b := range echoed {
+		types = append(types, b.(map[string]any)["type"].(string))
+	}
+	if strings.Join(types, ",") != "text,fallback,tool_use" {
+		t.Errorf("echoed blocks %v", types)
+	}
+	if res := toolResults(s.requests[1]); len(res) != 1 || res[0]["tool_use_id"] != "t1" {
+		t.Errorf("results %v", res)
 	}
 }

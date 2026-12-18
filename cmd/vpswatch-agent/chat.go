@@ -30,6 +30,7 @@ const (
 
 type chatState struct {
 	mu    sync.Mutex
+	busy  bool
 	calls []time.Time
 	ask   func(ctx context.Context, key string, req chat.Request) (chat.Reply, error)
 }
@@ -326,6 +327,19 @@ func (a *agent) chatSend(ctx context.Context, p chatSendParams) (chatSent, error
 		}
 		past = c.Messages
 	}
+	st := &a.chat
+	st.mu.Lock()
+	if st.busy {
+		st.mu.Unlock()
+		return chatSent{}, ipc.Invalid(errors.New("another chat answer is still being written, wait for it"))
+	}
+	st.busy = true
+	st.mu.Unlock()
+	defer func() {
+		st.mu.Lock()
+		st.busy = false
+		st.mu.Unlock()
+	}()
 	now := time.Now()
 	if !a.chatAllowed(now) {
 		return chatSent{}, ipc.Invalid(errors.New("the hourly limit of chat messages is reached, try again later"))
@@ -335,7 +349,14 @@ func (a *agent) chatSend(ctx context.Context, p chatSendParams) (chatSent, error
 	if ask == nil {
 		ask = askModel
 	}
-	reply, err := ask(ctx, key, chat.Request{Model: conf.AI.Model, Lang: p.Lang, History: past, Question: text, Page: p.Page, Tools: tools, Off: off, Private: conf.AI.PrivatePaths})
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	onEvent := func(e chat.Event) {
+		if ipc.Emit(ctx, e) != nil {
+			stop()
+		}
+	}
+	reply, err := ask(ctx, key, chat.Request{OnEvent: onEvent, Model: conf.AI.Model, Lang: p.Lang, History: past, Question: text, Page: p.Page, Tools: tools, Off: off, Private: conf.AI.PrivatePaths})
 	if err != nil {
 		return chatSent{}, chatErr(err)
 	}

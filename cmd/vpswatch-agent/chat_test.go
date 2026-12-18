@@ -94,6 +94,7 @@ func TestChatSend_StoresTheTurnAndLimits(t *testing.T) {
 	var got chat.Request
 	a.chat.ask = func(_ context.Context, key string, req chat.Request) (chat.Reply, error) {
 		got = req
+		req.OnEvent(chat.Event{Type: chat.EventTool, Name: "server_overview"})
 		return chat.Reply{Text: "الجواب", Tools: []string{"server_overview"}, Model: "claude-opus-5-5", InputTokens: 10, OutputTokens: 5}, nil
 	}
 	if _, err := a.chatSend(context.Background(), chatSendParams{Text: "  "}); !errors.Is(err, ipc.ErrInvalid) {
@@ -232,5 +233,28 @@ func TestChatTools_SecurityAndFindingsStayBehindTheirScopes(t *testing.T) {
 	}
 	if got := chatEvents(events, a.conf().AI, "en"); len(got) != 3 {
 		t.Errorf("events with every scope on: %+v", got)
+	}
+}
+
+func TestChatSend_OneAnswerAtATime(t *testing.T) {
+	a := chatAgent(t)
+	inside, release := make(chan struct{}), make(chan struct{})
+	a.chat.ask = func(context.Context, string, chat.Request) (chat.Reply, error) {
+		close(inside)
+		<-release
+		return chat.Reply{Text: "ok"}, nil
+	}
+	done := make(chan error)
+	go func() {
+		_, err := a.chatSend(context.Background(), chatSendParams{Text: "first"})
+		done <- err
+	}()
+	<-inside
+	if _, err := a.chatSend(context.Background(), chatSendParams{Text: "second"}); err == nil || !strings.Contains(err.Error(), "still being written") {
+		t.Errorf("second send while busy: %v", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
