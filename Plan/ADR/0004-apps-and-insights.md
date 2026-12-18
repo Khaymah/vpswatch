@@ -104,12 +104,12 @@
 
 ## Amendment 4 (2026-12-18): صفحة «السجلات» وقراءة أرقام من الـ journal
 
-> **English summary:** Proposed, waiting for the owner. A Logs page groups what vpswatch already reads (operations,
+> **English summary:** Accepted 2026-12-18. Journal lines are accepted only when written by root (`_UID=0`). A Logs page groups what vpswatch already reads (operations,
 > SSH, website numbers, slow queries) and adds four narrow journal readers: cron run times, repeated error messages
 > of one service on demand, kernel OOM kills and segfaults (process name and count), and sudo use and new accounts
 > (user names and counts). No raw line is stored or sent; commands, arguments and addresses never leave the agent.
 
-**الحالة: مقترح، مستني موافقة الـ owner.** الـ owner طلب متابعة السجلات (Operation و Run و Cron و Website و Security و SSH و Soft) واختار الخيار A في `Plan/UX/logs-analysis.md`، على مراحل.
+**الحالة: الـ owner وافق (2026-12-18)، ومعاه قرار إن سطور الـ journal بتتقبل من root بس.** الـ owner طلب متابعة السجلات (Operation و Run و Cron و Website و Security و SSH و Soft) واختار الخيار A في `Plan/UX/logs-analysis.md`، على مراحل.
 
 نفس قاعدة القرار: أرقام وأسماء، أو رسائل متكررة بعد `applog.Mask`، ومن غير تخزين سطور. والقراءة من الـ journal بس عن طريق `journalctl` بفلتر ضيق (زي قراءة SSH الموجودة في `checks.Logins`): مهلة 30 ثانية، وآخر 24 ساعة، وحد لعدد السطور، وحد 8MiB للناتج.
 
@@ -139,7 +139,7 @@
 
 ### مخاطر مقبولة (مبدئياً، لحد المراجعة الأمنية)
 
-- أي مستخدم محلي يقدر يكتب في الـ journal بـ `logger -t CRON` أو `-t sudo` ويزوّر أرقام (عدد أو وقت) أو اسم مستخدم. مفيش نص حر بيخرج، والأسماء متفلترة. نقلل ده بقبول السطور اللي الـ `_UID` بتاعها 0 بس (`-o json` بدل `cat`)، والتكلفة parsing أتقل شوية.
+- التزوير بـ `logger -t CRON` أو `-t sudo` من مستخدم عادي اتقفل بشرط `_UID=0`. اللي عنده root يقدر يزوّر، وده خارج نموذج التهديد.
 - اسم العملية في OOM أو segfault ممكن يكون أي اسم اختاره صاحب العملية. ده نفس الاسم اللي بيظهر في قايمة العمليات النهارده.
 - رسائل خطأ الخدمة ممكن يفضل فيها اسم شخص مكتوب من غير علامات تنصيص، زي حد سجلات pm2.
 
