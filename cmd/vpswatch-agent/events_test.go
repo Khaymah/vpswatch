@@ -143,6 +143,11 @@ func TestJournalEvents_OnlyNewOOMKillsAndAccounts(t *testing.T) {
 	if len(got) != 3 || got[0].Kind != model.EventProcessKilled || got[1].Kind != model.EventAccountAdded || got[2].Text.AR == "" || got[2].Text.EN == "" {
 		t.Fatalf("got %+v", got)
 	}
+	for _, e := range got {
+		if e.GroupKey == "" || !notifiable[e.Kind] {
+			t.Errorf("%s must be notified per process or account, got %+v", e.Kind, e)
+		}
+	}
 	if n := len(journalEvents(j, time.Time{}, time.Time{})); n != 0 {
 		t.Errorf("a first or failed read must only seed, got %d events", n)
 	}
