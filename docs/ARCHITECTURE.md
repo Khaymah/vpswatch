@@ -228,7 +228,8 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 - **`internal/chat`** (ADR-0010): المحادثة بتشتغل في الـ agent (`chat.send` على الـ IPC)، بنفس المفتاح والتفعيل بتوع `explain`.
   الأدوات read-only على الـ view والـ store (`cmd/vpswatch-agent/chat.go`)، والأداة اللي الـ scope بتاعها مقفول (`ai.chat_scopes`) ما بتتبعتش للموديل أصلاً.
   كل نتيجة بتعدّي على `Sanitize`: ‏`Redact`، و `<>` بتتغيّر، وحد 8KB، وجوه `<tool_data>`. أوامر cron بتتشال إلا لو scope العمليات مفعّل.
-  المحادثات في `chat_conversations` و `chat_messages` لحد ما الـ owner يمسحها، ونتايج الأدوات ما بتتخزنش. الحدود: 8 أدوات في الرد و20 رسالة في الساعة.
+  المحادثات في `chat_conversations` و `chat_messages` لحد ما الـ owner يمسحها، ونتايج الأدوات ما بتتخزنش. الحدود: 8 أدوات في الرد و20 رسالة في الساعة، وجواب واحد في المرة.
+  الرد بيوصل stream: الـ handler بيبعت `ipc.Emit` قبل الرد الأخير (‏`Response.Event`)، والـ web بيحوّلها NDJSON في `/api/chat/send`. الـ UI صفحة `/chat` بـ Markdown renderer داخلي من غير `innerHTML`.
 
 ## Budget
 

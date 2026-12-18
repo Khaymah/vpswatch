@@ -2,7 +2,7 @@
 
 > **English summary:** The owner found the chat UI weak on four points: the space, waiting with no feedback, how
 > replies look, and the empty start. Plan: a full `/chat` page with a conversation list, live progress through
-> polling (no IPC protocol change), a small in-house Markdown renderer with no new dependency, and starter questions.
+> true streaming (IPC event frames, NDJSON from the web, chosen by the owner), a small in-house Markdown renderer with no new dependency, and starter questions.
 > After that come project watches (read-only alerts) and then ADR-0011 (allowlisted execution with approval).
 
 ## اللي الـ owner قاله
@@ -14,16 +14,15 @@
 | شكل الرد ضعيف | Markdown: عناوين، وقوايم، وجداول، و**bold**، وأوامر في كروت عليها «اقتراح آلي». وأسماء التطبيقات بتبقى لينك بيفتح الـ sheet بتاعها |
 | البداية فاضية | أسئلة جاهزة حسب الصفحة اللي جاي منها، وحسب حالة السيرفر (لو فيه مشكلة مفتوحة: «اشرحلي المشكلة دي») |
 
-## القرار التقني: التقدّم الحي بالـ polling
+## القرار التقني: Streaming حقيقي (قرار الـ owner)
 
-| | Polling (توصيتي) | Streaming حقيقي |
-|---|---|---|
-| التغيير | الـ agent بيستخدم streaming من الـ SDK جوه، ويحفظ حالة الطلب الجاري (المرحلة، والأدوات، والنص لحد دلوقتي). الـ UI بيسأل `GET /api/chat/progress` كل ثانية | ‏IPC stream جديد، و SSE في الـ web، و flush في الـ opener |
-| البروتوكول | من غير تغيير | تغيير في الـ IPC وفي الـ opener |
-| proxy mode (nginx) | شغال زي ما هو | محتاج `proxy_buffering off` عند المستخدم، وإلا مش هيبان حاجة |
-| الإحساس | تأخير ثانية بالكتير | فوري |
+اتعرض الاختياران (polling أو streaming)، والـ owner اختار **Streaming حقيقي**.
 
-الإرسال نفسه بيفضل request واحد زي ما هو. التقدّم قراءة بس، وبيرجع للـ session اللي بعتت.
+- **الـ Agent:** ‏`chat.Ask` بيستخدم `NewStreaming` من الـ SDK، وبيطلّع event لكل أداة بتتنفذ، ولكل جزء نص بيتكتب.
+- **الـ IPC:** الـ `Response` بقى فيه `Event`. الـ handler بيبعت events بـ `ipc.Emit(ctx, v)` قبل الرد الأخير، والـ client بيسلّمها لـ `ipc.WithEvents`. الطلبات القديمة ما اتغيرتش.
+- **الـ Web:** ‏`POST /api/chat/send` بيرجع `application/x-ndjson`: سطور `{"event":…}` وبعدها `{"result":…}` أو `{"error":…}`. أي خطأ قبل أول event بيرجع HTTP error عادي. الـ header ‏`X-Accel-Buffering: no` بيخلي nginx ما يعملش buffering في الـ proxy mode، والـ opener أصلاً بيعمل flush فوري.
+- **الـ fallback:** لو الموديل اتبدل في نص الرد، الأدوات اللي قبل الحد ما بتتنفذش، والنص بس اللي بيتساب.
+- **جواب واحد في المرة:** طلب تاني وقت ما فيه جواب بيتكتب بيرجع «استنى».
 
 ## الـ Markdown
 
@@ -33,9 +32,10 @@
 
 | الجزء | الملفات | اللي مش هيتغير |
 |---|---|---|
-| الـ Agent | `internal/chat/chat.go` (streaming داخلي + callback للتقدّم)، و `cmd/vpswatch-agent/chat.go` (حالة الطلب الجاري، و `chat.progress`) | الأدوات والـ scopes والتخزين |
-| الـ Web | `internal/web/api.go`: ‏`GET /api/chat/progress` | مسارات الكتابة والـ guards |
-| الـ UI | صفحة `pages/Chat.tsx`، و `lib/markdown.ts`، والـ sidebar، والـ header بيودّي للصفحة | قسم «المحادثة» في الإعدادات |
+| الـ IPC | `internal/ipc` (‏`Event` و `Emit` و `WithEvents`) | باقي الـ methods |
+| الـ Agent | `internal/chat/chat.go` (streaming + events)، و `cmd/vpswatch-agent/chat.go` (يبعت الـ events، وجواب واحد في المرة) | الأدوات والـ scopes والتخزين |
+| الـ Web | `internal/web/write.go`: ‏`/api/chat/send` بيرجع NDJSON | الـ guards |
+| الـ UI | صفحة `pages/Chat.tsx` بدل الـ sheet، و `lib/markdown.ts` و `components/chat/Markdown.tsx`، والـ sidebar، والـ header بيودّي للصفحة | قسم «المحادثة» في الإعدادات |
 
 ## بعد كده (بالترتيب، كل واحدة PR لوحدها)
 
