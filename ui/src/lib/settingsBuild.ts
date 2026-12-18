@@ -149,7 +149,7 @@ export function buildAI(latest: SettingsData, d: AIDraft): Built {
   if (!AI_MODEL.test(model)) return fail("ai.err.model");
   if (paths.length > 32) return fail("settings.err.pathsCount");
   if (!paths.every(cleanPath)) return fail("settings.err.path");
-  const ai = { enabled: d.enabled, model, private_paths: paths, key_set: latest.ai.key_set, ...(key === "" ? {} : { key }) };
+  const ai = { enabled: d.enabled, model, private_paths: paths, chat_scopes: latest.ai.chat_scopes, key_set: latest.ai.key_set, ...(key === "" ? {} : { key }) };
   return { ok: true, settings: { ...latest, ai } };
 }
 

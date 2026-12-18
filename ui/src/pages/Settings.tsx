@@ -3,6 +3,7 @@ import { Async } from "../components/Async";
 import { Panel } from "../components/Card";
 import { CopyLine } from "../components/CopyLine";
 import { AISection } from "../components/settings/AISection";
+import { ChatSection } from "../components/settings/ChatSection";
 import { BackupSection } from "../components/settings/BackupSection";
 import { ChannelsSection } from "../components/settings/ChannelsSection";
 import { ChecksSection } from "../components/settings/ChecksSection";
@@ -65,6 +66,7 @@ function Editable({ view }: { view: SettingsView }) {
     { key: "projects", label: "settings.projects", advanced: true, body: <Locked off={off}><ProjectsSection view={view} /></Locked> },
     { key: "ignored", label: "settings.ignored", advanced: true, body: <Locked off={off}><IgnoredSection view={view} /></Locked> },
     { key: "ai", label: "ai.title", advanced: true, body: <Locked off={off}><AISection view={view} /></Locked> },
+    { key: "chat", label: "chat.title", advanced: true, body: <Locked off={off}><ChatSection view={view} /></Locked> },
     { key: "problems", label: "settings.problems", advanced: true, body: <Locked off={off}><ProblemsSection view={view} /></Locked> },
     { key: "checks", label: "settings.checksTitle", advanced: true, body: <Locked off={off}><ChecksSection view={view} /></Locked> },
     { key: "files", label: "settings.filesTitle", advanced: true, body: <Locked off={off}><FilesSection view={view} /></Locked> },

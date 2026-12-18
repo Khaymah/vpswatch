@@ -4,6 +4,8 @@ import { Icon } from "./Icon";
 import { Ltr } from "./Ltr";
 import { VersionRows, useVersions } from "./Versions";
 import { useLive, useStatus } from "../lib/hooks";
+import { useSheets } from "../lib/sheets";
+import { useChatAvailable } from "./sheets/ChatSheet";
 import { fetchServers, switchServer, type OpenerServers } from "../lib/opener";
 import { dataOf } from "../lib/feed";
 import { bytes, isZeroTime, relative, uptime } from "../lib/format";
@@ -119,6 +121,18 @@ function ServerMenu() {
   );
 }
 
+function ChatButton() {
+  const available = useChatAvailable();
+  const { stack, open } = useSheets();
+  if (!available) return null;
+  const top = stack[stack.length - 1];
+  return (
+    <button type="button" className="icon-btn chat-btn edge-light" aria-label={t("chat.open")} title={t("chat.open")} aria-pressed={top?.kind === "chat"} onClick={() => top?.kind !== "chat" && open("chat", "new")}>
+      <Icon name="chat" size={18} />
+    </button>
+  );
+}
+
 export function Header({ title, open, onMenu, onSearch }: { title: string; open: boolean; onMenu: () => void; onSearch: () => void }) {
   const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
   return (
@@ -134,6 +148,7 @@ export function Header({ title, open, onMenu, onSearch }: { title: string; open:
         <span className="search-text">{t("header.search")}</span>
         <kbd dir="ltr">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
+      <ChatButton />
       <Bell />
       <StatusDot />
     </header>
