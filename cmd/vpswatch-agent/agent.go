@@ -76,6 +76,7 @@ type agent struct {
 	packagesAt     time.Time
 	post           postureState
 	explain        explainState
+	chat           chatState
 }
 
 func newAgent(cfg, base config.Config) (*agent, error) {

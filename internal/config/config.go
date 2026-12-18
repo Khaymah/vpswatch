@@ -317,7 +317,7 @@ func Default() Config {
 		Update:    Update{Channel: "auto"},
 		Language:  "ar",
 		Checks:    Checks{Sites: true},
-		AI:        AI{Model: "claude-opus-5-5"},
+		AI:        AI{Model: "claude-opus-5-5", ChatScopes: DefaultChatScopes()},
 		Insights:  Insights{UnusedAfterDays: 14},
 		Alerts: Alerts{
 			MinSeverity: "warning",

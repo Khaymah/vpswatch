@@ -34,6 +34,10 @@ const (
 	MethodReportCSV      = "report.csv"
 	MethodInsightExplain = "insight.explain"
 	MethodServiceErrors  = "service.errors"
+	MethodChatList       = "chat.list"
+	MethodChatGet        = "chat.get"
+	MethodChatSend       = "chat.send"
+	MethodChatDelete     = "chat.delete"
 )
 
 const maxRequestBytes = 1 << 20
