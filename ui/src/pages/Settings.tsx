@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Async } from "../components/Async";
+import { Panel } from "../components/Card";
 import { CopyLine } from "../components/CopyLine";
 import { AISection } from "../components/settings/AISection";
 import { BackupSection } from "../components/settings/BackupSection";
@@ -15,7 +16,7 @@ import { ProblemsSection } from "../components/settings/ProblemsSection";
 import { ProjectsSection } from "../components/settings/ProjectsSection";
 import { UpdatesSection } from "../components/settings/UpdatesSection";
 import { useConfig, useSettingsView } from "../lib/hooks";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import type { SettingsView } from "../lib/types";
 
 function Locked({ off, children }: { off: boolean; children: ReactNode }) {
@@ -46,40 +47,53 @@ function Notices({ view }: { view: SettingsView }) {
   );
 }
 
+type Item = { key: string; label: Key; advanced?: boolean; body: ReactNode };
+
 function Editable({ view }: { view: SettingsView }) {
   const off = !view.writable;
   const [epoch, setEpoch] = useState(0);
-  const [advanced, setAdvanced] = useState(false);
+  const [current, setCurrent] = useState("channels");
+  const detail = useRef<HTMLDivElement>(null);
+  const select = (key: string) => {
+    setCurrent(key);
+    if (window.matchMedia("(max-width: 1023px)").matches) detail.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const items: Item[] = [
+    { key: "channels", label: "settings.channels", body: <Locked off={off}><ChannelsSection view={view} /></Locked> },
+    { key: "notify", label: "settings.notify", body: <Locked off={off}><NotificationsSection view={view} /></Locked> },
+    { key: "language", label: "settings.language", body: <LanguageSection view={view} readOnly={off} /> },
+    { key: "projects", label: "settings.projects", advanced: true, body: <Locked off={off}><ProjectsSection view={view} /></Locked> },
+    { key: "ignored", label: "settings.ignored", advanced: true, body: <Locked off={off}><IgnoredSection view={view} /></Locked> },
+    { key: "ai", label: "ai.title", advanced: true, body: <Locked off={off}><AISection view={view} /></Locked> },
+    { key: "problems", label: "settings.problems", advanced: true, body: <Locked off={off}><ProblemsSection view={view} /></Locked> },
+    { key: "checks", label: "settings.checksTitle", advanced: true, body: <Locked off={off}><ChecksSection view={view} /></Locked> },
+    { key: "files", label: "settings.filesTitle", advanced: true, body: <Locked off={off}><FilesSection view={view} /></Locked> },
+    { key: "updates", label: "settings.updates", advanced: true, body: <Locked off={off}><UpdatesSection view={view} /></Locked> },
+    { key: "locked", label: "settings.locked", advanced: true, body: <LockedSection view={view} /> },
+    { key: "backup", label: "settings.backup", advanced: true, body: <BackupSection view={view} readOnly={off} onReplaced={() => setEpoch((n) => n + 1)} /> },
+    { key: "all", label: "settings.allValues", advanced: true, body: <Details /> },
+  ];
+  const navItem = (it: Item) => (
+    <li key={it.key}>
+      <button type="button" className="set-nav-btn" aria-current={it.key === current ? "true" : undefined} aria-controls={`set-${it.key}`} onClick={() => select(it.key)}>
+        {t(it.label)}
+      </button>
+    </li>
+  );
   return (
-    <div className="settings-page">
-      <p className="page-intro">{t("settings.intro")}</p>
-      <Notices view={view} />
-      <div className="settings-group">
-        <Locked off={off} key={`main-${epoch}`}>
-          <ChannelsSection view={view} />
-          <NotificationsSection view={view} />
-        </Locked>
-        <LanguageSection view={view} readOnly={off} key={`lang-${epoch}`} />
-        <details className="advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
-          <summary>
-            <b>{t("settings.advanced")}</b>
-            <span>{t("settings.advancedHelp")}</span>
-          </summary>
-          <div className="settings-group">
-            <Locked off={off} key={`more-${epoch}`}>
-              <ProjectsSection view={view} />
-              <IgnoredSection view={view} />
-              <AISection view={view} />
-              <ProblemsSection view={view} />
-              <ChecksSection view={view} />
-              <FilesSection view={view} />
-              <UpdatesSection view={view} />
-            </Locked>
-            <LockedSection view={view} />
-            <BackupSection view={view} readOnly={off} onReplaced={() => setEpoch((n) => n + 1)} />
-            <Details />
+    <div className="page-fit settings-split">
+      <Panel title={t("nav.settings")} icon="settings" sub={t("settings.intro")}>
+        <ul className="set-nav">{items.filter((it) => !it.advanced).map(navItem)}</ul>
+        <p className="set-nav-group">{t("settings.advanced")}</p>
+        <ul className="set-nav">{items.filter((it) => it.advanced).map(navItem)}</ul>
+      </Panel>
+      <div ref={detail} className="settings-detail">
+        <Notices view={view} />
+        {items.map((it) => (
+          <div key={`${it.key}-${epoch}`} id={`set-${it.key}`} className="set-pane" hidden={it.key !== current}>
+            {it.body}
           </div>
-        </details>
+        ))}
       </div>
     </div>
   );
@@ -88,13 +102,13 @@ function Editable({ view }: { view: SettingsView }) {
 function Details() {
   const config = useConfig();
   return (
-    <details className="plain-card surface-card">
-      <summary>{t("settings.allValues")}</summary>
+    <section className="plain-card surface-card">
+      <h2 className="set-pane-title">{t("settings.allValues")}</h2>
       <p className="row-meta">{t("settings.allValuesHelp")}</p>
       <Async state={config} emptyTitle={t("settings.empty")} skeletonHeight={200}>
         {(c) => <ConfigDetails c={c} />}
       </Async>
-    </details>
+    </section>
   );
 }
 
