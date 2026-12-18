@@ -78,6 +78,7 @@ type agent struct {
 	post           postureState
 	explain        explainState
 	chat           chatState
+	actions        actionsState
 }
 
 func newAgent(cfg, base config.Config) (*agent, error) {
@@ -230,6 +231,7 @@ func run(ctx context.Context, cfg, base config.Config) error {
 
 	go a.dispatch.Run(ctx)
 	go a.runEvents(ctx)
+	go a.reconcileActions(ctx)
 	if prev := a.previousVersion(ctx); prev != "" && prev != version {
 		a.emit(model.Event{At: a.startedAt, Kind: model.EventAgentUpdated, Severity: model.SeverityWarning, Detail: "vpswatch updated from " + prev + " to " + version,
 			Text: model.Text{AR: "تم تحديث vpswatch من " + prev + " إلى " + version, EN: "vpswatch was updated from " + prev + " to " + version}})

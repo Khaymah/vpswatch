@@ -38,6 +38,9 @@ const (
 	MethodChatGet        = "chat.get"
 	MethodChatSend       = "chat.send"
 	MethodChatDelete     = "chat.delete"
+	MethodActionsList    = "actions.list"
+	MethodActionPrepare  = "action.prepare"
+	MethodActionRun      = "action.run"
 )
 
 const maxRequestBytes = 1 << 20

@@ -105,6 +105,7 @@ const (
 	EventAppRestarted    = "app_restarted"
 	EventAppDeployed     = "app_deployed"
 	EventPackagesChanged = "packages_changed"
+	EventActionRun       = "action_run"
 )
 
 const (
