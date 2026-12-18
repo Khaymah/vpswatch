@@ -6,7 +6,8 @@
 > unix socket, reachable by default only through an SSH tunnel opened by `vpswatch open` with a
 > one-time launch token (ADR-0001). Optional `proxy`, `private` and `direct` modes add one guarded
 > TCP listener, always entered with a one-time token from `vpswatch login` (ADR-0002). It never
-> changes the host.
+> changes the host, except self-update (ADR-0003) and the owner-allowlisted restart/reload actions
+> run by a separate root executor on a click over SSH (ADR-0011).
 
 ## الهدف
 
@@ -17,7 +18,7 @@ vpswatch بيجاوب على 4 أسئلة عن VPS واحد:
 3. **إيه اللي شغال، وهل مستخدم فعلاً؟** (service inventory + verdicts)
 4. **الملفات دي تبع مين، وإيه اللي بيكبر أو مهجور أو اتغير؟** (file audit + file watch)
 
-الأداة **report + توصيات فقط**، عمرها ما بتعمل kill أو renice أو restart أو delete لأي حاجة.
+الأداة **report + توصيات**، وما بتعملش kill أو renice أو limit أو delete لأي حاجة. الاستثناءين الوحيدين: تحديث vpswatch نفسه (ADR-0003)، والأفعال المسموحة (ADR-0011): restart أو reload لهدف كتبه الـ owner بإيده في `/etc/vpswatch/actions.yaml`، بضغطة منه من الـ dashboard عبر SSH، وعن طريق executor ‏root منفصل. والملف مش موجود by default، فمفيش أي فعل.
 
 ## المكونات
 
