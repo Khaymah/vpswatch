@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from "react";
 import { CopyLine } from "../CopyLine";
 import { parseInline, parseMarkdown } from "../../lib/markdown";
 import { t } from "../../i18n";
@@ -25,7 +26,7 @@ function Inline({ text, app, onApp }: { text: string; app: AppRef; onApp: (id: s
   );
 }
 
-export function Markdown({ text, app, onApp }: { text: string; app: AppRef; onApp: (id: string) => void }) {
+export function Markdown({ text, app, onApp, block }: { text: string; app: AppRef; onApp: (id: string) => void; block?: (lang: string, text: string) => ReactNode | undefined }) {
   const inline = (s: string) => <Inline text={s} app={app} onApp={onApp} />;
   return (
     <div className="md" dir="auto">
@@ -62,13 +63,16 @@ export function Markdown({ text, app, onApp }: { text: string; app: AppRef; onAp
                 </table>
               </div>
             );
-          case "code":
+          case "code": {
+            const special = b.lang ? block?.(b.lang, b.text) : undefined;
+            if (special !== undefined) return <Fragment key={i}>{special}</Fragment>;
             return (
               <div key={i} className="chat-cmd">
                 <span className="chat-cmd-note">{t("chat.suggested")}</span>
                 <CopyLine text={b.text} />
               </div>
             );
+          }
           case "rule":
             return <hr key={i} />;
         }

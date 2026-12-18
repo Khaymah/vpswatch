@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { WatchForm } from "../watch/WatchForm";
 import { Async } from "../Async";
 import { GroupHistory } from "../GroupHistory";
 import { InsightCard } from "../InsightCard";
@@ -9,7 +10,7 @@ import { Fact, Section } from "../Section";
 import { StateBadge } from "../../pages/Apps";
 import { dataOf } from "../../lib/feed";
 import { CpuPct } from "../CpuPct";
-import { useApp, useApps, useOverview, useStatus } from "../../lib/hooks";
+import { useApp, useApps, useOverview, useSettingsView, useStatus } from "../../lib/hooks";
 import { insightsForApp } from "../../lib/insights";
 import { describeCron } from "../../lib/cron";
 import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../../lib/format";
@@ -77,6 +78,21 @@ function Domain({ d }: { d: AppDomain }) {
   );
 }
 
+function Follow({ id }: { id: string }) {
+  const writable = Boolean(dataOf(useSettingsView())?.writable);
+  const [open, setOpen] = useState(false);
+  if (!writable) return null;
+  return open ? (
+    <div className="watch-inline">
+      <WatchForm target={`app:${id}`} onDone={() => setOpen(false)} />
+    </div>
+  ) : (
+    <button type="button" className="btn btn-ghost edge-light btn-sm watch-follow" onClick={() => setOpen(true)}>
+      {t("watch.follow")}
+    </button>
+  );
+}
+
 function Detail({ app }: { app: App }) {
   const overview = useOverview();
   const status = useStatus();
@@ -97,6 +113,7 @@ function Detail({ app }: { app: App }) {
         <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>
         {app.system && <span className="kind">{t("kind.system")}</span>}
       </div>
+      <Follow id={app.id} />
 
       {problems.length > 0 && (
         <Section id={`${uid}-problem`} title={t("app.problem")}>

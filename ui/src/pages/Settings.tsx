@@ -15,6 +15,7 @@ import { LockedSection } from "../components/settings/LockedSection";
 import { NotificationsSection } from "../components/settings/NotificationsSection";
 import { ProblemsSection } from "../components/settings/ProblemsSection";
 import { ProjectsSection } from "../components/settings/ProjectsSection";
+import { WatchesSection } from "../components/settings/WatchesSection";
 import { UpdatesSection } from "../components/settings/UpdatesSection";
 import { useConfig, useSettingsView } from "../lib/hooks";
 import { t, type Key } from "../i18n";
@@ -64,6 +65,7 @@ function Editable({ view }: { view: SettingsView }) {
     { key: "notify", label: "settings.notify", body: <Locked off={off}><NotificationsSection view={view} /></Locked> },
     { key: "language", label: "settings.language", body: <LanguageSection view={view} readOnly={off} /> },
     { key: "projects", label: "settings.projects", advanced: true, body: <Locked off={off}><ProjectsSection view={view} /></Locked> },
+    { key: "watches", label: "watch.title", advanced: true, body: <Locked off={off}><WatchesSection view={view} /></Locked> },
     { key: "ignored", label: "settings.ignored", advanced: true, body: <Locked off={off}><IgnoredSection view={view} /></Locked> },
     { key: "ai", label: "ai.title", advanced: true, body: <Locked off={off}><AISection view={view} /></Locked> },
     { key: "chat", label: "chat.title", advanced: true, body: <Locked off={off}><ChatSection view={view} /></Locked> },

@@ -30,7 +30,7 @@ describe("parseMarkdown", () => {
       { kind: "list", ordered: false, items: ["أول", "ثاني تكملة"] },
       { kind: "list", ordered: true, items: ["خطوة", "خطوة تانية"] },
       { kind: "table", head: ["app", "cpu"], rows: [["`api`", "40%"]] },
-      { kind: "code", text: "pm2 logs api" },
+      { kind: "code", text: "pm2 logs api", lang: "bash" },
       { kind: "rule" },
       { kind: "heading", level: 3, text: "ملاحظة" },
     ]);
