@@ -6,7 +6,7 @@ import type { ActionItem, ActionPrepared, ActionRecord, ActionsView, ActionVerb 
 export const ACTIONS_URL = "/api/actions";
 export const ACTIONS_EVERY_MS = 60_000;
 export const ACTIONS_FILE = "/etc/vpswatch/actions.yaml";
-const RUN_TIMEOUT_MS = 115_000;
+const RUN_TIMEOUT_MS = 125_000;
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 export const VERB_KEY: Record<ActionVerb, Key> = {

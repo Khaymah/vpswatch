@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	actionWithin = 100 * time.Second
+	actionWithin = 110 * time.Second
 	SSHOnly      = "actions_ssh_only"
 )
 
@@ -30,7 +30,18 @@ func (s *Server) handleActions(w http.ResponseWriter, r *http.Request) {
 	if out == nil {
 		out = map[string]json.RawMessage{}
 	}
-	out["ssh"], _ = json.Marshal(!isRemote(r))
+	remote := isRemote(r)
+	if remote {
+		var hist []map[string]json.RawMessage
+		if json.Unmarshal(out["history"], &hist) == nil {
+			for _, h := range hist {
+				delete(h, "output")
+				delete(h, "error")
+			}
+			out["history"], _ = json.Marshal(hist)
+		}
+	}
+	out["ssh"], _ = json.Marshal(!remote)
 	writeJSON(w, out)
 }
 

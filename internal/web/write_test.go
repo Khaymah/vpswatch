@@ -33,6 +33,9 @@ func (a *writeAgent) Call(ctx context.Context, method string, params, out any) e
 	if a.err != nil {
 		return a.err
 	}
+	if method == ipc.MethodActionsList {
+		return json.Unmarshal([]byte(`{"history":[{"id":"redis","ok":false,"output":"secret-ish","error":"boom"}]}`), out)
+	}
 	return json.Unmarshal([]byte(`{"ok":true}`), out)
 }
 
@@ -264,7 +267,8 @@ func TestActions_RemoteSiteIsRefused(t *testing.T) {
 	req := reqFrom("GET", "/api/actions", publicHost, "203.0.113.5:4000")
 	req.AddCookie(cookie)
 	got := serve(h, req)
-	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"ssh":false`) {
-		t.Fatalf("list: %d %s", got.Code, got.Body)
+	body := got.Body.String()
+	if got.Code != http.StatusOK || !strings.Contains(body, `"ssh":false`) || !strings.Contains(body, `"id":"redis"`) || strings.Contains(body, "secret-ish") || strings.Contains(body, "boom") {
+		t.Fatalf("list: %d %s", got.Code, body)
 	}
 }

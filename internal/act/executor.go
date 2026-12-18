@@ -144,18 +144,19 @@ func (e *Executor) run(ctx context.Context, req Request) (*Record, error) {
 		return nil, errors.New("act: actions are off while web.listen is set (allow_with_listener in the allowlist turns them on)")
 	}
 	now := e.Now()
-	if err := e.reserve(a.ID, now); err != nil {
-		return nil, err
-	}
-	rec := &Record{RunID: req.RunID, ID: a.ID, Verb: a.Verb, Target: a.Target, Source: req.Source, Start: now, ExitCode: -1}
-	if !validRunID(rec.RunID) {
-		rec.RunID = newRunID()
-	}
+	rec := &Record{RunID: newRunID(), ID: a.ID, Verb: a.Verb, Target: a.Target, Source: req.Source, Start: now, ExitCode: -1}
 	if rec.Source != SourceChat {
 		rec.Source = SourceDashboard
 	}
 	acct, err := e.Check(ctx, a)
 	if err == nil {
+		err = e.reserve(a.ID, now)
+		if err != nil {
+			return nil, err
+		}
+		started := *rec
+		started.Error = "act: started; no result was recorded"
+		e.audit(started)
 		rec.ExitCode, rec.Output, err = e.steps(ctx, a, acct)
 	}
 	rec.DurationMs = e.Now().Sub(now).Milliseconds()
@@ -169,19 +170,19 @@ func (e *Executor) run(ctx context.Context, req Request) (*Record, error) {
 
 func (e *Executor) steps(ctx context.Context, a Action, acct *Account) (int, string, error) {
 	var out strings.Builder
+	timeout := e.Timeout
+	if timeout == 0 {
+		timeout = RunTimeout
+	}
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	for _, argv := range a.Steps() {
 		st := Step{Argv: argv}
 		if a.Verb == PM2Restart {
 			st.As = acct
 		}
-		timeout := e.Timeout
-		if timeout == 0 {
-			timeout = RunTimeout
-		}
-		cctx, cancel := context.WithTimeout(ctx, timeout)
 		code, b, err := e.Run(cctx, st)
-		timedOut := cctx.Err() == context.DeadlineExceeded
-		cancel()
+		timedOut := errors.Is(cctx.Err(), context.DeadlineExceeded)
 		out.Write(b)
 		if timedOut {
 			return -1, cleanOutput(out.String()), errors.New("act: timed out")
@@ -221,12 +222,18 @@ type runsFile struct {
 func (e *Executor) reserve(id string, now time.Time) error {
 	path := filepath.Join(e.StateDir, "runs.json")
 	var rf runsFile
-	if b, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(b, &rf)
+	b, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(b, &rf); err != nil {
+			return fmt.Errorf("act: %s is damaged; remove it as root to reset the limit", path)
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("act: rate state: %w", err)
 	}
 	kept := rf.Runs[:0]
 	for _, r := range rf.Runs {
-		if now.Sub(r.At) < time.Hour && !r.At.After(now) {
+		if now.Sub(r.At) < time.Hour {
 			kept = append(kept, r)
 		}
 	}
@@ -243,7 +250,7 @@ func (e *Executor) reserve(id string, now time.Time) error {
 		ID string    `json:"id"`
 		At time.Time `json:"at"`
 	}{id, now})
-	b, _ := json.Marshal(rf)
+	b, _ = json.Marshal(rf)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return fmt.Errorf("act: rate state: %w", err)
@@ -284,11 +291,20 @@ func (e *Executor) records() ([]Record, error) {
 		sc.Buffer(make([]byte, 64<<10), 64<<10)
 		for sc.Scan() {
 			var r Record
-			if json.Unmarshal(sc.Bytes(), &r) == nil {
-				out = append(out, r)
+			if json.Unmarshal(sc.Bytes(), &r) != nil {
+				continue
 			}
+			if n := len(out); n > 0 && out[n-1].RunID == r.RunID {
+				out[n-1] = r
+				continue
+			}
+			out = append(out, r)
 		}
+		err = sc.Err()
 		_ = f.Close()
+		if err != nil {
+			return out, fmt.Errorf("act: audit log: %w", err)
+		}
 	}
 	if len(out) > LogEntries {
 		out = out[len(out)-LogEntries:]
@@ -300,12 +316,4 @@ func newRunID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-func validRunID(s string) bool {
-	if len(s) != 16 {
-		return false
-	}
-	_, err := hex.DecodeString(s)
-	return err == nil
 }

@@ -25,6 +25,11 @@ const (
 	maxNginxTree = 500
 )
 
+const (
+	minPM2UID   = 1000
+	maxRunBytes = 64 << 10
+)
+
 var nginxRefRe = regexp.MustCompile(`(?:^|[;{}\s])(include|load_module)\s+([^;]+);`)
 
 func SystemCheck(ctx context.Context, a Action) (*Account, error) {
@@ -75,6 +80,9 @@ func checkPM2(a Action) (*Account, error) {
 	}
 	if uid == 0 || gid == 0 {
 		return nil, fmt.Errorf("act: %s is a root account", a.User)
+	}
+	if uid < minPM2UID || uid == 65534 {
+		return nil, fmt.Errorf("act: %s is a system account; pm2 must run as a normal user", a.User)
 	}
 	acct := &Account{UID: uint32(uid), GID: uint32(gid), Home: filepath.Clean(u.HomeDir), Name: u.Username}
 	if !filepath.IsAbs(acct.Home) || acct.Home == "/" {
@@ -143,17 +151,38 @@ func NginxTree(root string) error {
 			return fmt.Errorf("act: nginx: %s is too large to check", real)
 		}
 		for _, ref := range nginxRefs(b) {
+			bases := []string{""}
 			if !filepath.IsAbs(ref) {
-				ref = filepath.Join(filepath.Dir(root), ref)
+				bases = []string{filepath.Dir(root), "/usr/share/nginx", "/usr/lib/nginx", "/etc/nginx"}
 			}
-			matches, err := filepath.Glob(ref)
-			if err != nil {
-				return fmt.Errorf("act: nginx: bad include %q", ref)
+			for _, base := range bases {
+				pat := filepath.Join(base, ref)
+				if err := RootOwnedPath(nearestDir(pat)); err != nil {
+					return fmt.Errorf("act: nginx: %w", err)
+				}
+				matches, err := filepath.Glob(pat)
+				if err != nil {
+					return fmt.Errorf("act: nginx: bad include %q", pat)
+				}
+				queue = append(queue, matches...)
 			}
-			queue = append(queue, matches...)
 		}
 	}
 	return nil
+}
+
+func nearestDir(pattern string) string {
+	if i := strings.IndexAny(pattern, "*?[\\"); i >= 0 {
+		pattern = pattern[:i]
+	}
+	dir := filepath.Dir(pattern)
+	for dir != "/" {
+		if fi, err := os.Stat(dir); err == nil && fi.IsDir() {
+			return dir
+		}
+		dir = filepath.Dir(dir)
+	}
+	return dir
 }
 
 func nginxRefs(b []byte) []string {
@@ -206,8 +235,8 @@ func SystemRun(ctx context.Context, st Step) (int, []byte, error) {
 	cmd.Env = env
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
+	out := &tailBuffer{max: maxRunBytes}
+	cmd.Stdout, cmd.Stderr = out, out
 	err := cmd.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
@@ -228,3 +257,23 @@ func lookSystem(name string) (string, error) {
 	}
 	return "", fmt.Errorf("act: %s is not installed", name)
 }
+
+type tailBuffer struct {
+	max int
+	b   []byte
+}
+
+func (t *tailBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if len(p) >= t.max {
+		t.b = append(t.b[:0], p[len(p)-t.max:]...)
+		return n, nil
+	}
+	if over := len(t.b) + len(p) - t.max; over > 0 {
+		t.b = append(t.b[:0], t.b[over:]...)
+	}
+	t.b = append(t.b, p...)
+	return n, nil
+}
+
+func (t *tailBuffer) Bytes() []byte { return t.b }

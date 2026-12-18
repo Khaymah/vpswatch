@@ -25,6 +25,7 @@ type fakeSys struct {
 	runErr error
 	chkErr error
 	block  bool
+	delay  time.Duration
 }
 
 func newExec(t *testing.T, l Allowlist, cfg string, f *fakeSys) *Executor {
@@ -58,6 +59,13 @@ func newExec(t *testing.T, l Allowlist, cfg string, f *fakeSys) *Executor {
 			if f.block {
 				<-ctx.Done()
 				return -1, nil, ctx.Err()
+			}
+			if f.delay > 0 {
+				select {
+				case <-time.After(f.delay):
+				case <-ctx.Done():
+					return -1, nil, ctx.Err()
+				}
 			}
 			return f.code, []byte(f.out), f.runErr
 		},
@@ -183,15 +191,92 @@ func TestHandle_RateLimits(t *testing.T) {
 	}
 }
 
-func TestHandle_CountsFailedChecks(t *testing.T) {
+func TestHandle_FailedCheckSpendsNoSlot(t *testing.T) {
 	f := &fakeSys{now: time.Unix(1_700_000_000, 0), chkErr: errors.New("act: the pm2 daemon of deploy is not running")}
 	e := newExec(t, testList, "", f)
-	resp := e.Handle(context.Background(), runReq("shop"))
-	if resp.Record == nil || resp.Record.OK || !strings.Contains(resp.Record.Error, "daemon") || len(f.ran) != 0 {
+	for range MaxPerHour + 1 {
+		resp := e.Handle(context.Background(), runReq("shop"))
+		if resp.Record == nil || resp.Record.OK || !strings.Contains(resp.Record.Error, "daemon") || len(f.ran) != 0 {
+			t.Fatalf("resp %+v ran %v", resp, f.ran)
+		}
+	}
+	f.chkErr = nil
+	if resp := e.Handle(context.Background(), runReq("shop")); resp.Record == nil || !resp.Record.OK {
+		t.Fatalf("after the daemon is back: %+v", resp)
+	}
+}
+
+func TestHandle_OneDeadlineForAllSteps(t *testing.T) {
+	f := &fakeSys{now: time.Unix(1_700_000_000, 0), delay: 30 * time.Millisecond}
+	e := newExec(t, testList, "", f)
+	resp := e.Handle(context.Background(), runReq("nginx"))
+	if resp.Record == nil || resp.Record.OK || resp.Record.Error != "act: timed out" || len(f.ran) != 2 {
 		t.Fatalf("resp %+v ran %v", resp, f.ran)
 	}
-	if resp := e.Handle(context.Background(), runReq("shop")); !strings.Contains(resp.Error, "ago") {
-		t.Fatalf("a failed check must still count: %+v", resp)
+}
+
+func TestHandle_AuditsStartThenResult(t *testing.T) {
+	f := &fakeSys{now: time.Unix(1_700_000_000, 0)}
+	e := newExec(t, testList, "", f)
+	run := e.Handle(context.Background(), runReq("redis"))
+	b, err := os.ReadFile(filepath.Join(e.StateDir, "audit.log"))
+	if err != nil || bytes.Count(b, []byte("\n")) != 2 || !bytes.Contains(b, []byte("started")) {
+		t.Fatalf("audit %q %v", b, err)
+	}
+	log := e.Handle(context.Background(), Request{V: Version, Op: OpLog})
+	if len(log.Records) != 1 || !log.Records[0].OK || log.Records[0].RunID != run.Record.RunID {
+		t.Fatalf("log %+v", log.Records)
+	}
+}
+
+func TestHandle_RateStateFailsClosed(t *testing.T) {
+	f := &fakeSys{now: time.Unix(1_700_000_000, 0)}
+	e := newExec(t, testList, "", f)
+	if err := os.MkdirAll(e.StateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(e.StateDir, "runs.json"), []byte("{oops"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if resp := e.Handle(context.Background(), runReq("redis")); !strings.Contains(resp.Error, "damaged") || len(f.ran) != 0 {
+		t.Fatalf("resp %+v", resp)
+	}
+}
+
+func TestHandle_ClockGoingBackKeepsTheLimit(t *testing.T) {
+	f := &fakeSys{now: time.Unix(1_700_000_000, 0)}
+	e := newExec(t, testList, "", f)
+	if resp := e.Handle(context.Background(), runReq("redis")); resp.Error != "" {
+		t.Fatal(resp.Error)
+	}
+	f.now = f.now.Add(-time.Hour)
+	if resp := e.Handle(context.Background(), runReq("redis")); !strings.Contains(resp.Error, "ago") {
+		t.Fatalf("resp %+v", resp)
+	}
+}
+
+func TestTailBuffer_KeepsTheEnd(t *testing.T) {
+	tb := &tailBuffer{max: 8}
+	for _, s := range []string{"abc", "defgh", "ijk", "0123456789xyz"} {
+		if n, _ := tb.Write([]byte(s)); n != len(s) {
+			t.Fatalf("short write %d", n)
+		}
+	}
+	if string(tb.Bytes()) != "56789xyz" {
+		t.Fatalf("got %q", tb.Bytes())
+	}
+}
+
+func TestNearestDir(t *testing.T) {
+	dir := t.TempDir()
+	for pat, want := range map[string]string{
+		filepath.Join(dir, "missing", "*.conf"): dir,
+		filepath.Join(dir, "*.conf"):            dir,
+		filepath.Join(dir, "a.conf"):            dir,
+	} {
+		if got := nearestDir(pat); got != want {
+			t.Fatalf("%s: got %s want %s", pat, got, want)
+		}
 	}
 }
 

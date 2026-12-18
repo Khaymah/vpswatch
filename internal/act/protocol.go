@@ -27,7 +27,6 @@ const (
 type Request struct {
 	V      int    `json:"v"`
 	Op     string `json:"op"`
-	RunID  string `json:"run_id,omitempty"`
 	ID     string `json:"id,omitempty"`
 	Hash   string `json:"hash,omitempty"`
 	Source string `json:"source,omitempty"`
