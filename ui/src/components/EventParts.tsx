@@ -6,7 +6,7 @@ import { Ltr } from "./Ltr";
 import { clock, dateTime, relative } from "../lib/format";
 import type { Severity, VpsEvent } from "../lib/types";
 
-export const EVENT_KIND_IDS = ["file_changed", "incident_opened", "incident_closed", "finding_opened", "finding_resolved", "unit_failed", "app_restarted", "app_deployed", "packages_changed", "settings_changed", "agent_started", "agent_updated"];
+export const EVENT_KIND_IDS = ["file_changed", "incident_opened", "incident_closed", "finding_opened", "finding_resolved", "unit_failed", "app_restarted", "app_deployed", "packages_changed", "settings_changed", "agent_started", "agent_updated", "process_killed", "account_added"];
 
 export function kindLabel(kind: string): string {
   const key = `event.${kind}` as Key;

@@ -3,7 +3,9 @@ import { GroupHistory } from "../GroupHistory";
 import { Ltr } from "../Ltr";
 import { KindTag, UsageBadge, VerdictBadge } from "../Parts";
 import { Fact, Section } from "../Section";
-import { useServices, useStatus } from "../../lib/hooks";
+import { useServiceErrors, useServices, useStatus } from "../../lib/hooks";
+import { Async } from "../Async";
+import { LogErrors } from "../analysis/Blocks";
 import { dataOf } from "../../lib/feed";
 import { bytes, pct, relative } from "../../lib/format";
 import { t, tx, type Key } from "../../i18n";
@@ -21,6 +23,15 @@ function Tags({ items, className }: { items: string[]; className?: string }) {
         <Ltr key={v} className={className ? `kind ${className}` : "kind"}>{v}</Ltr>
       ))}
     </span>
+  );
+}
+
+function UnitErrors({ unit }: { unit: string }) {
+  const errors = useServiceErrors(unit);
+  return (
+    <Async state={errors} skeletonHeight={80}>
+      {(e) => (e.known ? <LogErrors groups={e.groups} hours={[]} none={t("svc.errorsNone")} /> : <p className="row-meta">{t("svc.errorsUnknown")}</p>)}
+    </Async>
   );
 }
 
@@ -87,6 +98,12 @@ export function ServiceSheet({ id }: { id: string }) {
           {(svc.timers?.length ?? 0) > 0 && <Fact label={t("svc.timers")}><Tags items={svc.timers ?? []} /></Fact>}
         </dl>
       </Section>
+
+      {svc.unit?.endsWith(".service") && (
+        <Section id={`${uid}-errors`} title={t("svc.errors")}>
+          <UnitErrors unit={svc.unit} />
+        </Section>
+      )}
 
       <Section id={`${uid}-history`} title={t("app.history")}>
         <GroupHistory groupKey={svc.group_key} historyOff={hasStore === false} />

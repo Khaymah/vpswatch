@@ -41,6 +41,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/apps", s.proxy(ipc.MethodAppsList))
 	s.mux.HandleFunc("GET /api/app", s.handleApp(ipc.MethodAppGet))
 	s.mux.HandleFunc("GET /api/app/analysis", s.handleApp(ipc.MethodAppAnalysis))
+	s.mux.HandleFunc("GET /api/service/errors", s.handleApp(ipc.MethodServiceErrors))
 	s.mux.HandleFunc("GET /api/files", s.proxy(ipc.MethodFilesAudit))
 	s.mux.HandleFunc("GET /api/events", s.handleEvents)
 	s.mux.HandleFunc("GET /api/config", s.proxy(ipc.MethodConfigGet))

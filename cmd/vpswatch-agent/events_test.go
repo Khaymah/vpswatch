@@ -124,3 +124,30 @@ func TestAgent_Record_UniqueIDsWithoutStore(t *testing.T) {
 		t.Errorf("got %+v", evs)
 	}
 }
+
+func TestJournalEvents_OnlyNewOOMKillsAndAccounts(t *testing.T) {
+	since := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	j := model.JournalState{
+		Crashes: []model.KernelCrash{
+			{Kind: model.CrashOOM, Process: "node", Count: 2, LastAt: since.Add(time.Minute)},
+			{Kind: model.CrashOOM, Process: "old", Count: 1, LastAt: since.Add(-time.Minute)},
+			{Kind: model.CrashSegfault, Process: "php", Count: 1, LastAt: since.Add(time.Minute)},
+		},
+		Accounts: []model.AccountChange{
+			{Kind: model.AccountNew, User: "bob", At: since.Add(2 * time.Minute)},
+			{Kind: model.AccountAdmin, User: "bob", Group: "sudo", At: since.Add(3 * time.Minute)},
+			{Kind: model.AccountNew, User: "before", At: since},
+		},
+	}
+	got := journalEvents(j, since, since)
+	if len(got) != 3 || got[0].Kind != model.EventProcessKilled || got[1].Kind != model.EventAccountAdded || got[2].Text.AR == "" || got[2].Text.EN == "" {
+		t.Fatalf("got %+v", got)
+	}
+	if n := len(journalEvents(j, time.Time{}, time.Time{})); n != 0 {
+		t.Errorf("a first or failed read must only seed, got %d events", n)
+	}
+	next := journalCutoff(since, since.Add(time.Minute), newestAccount(j))
+	if n := len(journalEvents(j, time.Time{}, next)); n != 0 {
+		t.Errorf("the next cycle repeated %d account events", n)
+	}
+}

@@ -1,11 +1,18 @@
 import { t } from "../i18n";
 import { Ltr } from "./Ltr";
 import { isZeroTime, relative, until } from "../lib/format";
-import type { Inventory } from "../lib/types";
+import type { Inventory, JournalState } from "../lib/types";
 
-export function Schedules({ inv, withCron = false }: { inv: Inventory; withCron?: boolean }) {
+export function Schedules({ inv, withCron = false, journal }: { inv: Inventory; withCron?: boolean; journal?: JournalState | null }) {
   const timers = inv.timers ?? [];
   const cron = inv.cron ?? [];
+  const runs = new Map((journal?.cron_runs ?? []).map((r) => [`${r.user}|${r.schedule}|${r.command}`, r]));
+  const lastRun = (c: { user: string; schedule: string; command: string }) => {
+    if (!journal?.known) return <span className="muted">{t("logs.cronUnknown")}</span>;
+    const r = runs.get(`${c.user}|${c.schedule}|${c.command}`);
+    if (!r) return <span className="muted">{t(journal.cron_partial ? "logs.cronUnknown" : "logs.cronNotRun")}</span>;
+    return <span title={t("logs.cronRuns", { n: r.runs_24h })}>{relative(r.last_run_at)} · {t("logs.cronRuns", { n: r.runs_24h })}</span>;
+  };
   const incomplete = (inv.errors ?? []).length > 0;
   const show = (n: number) => (incomplete && n === 0 ? "?" : String(n));
   const counts = [
@@ -47,13 +54,14 @@ export function Schedules({ inv, withCron = false }: { inv: Inventory; withCron?
                       <td><Ltr className="mono">{c.schedule}</Ltr></td>
                       <td><span className="ev-clip">{c.user || "–"}</span></td>
                       <td><span className="ev-clip ltr-clip mono">{c.command}</span></td>
-                      <td className="muted">{t("logs.cronLastUnknown")}</td>
+                      <td className="num"><span className="ev-clip">{lastRun(c)}</span></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          {cron.length > 0 && <p className="row-meta">{journal && !journal.known ? t("logs.journalOff") : t("logs.cronNote")}{journal && journal.cron_unknown > 0 ? ` ${t("logs.cronForeign", { n: journal.cron_unknown })}` : ""}</p>}
           <h3 className="section-title">{t("health.timers")}</h3>
         </>
       )}

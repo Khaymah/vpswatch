@@ -936,12 +936,13 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .logs-stack { display: flex; flex-direction: column; gap: 10px; }
 .logs-stack > .section-title:not(:first-child) { margin-top: 10px; }
 .logs .sec-card { padding: 0; background: none; box-shadow: none; border-radius: 0; }
-.logs-units, .logs-sites, .cron-table { table-layout: fixed; }
+.logs-units, .logs-sites, .cron-table, .logs-sudo, .logs-kernel { table-layout: fixed; }
 .logs-sites { min-width: 760px; }
 .cron-table { min-width: 640px; }
 .logs-units .logs-state { width: 160px; }
 .logs-num { width: 110px; }
-.logs-when, .cron-table .ct-last { width: 130px; }
+.logs-when { width: 130px; }
+.cron-table .ct-last { width: 200px; }
 .cron-table .ct-when { width: 150px; }
 .cron-table .ct-user { width: 110px; }
 .ltr-clip { direction: ltr; text-align: left; }

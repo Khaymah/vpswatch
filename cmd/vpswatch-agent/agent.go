@@ -52,6 +52,9 @@ type agent struct {
 
 	analysisMu    sync.Mutex
 	analysisCache map[string]cachedAnalysis
+	unitErrMu     sync.Mutex
+	unitErrRun    sync.Mutex
+	unitErrCache  map[string]cachedUnitErrors
 	layout        inventory.Layout
 	tailer        *accesslog.Tailer
 	eventCh       chan model.Event

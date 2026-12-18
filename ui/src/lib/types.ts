@@ -748,4 +748,54 @@ export interface Posture {
   backups: { dirs: string[] | null; files: number; targets: BackupTarget[] | null; tools: string[] | null };
   hygiene: HygieneFinding[] | null;
   cert_renewal_found: boolean;
+  journal?: JournalState;
+}
+
+export interface CronRun {
+  user: string;
+  schedule: string;
+  command: string;
+  last_run_at: string;
+  runs_24h: number;
+}
+
+export interface KernelCrash {
+  kind: "oom" | "segfault";
+  process: string;
+  count: number;
+  last_at: string;
+}
+
+export interface SudoUse {
+  user: string;
+  target: string;
+  count: number;
+  failed: number;
+  last_at: string;
+}
+
+export interface AccountChange {
+  kind: "new_user" | "admin_group";
+  user: string;
+  group?: string;
+  uid?: number;
+  at: string;
+}
+
+export interface JournalState {
+  known: boolean;
+  cron_partial: boolean;
+  cron_runs: CronRun[] | null;
+  cron_unknown: number;
+  kernel_known: boolean;
+  crashes: KernelCrash[] | null;
+  security_known: boolean;
+  sudo: SudoUse[] | null;
+  accounts: AccountChange[] | null;
+}
+
+export interface ServiceErrors {
+  unit: string;
+  known: boolean;
+  groups: LogErrorGroup[];
 }

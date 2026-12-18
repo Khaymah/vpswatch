@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { FEEDS, dataOf, useFeed, type FeedState } from "./feed";
-import type { AppAnalysis, Posture, SettingsView, AgentStatus, Report, App, AppConfig, Overview, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport } from "./types";
+import type { AppAnalysis, Posture, SettingsView, AgentStatus, Report, App, AppConfig, Overview, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport, ServiceErrors } from "./types";
 
 export const useLive = (): FeedState<Live> => useFeed<Live>(FEEDS.live.url, FEEDS.live.everyMs);
 export const useHistory = (): FeedState<HostPoint[]> => useFeed<HostPoint[]>(FEEDS.history.url, FEEDS.history.everyMs, []);
@@ -25,5 +25,6 @@ export const useApps = (): FeedState<App[]> => useFeed<App[]>("/api/apps", 10_00
 export const useApp = (id: string | null): FeedState<App> => useFeed<App>(id === null ? null : `/api/app?id=${encodeURIComponent(id)}`, 5_000);
 export const useSettingsView = (): FeedState<SettingsView> => useFeed<SettingsView>("/api/settings", 30_000);
 export const useAnalysis = (id: string | null): FeedState<AppAnalysis> => useFeed<AppAnalysis>(id === null ? null : `/api/app/analysis?id=${encodeURIComponent(id)}`, 60_000);
+export const useServiceErrors = (unit: string | null): FeedState<ServiceErrors> => useFeed<ServiceErrors>(unit === null ? null : `/api/service/errors?id=${encodeURIComponent(unit)}`, 60_000);
 export const usePosture = (): FeedState<Posture> => useFeed<Posture>("/api/posture", 60_000);
 export const useReport = (days: number): FeedState<Report> => useFeed<Report>(`/api/report?days=${days}`, 60_000);
