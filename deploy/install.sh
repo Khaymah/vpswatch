@@ -292,7 +292,10 @@ if [ "$INIT" = "systemd" ]; then
 	fi
 	sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/systemd/vpswatch-update.service" >"$UNITS/vpswatch-update.service"
 	install -m 0644 "$DEPLOY/systemd/vpswatch-update.timer" "$UNITS/vpswatch-update.timer"
+	install -m 0644 "$DEPLOY/systemd/vpswatch-act.socket" "$UNITS/vpswatch-act.socket"
+	sed "s|/usr/local/bin|$BIN_DIR|g" "$DEPLOY/systemd/vpswatch-act@.service" >"$UNITS/vpswatch-act@.service"
 	run systemctl daemon-reload
+	run systemctl enable --now vpswatch-act.socket
 	run systemctl enable vpswatch-agent.service vpswatch-web.service
 	if [ "$AUTO_UPDATE" -eq 1 ]; then
 		run systemctl enable --now vpswatch-update.timer

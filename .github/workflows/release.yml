@@ -41,7 +41,7 @@ jobs:
           for arch in amd64 arm64; do
             rm -rf pkg && mkdir -p pkg/bin pkg/systemd
             GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o pkg/bin/ ./cmd/...
-            for u in vpswatch-agent vpswatch-web; do sed 's|/usr/local/bin|/usr/bin|g' "deploy/$u.service" > "pkg/systemd/$u.service"; done
+            for u in vpswatch-agent vpswatch-web; do sed 's|/usr/local/bin|/usr/bin|g' "deploy/$u.service" > "pkg/systemd/$u.service"; done; sed 's|/usr/local/bin|/usr/bin|g' deploy/systemd/vpswatch-act@.service > pkg/systemd/vpswatch-act@.service
             for fmt in deb rpm; do
               ARCH=$arch VERSION="${GITHUB_REF_NAME#v}" nfpm package --config deploy/pkg/nfpm.yaml --packager "$fmt" --target dist/
             done
