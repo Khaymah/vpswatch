@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/Khaymah/vpswatch/internal/model"
 )
@@ -30,7 +31,7 @@ func TestInsights_PanelHostStory(t *testing.T) {
 			{Kind: "unrotated_log", Path: "/www/wwwlogs/big.log", Bytes: 3 * gib},
 		}},
 		Status:   []model.SignalStatus{{Signal: model.SignalMemory, Level: model.LevelWarning, Value: 88, Unit: "%"}, {Signal: model.SignalNetwork, Level: model.LevelUnknown}},
-		Findings: []model.Finding{{GroupKey: "pm2:shop-api", Rule: RuleMemoryLeak, Evidence: "anon +40 MiB/day", FirstSeen: now.Add(-48 * time.Hour)}, {GroupKey: "host:/", Rule: RuleDiskFull}},
+		Findings: []model.Finding{{GroupKey: "pm2:shop-api", Rule: RuleMemoryLeak, Evidence: model.Text{EN: "anon +40 MiB/day"}, FirstSeen: now.Add(-48 * time.Hour)}, {GroupKey: "host:/", Rule: RuleDiskFull}},
 	})
 	by := insightsByKind(got)
 
@@ -214,5 +215,18 @@ func TestInsights_IgnoredFailingChannelAndDigest(t *testing.T) {
 	d := Digest(o)
 	if d.Title.AR != o.Summary.AR || !strings.Contains(d.Why.AR, "القرص الرئيسي (/) ممتلئ بنسبة 78%") || !strings.Contains(d.Why.AR, "8.4%") || !strings.Contains(d.Why.EN, "18 days") || len(d.Items) != 1 {
 		t.Errorf("digest %+v", d)
+	}
+}
+
+func TestIncidentText_NamesTheCause(t *testing.T) {
+	start := time.Unix(1764600000, 0)
+	for c, want := range map[model.Cause]string{model.CauseCPU: "المعالج", model.CauseIOWait: "انتظار القرص", model.CauseSteal: "ما يأخذه المزوّد", model.CauseUnknown: "المعالج"} {
+		inc := model.Incident{Cause: c, StartedAt: start, EndedAt: start.Add(time.Minute), PeakCPUPct: 97}
+		for _, closed := range []bool{false, true} {
+			got := IncidentText(inc, closed)
+			if !strings.Contains(got.AR, want) || strings.ContainsFunc(got.AR+got.EN, unicode.IsControl) {
+				t.Errorf("%s closed=%v: %+v", c, closed, got)
+			}
+		}
 	}
 }

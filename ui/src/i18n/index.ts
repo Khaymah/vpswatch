@@ -92,8 +92,9 @@ export function isolateLatin(s: string): string {
   });
 }
 
-export function tx(text: Text | null | undefined): string {
+export function tx(text: Text | string | null | undefined): string {
   if (!text) return "";
+  if (typeof text === "string") return lang === "ar" ? isolateLatin(text) : text;
   const raw = text[lang] || text.en || text.ar || "";
   return lang === "ar" ? isolateLatin(raw) : raw;
 }

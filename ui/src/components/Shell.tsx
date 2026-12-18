@@ -3,6 +3,8 @@ import { Header } from "./Header";
 import { Icon } from "./Icon";
 import { Palette } from "./Palette";
 import { SheetStack } from "./SheetStack";
+import { OverflowTip } from "./OverflowTip";
+import { DragScroll } from "./DragScroll";
 import { Link, useNav } from "../lib/router";
 import { NAV, NAV_MAIN, NAV_TECH, isTech, normalize } from "../lib/nav";
 import { getLang, setLang, t, useLang } from "../i18n";
@@ -43,7 +45,7 @@ function Clock() {
 function LangButton() {
   const lang = useLang();
   return (
-    <button type="button" className="nav-item side-lang" aria-label={t("header.langLabel")} title={t("header.langLabel")} onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>
+    <button type="button" className="nav-item side-lang" aria-label={t("header.langLabel")} data-tip={t("header.langLabel")} onClick={() => setLang(getLang() === "ar" ? "en" : "ar")}>
       <span className="side-lang-mark" aria-hidden="true">{lang === "ar" ? "EN" : "ع"}</span>
       <span className="label" lang={lang === "ar" ? "en" : "ar"}>{t("header.lang")}</span>
     </button>
@@ -79,12 +81,36 @@ function Footer() {
   );
 }
 
+const COLLAPSE_KEY = "vpswatch.nav.collapsed";
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(v: boolean) {
+  try {
+    localStorage.setItem(COLLAPSE_KEY, v ? "1" : "0");
+  } catch {
+    return;
+  }
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { loc } = useNav();
   const path = normalize(loc.path);
   const [open, setOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const [techOpen, setTechOpen] = useState(isTech(path));
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      writeCollapsed(!c);
+      return !c;
+    });
   const active = NAV.find((n) => n.to === path);
   const title = active ? t(active.label) : t("nav.notFound");
   const current = path === "/app" ? "/apps" : path;
@@ -108,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [path, title]);
 
   return (
-    <div className={`app ${open ? "nav-open" : ""}`}>
+    <div className={`app ${open ? "nav-open" : ""} ${collapsed ? "nav-collapsed" : ""}`}>
       <aside className="sidebar" id="sidebar" aria-label={t("nav.primary")}>
         <div className="sidebar-inner">
           <div className="brand">
@@ -116,16 +142,19 @@ export function Shell({ children }: { children: ReactNode }) {
               <Icon name="eye" size={18} />
             </span>
             <span>vpswatch</span>
+            <button type="button" className="nav-collapse" aria-expanded={!collapsed} aria-controls="sidebar" aria-label={t(collapsed ? "nav.expand" : "nav.collapse")} data-tip={t(collapsed ? "nav.expand" : "nav.collapse")} onClick={toggleCollapsed}>
+              <Icon name="sidebar" size={16} />
+            </button>
           </div>
           <nav className="nav">
             {NAV_MAIN.map((n) => (
-              <Link key={n.to} to={n.to} className="nav-item" aria-current={n.to === current ? "page" : undefined} title={t(n.label)}>
+              <Link key={n.to} to={n.to} className="nav-item" aria-current={n.to === current ? "page" : undefined} data-tip={t(n.label)}>
                 <Icon name={n.icon} />
                 <span className="label">{t(n.label)}</span>
                 <NavBadge n={badges[n.to]} />
               </Link>
             ))}
-            <button type="button" className="nav-item nav-toggle" aria-expanded={techOpen} aria-controls="nav-tech" onClick={() => setTechOpen((v) => !v)}>
+            <button type="button" className="nav-item nav-toggle" aria-expanded={techOpen} aria-controls="nav-tech" data-tip={t("nav.tech")} onClick={() => setTechOpen((v) => !v)}>
               <Icon name="cpu" />
               <span className="label">{t("nav.tech")}</span>
               <span className={`nav-chev ${techOpen ? "is-open" : ""}`}>
@@ -135,7 +164,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {techOpen && (
               <div id="nav-tech" className="nav-sub">
                 {NAV_TECH.map((n) => (
-                  <Link key={n.to} to={n.to} className="nav-item nav-item-sub" aria-current={n.to === current ? "page" : undefined} title={t(n.label)}>
+                  <Link key={n.to} to={n.to} className="nav-item nav-item-sub" aria-current={n.to === current ? "page" : undefined} data-tip={t(n.label)}>
                     <Icon name={n.icon} size={16} />
                     <span className="label">{t(n.label)}</span>
                     <NavBadge n={badges[n.to]} />
@@ -159,6 +188,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <Footer />
       </div>
       <SheetStack />
+      <OverflowTip />
+      <DragScroll />
     </div>
   );
 }

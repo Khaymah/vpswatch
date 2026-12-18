@@ -24,7 +24,7 @@ export const NAV_TECH: NavItem[] = [
   { to: "/events", label: "nav.events", icon: "events" },
 ];
 
-export const NAV: NavItem[] = [...NAV_MAIN, ...NAV_TECH, { to: "/app", label: "nav.app", icon: "services" }];
+export const NAV: NavItem[] = [...NAV_MAIN, ...NAV_TECH];
 
 export function normalize(path: string): string {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
@@ -41,5 +41,10 @@ export function groupLink(key: string): string {
 }
 
 export function appLink(id: string): string {
-  return `/app?id=${encodeURIComponent(id)}`;
+  return `/apps?s=app:${encodeURIComponent(id)}`;
+}
+
+export function legacyAppPath(search: string): string {
+  const id = new URLSearchParams(search).get("id");
+  return id ? appLink(id) : "/apps";
 }

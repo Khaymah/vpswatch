@@ -102,7 +102,7 @@ func (a *agent) diffFindings(now time.Time, open []model.Finding) {
 	}
 	for k, f := range cur {
 		if _, ok := prev[k]; !ok {
-			a.emit(model.Event{At: now, Kind: model.EventFindingOpened, Severity: findingSeverity(f), GroupKey: f.GroupKey, Detail: fmt.Sprintf("%s (%s): %s", f.Rule, f.Verdict, f.Evidence), Text: analyze.FindingText(f, false)})
+			a.emit(model.Event{At: now, Kind: model.EventFindingOpened, Severity: findingSeverity(f), GroupKey: f.GroupKey, Detail: fmt.Sprintf("%s (%s): %s", f.Rule, f.Verdict, f.Evidence.EN), Text: analyze.FindingText(f, false)})
 		}
 	}
 	for k, f := range prev {

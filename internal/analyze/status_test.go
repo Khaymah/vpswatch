@@ -71,4 +71,5 @@ func TestDiskFindings_Thresholds(t *testing.T) {
 	if f := got["host:/data"]; len(f) != 1 || f[0].Rule != RuleDiskCritical {
 		t.Errorf("data %+v", f)
 	}
+	bilingual(t, map[string]model.Finding{"root": got["host:/"][0], "data": got["host:/data"][0]})
 }

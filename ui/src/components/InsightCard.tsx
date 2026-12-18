@@ -2,9 +2,8 @@ import { CopyLine } from "./CopyLine";
 import { ExplainBlock, ExplainButton } from "./Explain";
 import { IgnoreControl } from "./IgnoreControl";
 import { Ltr } from "./Ltr";
-import { Link } from "../lib/router";
 import { useExplain } from "../lib/useExplain";
-import { appLink } from "../lib/nav";
+import { useSheets } from "../lib/sheets";
 import { bytes, isZeroTime, relative } from "../lib/format";
 import { t, tx } from "../i18n";
 import type { Insight } from "../lib/types";
@@ -14,6 +13,7 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
   const commands = insight.commands ?? [];
   const technical = insight.technical ?? [];
   const ex = useExplain(insight.id);
+  const sheets = useSheets();
   return (
     <article className="insight surface-card" data-sev={insight.severity}>
       <header className="insight-head">
@@ -32,9 +32,9 @@ export function InsightCard({ insight, compact = false }: { insight: Insight; co
             <li key={`${it.subject}:${i}`}>
               <span className="item-subject">
                 {it.app_id ? (
-                  <Link to={appLink(it.app_id)} className="inline-link">
+                  <button type="button" className="link-btn inline" onClick={() => sheets.open("app", it.app_id!)}>
                     <Ltr>{it.subject}</Ltr>
-                  </Link>
+                  </button>
                 ) : (
                   <Ltr>{it.subject}</Ltr>
                 )}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setLang, t } from "../i18n";
-import { accessCard, backupMissing, backupStale, backupsCard, certsCard, exposureCard, exposureSplit, hygieneCard, siteView, sitesCard, updatesCard } from "./posture";
+import { accessCard, backupMissing, backupStale, backupsCard, certsCard, exposureCard, exposureSplit, firstToOpen, hygieneCard, siteView, sitesCard, updatesCard } from "./posture";
 import type { Posture, SiteCheck } from "./types";
 
 afterEach(() => setLang("en"));
@@ -101,5 +101,13 @@ describe("posture card states", () => {
     const p = posture({ backups: { dirs: [], files: 0, tools: [], targets: [target({ count: 0, last_at: ZERO })] } });
     expect(backupsCard(p, now)).toBe("attention");
     expect(backupsCard(posture({ backups: { dirs: [], files: 0, tools: [], targets: [] } }))).toBe("unknown");
+  });
+});
+
+describe("firstToOpen", () => {
+  it("opens the first check that needs attention, else the first one", () => {
+    expect(firstToOpen([["a", "ok"], ["b", "unknown"], ["c", "attention"], ["d", "attention"]])).toBe("c");
+    expect(firstToOpen([["a", "pending"], ["b", "ok"]])).toBe("a");
+    expect(firstToOpen([])).toBe("");
   });
 });

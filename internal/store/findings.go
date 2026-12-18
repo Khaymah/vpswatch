@@ -14,9 +14,9 @@ func (s *Store) SyncFindings(ctx context.Context, groupKey string, current []mod
 		seen := map[string]struct{}{}
 		for _, f := range current {
 			seen[f.Rule] = struct{}{}
-			_, err := tx.ExecContext(ctx, `INSERT INTO findings (group_key, rule, verdict, evidence, advice, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(group_key, rule) WHERE resolved = 0 DO UPDATE SET verdict = excluded.verdict, evidence = excluded.evidence, advice = excluded.advice, last_seen = excluded.last_seen`,
-				groupKey, f.Rule, f.Verdict.String(), f.Evidence, f.Advice, now.Unix(), now.Unix())
+			_, err := tx.ExecContext(ctx, `INSERT INTO findings (group_key, rule, verdict, evidence, advice, evidence_ar, advice_ar, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(group_key, rule) WHERE resolved = 0 DO UPDATE SET verdict = excluded.verdict, evidence = excluded.evidence, advice = excluded.advice, evidence_ar = excluded.evidence_ar, advice_ar = excluded.advice_ar, last_seen = excluded.last_seen`,
+				groupKey, f.Rule, f.Verdict.String(), f.Evidence.EN, f.Advice.EN, f.Evidence.AR, f.Advice.AR, now.Unix(), now.Unix())
 			if err != nil {
 				return fmt.Errorf("store: upsert finding %s/%s: %w", groupKey, f.Rule, err)
 			}
@@ -48,7 +48,7 @@ ON CONFLICT(group_key, rule) WHERE resolved = 0 DO UPDATE SET verdict = excluded
 }
 
 func (s *Store) Findings(ctx context.Context, includeResolved bool) ([]model.Finding, error) {
-	q := `SELECT id, group_key, rule, verdict, evidence, advice, first_seen, last_seen, resolved FROM findings`
+	q := `SELECT id, group_key, rule, verdict, evidence, advice, evidence_ar, advice_ar, first_seen, last_seen, resolved FROM findings`
 	if !includeResolved {
 		q += ` WHERE resolved = 0`
 	}
@@ -62,7 +62,7 @@ func (s *Store) Findings(ctx context.Context, includeResolved bool) ([]model.Fin
 		var f model.Finding
 		var verdict string
 		var first, last int64
-		if err := rows.Scan(&f.ID, &f.GroupKey, &f.Rule, &verdict, &f.Evidence, &f.Advice, &first, &last, &f.Resolved); err != nil {
+		if err := rows.Scan(&f.ID, &f.GroupKey, &f.Rule, &verdict, &f.Evidence.EN, &f.Advice.EN, &f.Evidence.AR, &f.Advice.AR, &first, &last, &f.Resolved); err != nil {
 			return nil, fmt.Errorf("store: scan finding: %w", err)
 		}
 		_ = f.Verdict.UnmarshalText([]byte(verdict))

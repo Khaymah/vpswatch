@@ -36,10 +36,10 @@ function Body({ a }: { a: AppAnalysis }) {
   );
 }
 
-export function AppWhere({ appId }: { appId: string }) {
+export function AppWhere({ appId, id }: { appId: string; id: string }) {
   const state = useAnalysis(appId);
   return (
-    <Section id="a-where" title={t("app.where")}>
+    <Section id={id} title={t("app.where")}>
       <Async state={state} skeletonHeight={280} errorTitle={(m) => (m === "Not found" ? t("an.empty") : null)}>
         {(a) => <Body a={a} />}
       </Async>

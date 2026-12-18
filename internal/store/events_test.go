@@ -86,3 +86,24 @@ func TestStore_ReportQueries(t *testing.T) {
 		t.Errorf("averages on an empty store: %+v %v", avg, err)
 	}
 }
+
+func TestStore_Migration8_FixesIncidentCauseText(t *testing.T) {
+	s := openTest(t)
+	body, err := migrationsFS.ReadFile("migrations/008_fix_incident_cause_text.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (at, kind, severity, group_key, path, detail, text_ar, text_en) VALUES (1, 'incident_opened', 'warning', '', '', 'incident 1', ?, 'x')`, "بدأ ارتفاع في \x02، وبلغ 99%"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, string(body)); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := s.db.QueryRowContext(ctx, `SELECT text_ar FROM events`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "بدأ ارتفاع في انتظار القرص، وبلغ 99%" {
+		t.Errorf("got %q", got)
+	}
+}

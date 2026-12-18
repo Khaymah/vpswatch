@@ -1,11 +1,11 @@
+import { useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Shell } from "./components/Shell";
 import { Router, useNav } from "./lib/router";
 import { useSessionExpired } from "./lib/feed";
-import { normalize } from "./lib/nav";
+import { legacyAppPath, normalize } from "./lib/nav";
 import { useLang } from "./i18n";
 import { Apps } from "./pages/Apps";
-import { AppDetail } from "./pages/AppDetail";
 import { CpuForensics } from "./pages/CpuForensics";
 import { Events } from "./pages/Events";
 import { Files } from "./pages/Files";
@@ -19,6 +19,15 @@ import { SessionEnded } from "./pages/SessionEnded";
 import { Settings } from "./pages/Settings";
 import { Soon } from "./pages/Soon";
 
+function AppRedirect() {
+  const { loc, navigate } = useNav();
+  const to = legacyAppPath(loc.search);
+  useEffect(() => {
+    navigate(to, { replace: true });
+  }, [to, navigate]);
+  return null;
+}
+
 function RoutedPage() {
   const { loc } = useNav();
   switch (normalize(loc.path)) {
@@ -27,7 +36,7 @@ function RoutedPage() {
     case "/apps":
       return <Apps />;
     case "/app":
-      return <AppDetail />;
+      return <AppRedirect />;
     case "/security":
       return <Security />;
     case "/files":

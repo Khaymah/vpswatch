@@ -3,6 +3,18 @@
 .report-actions .spacer { flex: 1; }
 .report-actions a.btn { text-decoration: none; }
 .report-print-title { display: none; }
+.report-grid, .report-main, .report-side { display: flex; flex-direction: column; gap: var(--layout-gap); min-width: 0; }
+.report-side .app-section h2 { font-size: var(--text-md); }
+.report-side .report-lines { font-size: var(--text-sm); }
+.report > .status-card { padding-block: 14px; }
+@media screen and (min-width: 1024px) {
+  .report-page { flex: 1; min-height: 0; }
+  .report-page > .report { flex: 1; min-height: 0; }
+  .report-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .report-main, .report-side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .report-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+  .report-main .report-table { min-width: 0; }
+}
 .report-lines { list-style: disc; margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 8px; font-size: var(--text-md); color: var(--text-secondary); }
 .report-table { min-width: 760px; }
 .report-table td { height: auto; padding-block: 8px; }

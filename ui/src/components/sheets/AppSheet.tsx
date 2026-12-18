@@ -1,19 +1,19 @@
-import { Async } from "../components/Async";
-import { GroupHistory } from "../components/GroupHistory";
-import { InsightCard } from "../components/InsightCard";
-import { AppWhere } from "../components/analysis/AppWhere";
-import { Ltr } from "../components/Ltr";
-import { Track } from "../components/Parts";
-import { Fact, Section } from "../components/Section";
-import { StateBadge } from "./Apps";
-import { Link, useSearchParam } from "../lib/router";
-import { dataOf } from "../lib/feed";
-import { useApp, useOverview, useStatus } from "../lib/hooks";
-import { insightsForApp } from "../lib/insights";
-import { describeCron } from "../lib/cron";
-import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../lib/format";
-import { iso, t, tx, type Key } from "../i18n";
-import type { App, AppDomain } from "../lib/types";
+import { useId } from "react";
+import { Async } from "../Async";
+import { GroupHistory } from "../GroupHistory";
+import { InsightCard } from "../InsightCard";
+import { AppWhere } from "../analysis/AppWhere";
+import { Ltr } from "../Ltr";
+import { Track } from "../Parts";
+import { Fact, Section } from "../Section";
+import { StateBadge } from "../../pages/Apps";
+import { dataOf } from "../../lib/feed";
+import { useApp, useApps, useOverview, useStatus } from "../../lib/hooks";
+import { insightsForApp } from "../../lib/insights";
+import { describeCron } from "../../lib/cron";
+import { bytes, count, dateTime, isZeroTime, pct, relative, since } from "../../lib/format";
+import { iso, t, tx, type Key } from "../../i18n";
+import type { App, AppDomain } from "../../lib/types";
 
 const SLOW_MS = 500;
 const seconds = (ms: number): string => iso(ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`);
@@ -87,22 +87,18 @@ function Detail({ app }: { app: App }) {
   const historyOff = status.status === "ok" && !status.data.has_store;
   const reasonKey = `reason.${app.state_reason}` as Key;
   const reason = t(reasonKey) === reasonKey ? t("reason.unknown") : t(reasonKey);
+  const uid = useId();
 
   return (
     <div className="app-detail">
-      <header className="app-hero">
-        <div>
-          <h2 className="app-title"><Ltr>{app.name}</Ltr></h2>
-          <div className="badges">
-            <StateBadge app={app} />
-            <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>
-            {app.system && <span className="kind">{t("kind.system")}</span>}
-          </div>
-        </div>
-      </header>
+      <div className="badges">
+        <StateBadge app={app} />
+        <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>
+        {app.system && <span className="kind">{t("kind.system")}</span>}
+      </div>
 
       {problems.length > 0 && (
-        <Section id="a-problem" title={t("app.problem")}>
+        <Section id={`${uid}-problem`} title={t("app.problem")}>
           <div className="stack-v">
             {problems.map((i) => (
               <InsightCard key={i.id} insight={i} compact />
@@ -111,7 +107,7 @@ function Detail({ app }: { app: App }) {
         </Section>
       )}
 
-      <Section id="a-what" title={t("app.what")}>
+      <Section id={`${uid}-what`} title={t("app.what")}>
         <dl className="facts">
           {app.runtime && <Fact label={t("app.runtime")}><Ltr>{app.runtime}</Ltr></Fact>}
           {app.owner && <Fact label={t("app.owner")}><Ltr>{app.owner}</Ltr></Fact>}
@@ -131,7 +127,7 @@ function Detail({ app }: { app: App }) {
         </dl>
       </Section>
 
-      <Section id="a-running" title={t("app.running")}>
+      <Section id={`${uid}-running`} title={t("app.running")}>
         <p className="plain-sentence">
           <StateBadge app={app} /> {reason}
           {tx(app.state_detail) && <span className="row-meta"> · {tx(app.state_detail)}</span>}
@@ -144,7 +140,7 @@ function Detail({ app }: { app: App }) {
         )}
       </Section>
 
-      <Section id="a-used" title={t("app.used")}>
+      <Section id={`${uid}-used`} title={t("app.used")}>
         <p className="plain-sentence">
           {t("app.lastUsed")}: {isZeroTime(app.last_used_at) ? t("app.noUse") : relative(app.last_used_at)}
         </p>
@@ -177,7 +173,7 @@ function Detail({ app }: { app: App }) {
         )}
       </Section>
 
-      <Section id="a-cost" title={t("app.cost")}>
+      <Section id={`${uid}-cost`} title={t("app.cost")}>
         <dl className="facts">
           <Fact label={t("app.cpuNow")}><span className="num">{pct(app.cpu_pct)}</span></Fact>
           <Fact label={t("app.cpuAvg")}><span className="num">{pct(app.avg_cpu_pct)}</span></Fact>
@@ -190,11 +186,13 @@ function Detail({ app }: { app: App }) {
           </Fact>
           <Fact label={t("app.procs")}><span className="num">{app.proc_count}</span></Fact>
         </dl>
-        <h4 className="section-title">{t("app.history")}</h4>
+      </Section>
+
+      <Section id={`${uid}-history`} title={t("app.history")}>
         {groups[0] ? <GroupHistory key={groups[0]} groupKey={groups[0]} historyOff={historyOff} /> : <p className="row-meta">{t("app.noHistory")}</p>}
       </Section>
 
-      <AppWhere appId={app.id} />
+      <AppWhere appId={app.id} id={`${uid}-where`} />
 
       <details className="tech-details app-tech surface-card">
         <summary>{t("common.details")}</summary>
@@ -219,24 +217,16 @@ function Detail({ app }: { app: App }) {
   );
 }
 
-export function AppDetail() {
-  const id = useSearchParam("id");
+export function AppTitle({ id }: { id: string }) {
+  const app = (dataOf(useApps()) ?? []).find((a) => a.id === id);
+  return <>{app ? app.name : id}</>;
+}
+
+export function AppSheet({ id }: { id: string }) {
   const state = useApp(id);
   return (
-    <div className="app-page">
-      <Link to="/apps" className="back-link">
-        {t("app.back")}
-      </Link>
-      {id === null ? (
-        <div className="state">
-          <strong>{t("app.notFound")}</strong>
-          <span>{t("app.notFoundHint")}</span>
-        </div>
-      ) : (
-        <Async state={state} skeletonHeight={400} errorTitle={(m) => (m === "Not found" ? `${t("app.notFound")}. ${t("app.notFoundHint")}` : null)}>
-          {(a) => <Detail app={a} />}
-        </Async>
-      )}
-    </div>
+    <Async state={state} skeletonHeight={400} errorTitle={(m) => (m === "Not found" ? `${t("app.notFound")}. ${t("app.notFoundHint")}` : null)}>
+      {(a) => <Detail app={a} />}
+    </Async>
   );
 }

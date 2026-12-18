@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import { Async } from "../components/Async";
 import { Ltr } from "../components/Ltr";
 import { Track } from "../components/Parts";
-import { Link } from "../lib/router";
+import { Panel } from "../components/Card";
+import { FilterSeg } from "../components/FilterSeg";
+import { Icon } from "../components/Icon";
+import { useSheets } from "../lib/sheets";
 import { useApps, useSettingsView } from "../lib/hooks";
 import { projectsByApp } from "../lib/settings";
-import { appLink } from "../lib/nav";
 import { count, isZeroTime, pct, relative } from "../lib/format";
 import { dataOf } from "../lib/feed";
 import { locale, t, type Key } from "../i18n";
@@ -22,11 +24,11 @@ export function StateBadge({ app }: { app: App }) {
   );
 }
 
-function Row({ app, projects }: { app: App; projects: string[] }) {
+function Row({ app, projects, selected, onOpen }: { app: App; projects: string[]; selected: boolean; onOpen: (id: string) => void }) {
   const used = isZeroTime(app.last_used_at) ? t("apps.never") : relative(app.last_used_at);
   return (
     <li>
-      <Link to={appLink(app.id)} className="app-row" aria-label={t("apps.open", { name: app.name })}>
+      <button type="button" className="app-row" aria-current={selected || undefined} onClick={() => onOpen(app.id)}>
         <span className="app-name">
           <Ltr className="app-name-text">{app.name}</Ltr>
           {!(app.kind === "site" && app.state === "broken") && <span className="kind">{t(`kind.${app.kind}` as Key)}{app.runtime ? ` · ${app.runtime}` : ""}</span>}
@@ -49,31 +51,27 @@ function Row({ app, projects }: { app: App; projects: string[] }) {
           <Track value={app.mem_share_pct} color="var(--cat-mem)" label={`${app.name} ${pct(app.mem_share_pct)}`} />
           <output className="num">{pct(app.mem_share_pct)}</output>
         </span>
-      </Link>
+      </button>
     </li>
   );
 }
 
-function List({ apps, byApp }: { apps: App[]; byApp: Map<string, string[]> }) {
+function Rows({ apps, byApp, selected, onOpen }: { apps: App[]; byApp: Map<string, string[]>; selected: string | null; onOpen: (id: string) => void }) {
   return (
-    <ul className="app-list">
-      <li className="app-head" aria-hidden="true">
-        <span>{t("apps.colName")}</span>
-        <span>{t("apps.colState")}</span>
-        <span>{t("apps.colLast")}</span>
-        <span>{t("apps.colMem")}</span>
-      </li>
+    <>
       {apps.map((a) => (
-        <Row key={a.id} app={a} projects={byApp.get(a.id) ?? []} />
+        <Row key={a.id} app={a} projects={byApp.get(a.id) ?? []} selected={a.id === selected} onOpen={onOpen} />
       ))}
-    </ul>
+    </>
   );
 }
 
 export function Apps() {
   const state = useApps();
+  const sheets = useSheets();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [sysChoice, setSysChoice] = useState<boolean | null>(null);
   const all = dataOf(state) ?? [];
   const settings = dataOf(useSettingsView());
   const projectList = settings?.settings.projects ?? [];
@@ -90,63 +88,62 @@ export function Apps() {
   );
   const mine = shown.filter((a) => !a.system);
   const system = shown.filter((a) => a.system);
+  const sysOpen = sysChoice ?? (mine.length === 0 || query.trim() !== "");
+  const top = sheets.stack[sheets.stack.length - 1];
+  const selected = top?.kind === "app" ? top.id : null;
+  const open = (id: string) => (selected === id ? undefined : sheets.open("app", id));
 
   return (
-    <div className="apps-page">
-      <p className="page-intro">{t("apps.intro")}</p>
-      <div className="toolbar">
+    <div className="page-fit apps">
+      <div className="filter-bar">
         <input className="search" type="search" placeholder={t("apps.search")} aria-label={t("apps.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="chips" role="group" aria-label={t("apps.filter")}>
-          {FILTERS.map((f) => {
-            const n = all.filter((a) => matchesFilter(a, f)).length;
-            return (
-              <button key={f} type="button" className="chip" data-empty={n === 0} aria-pressed={f === filter} onClick={() => setFilter(f)}>
-                {t(`apps.f.${f}` as Key)} <span className="num">({count(n)})</span>
-              </button>
-            );
-          })}
-        </div>
+        <FilterSeg
+          label={t("apps.filter")}
+          options={FILTERS.map((f) => ({ key: f, label: t(`apps.f.${f}` as Key), n: all.filter((a) => matchesFilter(a, f)).length }))}
+          value={filter}
+          onChange={(k) => setFilter(k as Filter)}
+        />
+        {projectList.length > 0 && (
+          <FilterSeg
+            label={t("apps.projectFilter")}
+            options={[{ key: "", label: t("apps.allProjects") }, ...projectList.map((p) => ({ key: p.name, label: <span dir="auto">{p.name}</span>, n: (p.apps ?? []).length }))]}
+            value={activeProject ?? ""}
+            onChange={(k) => setProject(k === "" ? null : k)}
+          />
+        )}
       </div>
-      {projectList.length > 0 && (
-        <div className="project-filter" role="group" aria-label={t("apps.projectFilter")}>
-          <span className="chips-label">{t("apps.project")}</span>
-          <button type="button" className="chip" aria-pressed={activeProject === null} onClick={() => setProject(null)}>
-            {t("apps.allProjects")}
-          </button>
-          {projectList.map((p) => (
-            <button key={p.name} type="button" className="chip" aria-pressed={activeProject === p.name} onClick={() => setProject(p.name)}>
-              <span dir="auto">{p.name}</span> <span className="num">({count((p.apps ?? []).length)})</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <Async state={state} isEmpty={(l) => l.length === 0} emptyTitle={t("apps.empty")} emptyHint={t("apps.emptyHint")} skeletonHeight={320}>
-        {() =>
-          shown.length === 0 ? (
-            <div className="state">
-              <strong>{t("apps.noMatch")}</strong>
-              <span>{t("apps.noMatchHint")}</span>
-            </div>
-          ) : (
-            <>
-              {mine.length > 0 && (
-                <div className="plain-card surface-card">
-                  <List apps={mine} byApp={byApp} />
-                </div>
-              )}
-              {system.length > 0 && (
-                <details className="sys-group plain-card surface-card" open={mine.length === 0 || query.trim() !== ""}>
-                  <summary>
-                    {t("apps.system")} <span className="row-meta num">({system.length})</span>
-                  </summary>
-                  <p className="row-meta">{t("apps.systemHint")}</p>
-                  <List apps={system} byApp={byApp} />
-                </details>
-              )}
-            </>
-          )
-        }
-      </Async>
+      <Panel title={t("nav.apps")} icon="services" sub={t("apps.intro")}>
+        <Async state={state} isEmpty={(l) => l.length === 0} emptyTitle={t("apps.empty")} emptyHint={t("apps.emptyHint")} skeletonHeight={320}>
+          {() =>
+            shown.length === 0 ? (
+              <div className="state">
+                <strong>{t("apps.noMatch")}</strong>
+                <span>{t("apps.noMatchHint")}</span>
+              </div>
+            ) : (
+              <ul className="app-list">
+                <li className="app-head" aria-hidden="true">
+                  <span>{t("apps.colName")}</span>
+                  <span>{t("apps.colState")}</span>
+                  <span>{t("apps.colLast")}</span>
+                  <span>{t("apps.colMem")}</span>
+                </li>
+                <Rows apps={mine} byApp={byApp} selected={selected} onOpen={open} />
+                {system.length > 0 && (
+                  <li className="app-group">
+                    <button type="button" className="app-group-btn" aria-expanded={sysOpen} onClick={() => setSysChoice(!sysOpen)}>
+                      <Icon name="chevron" size={12} />
+                      {t("apps.system")} <span className="num">{count(system.length)}</span>
+                      <span className="row-meta">{t("apps.systemHint")}</span>
+                    </button>
+                  </li>
+                )}
+                {sysOpen && <Rows apps={system} byApp={byApp} selected={selected} onOpen={open} />}
+              </ul>
+            )
+          }
+        </Async>
+      </Panel>
     </div>
   );
 }

@@ -25,6 +25,7 @@ function Lines({ id, title, lines }: { id: string; title: string; lines: LText[]
 function Body({ report, days }: { report: ReportData; days: Period }) {
   const apps = report.apps ?? [];
   const projects = report.projects ?? [];
+  const hasLines = [report.happened, report.fixed, report.next].some((l) => (l?.length ?? 0) > 0);
   return (
     <div className="report">
       <header className="report-print-title">
@@ -42,26 +43,34 @@ function Body({ report, days }: { report: ReportData; days: Period }) {
           {t("report.noHistory")}
         </p>
       )}
-      {showProjects(projects) && (
-        <Section id="report-projects" title={t("report.projects")}>
-          <ShareTable rows={projects} byProject />
-          {projects.some((p) => isUnassigned(p.name)) && <p className="row-meta screen-only">{t("report.noProjectHelp")}</p>}
-        </Section>
-      )}
-      <Section id="report-apps" title={t("report.apps")}>
-        {apps.length === 0 ? (
-          <div className="state">
-            <strong>{t("report.empty")}</strong>
-            <span>{t("report.emptyHint")}</span>
+      <div className="report-grid">
+        <div className="report-main">
+          {showProjects(projects) && (
+            <Section id="report-projects" title={t("report.projects")}>
+              <ShareTable rows={projects} byProject />
+              {projects.some((p) => isUnassigned(p.name)) && <p className="row-meta screen-only">{t("report.noProjectHelp")}</p>}
+            </Section>
+          )}
+          <Section id="report-apps" title={t("report.apps")}>
+            {apps.length === 0 ? (
+              <div className="state">
+                <strong>{t("report.empty")}</strong>
+                <span>{t("report.emptyHint")}</span>
+              </div>
+            ) : (
+              <ShareTable rows={apps} byProject={false} />
+            )}
+            <p className="note">{t("report.how")}</p>
+          </Section>
+        </div>
+        {hasLines && (
+          <div className="report-side">
+            <Lines id="report-happened" title={t("report.happened")} lines={report.happened} />
+            <Lines id="report-fixed" title={t("report.fixed")} lines={report.fixed} />
+            <Lines id="report-next" title={t("report.next")} lines={report.next} />
           </div>
-        ) : (
-          <ShareTable rows={apps} byProject={false} />
         )}
-        <p className="note">{t("report.how")}</p>
-      </Section>
-      <Lines id="report-happened" title={t("report.happened")} lines={report.happened} />
-      <Lines id="report-fixed" title={t("report.fixed")} lines={report.fixed} />
-      <Lines id="report-next" title={t("report.next")} lines={report.next} />
+      </div>
     </div>
   );
 }

@@ -1,168 +1,147 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Async } from "../components/Async";
-import { Card, Kpi } from "../components/Card";
+import { Kpi, Panel } from "../components/Card";
+import { CompactList } from "../components/CompactList";
 import { CpuHistoryCard } from "../components/CpuHistoryCard";
-import { KindTag, Skeleton, Track } from "../components/Parts";
+import { KindTag, Skeleton } from "../components/Parts";
 import { EventsTimeline } from "../components/EventsTimeline";
-import { InsightCard } from "../components/InsightCard";
 import { Onboarding } from "../components/Onboarding";
 import { Spark } from "../components/Spark";
-import { Link } from "../lib/router";
+import { useSheets } from "../lib/sheets";
 import { dataOf } from "../lib/feed";
-import { useLive, useOverview } from "../lib/hooks";
+import { useLive, useOverview, useServiceKeys } from "../lib/hooks";
 import { attentionInsights, cleanupInsights, infoInsights } from "../lib/insights";
-import { activePct, busyPct, bytes, futureSpan, isZeroTime, num, pct, rate } from "../lib/format";
+import { activePct, busyPct, bytes, futureSpan, isZeroTime, num, pct, relative } from "../lib/format";
 import { diskPct, fullestDisk, pointActive, pointMemPct, xy, xyDefined } from "../lib/metrics";
 import { useHostSeries } from "../lib/ranges";
 import { t, tx } from "../i18n";
-import { appLink, groupLink } from "../lib/nav";
 import { Ltr } from "../components/Ltr";
 import type { Group, Insight, Live, Overview } from "../lib/types";
 
-const ATTENTION_FIRST = 3;
 const PCT: [number, number] = [0, 100];
 
-function StatusCard({ o }: { o: Overview }) {
+function StatusLine({ o }: { o: Overview }) {
   const c = o.app_counts;
   const counts = (["running", "stopped", "broken", "unused"] as const).filter((k) => c[k] > 0).map((k) => t(`home.count.${k}`, { n: c[k] }));
   return (
-    <section className="status-card surface-card" data-level={o.level} aria-labelledby="status-h">
+    <section className="status-line" data-level={o.level} aria-labelledby="status-h">
       <h2 id="status-h" className="sr-only">{t("home.statusLabel")}</h2>
+      <i className="dot" aria-hidden="true" />
       <p className="status-sentence">{tx(o.summary)}</p>
       {counts.length > 0 && <p className="status-counts">{counts.join(" · ")}</p>}
     </section>
   );
 }
 
-function Attention({ list }: { list: Insight[] }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? list : list.slice(0, ATTENTION_FIRST);
+type InsightTab = "attention" | "cleanup" | "fyi";
+const INSIGHT_TABS: InsightTab[] = ["attention", "cleanup", "fyi"];
+
+function savesOf(i: Insight): string {
+  const parts = [(i.saves_ram_bytes ?? 0) > 0 ? t("home.cleanupRam", { ram: bytes(i.saves_ram_bytes ?? 0) }) : "", (i.saves_disk_bytes ?? 0) > 0 ? t("home.cleanupDisk", { disk: bytes(i.saves_disk_bytes ?? 0) }) : ""];
+  return parts.filter(Boolean).join(" · ");
+}
+
+function InsightsPanel({ o }: { o: Overview }) {
+  const [tab, setTab] = useState<InsightTab>("attention");
+  const sheets = useSheets();
+  const all = o.insights ?? [];
+  const info = infoInsights(all);
+  const lists: Record<InsightTab, Insight[]> = {
+    attention: attentionInsights(all),
+    cleanup: cleanupInsights(info),
+    fyi: info.filter((i) => (i.saves_ram_bytes ?? 0) === 0 && (i.saves_disk_bytes ?? 0) === 0),
+  };
+  const list = lists[tab];
+  const sub = tab === "cleanup" && (o.cleanup.ram_bytes > 0 || o.cleanup.disk_bytes > 0) ? t("home.cleanupSummary", { ram: bytes(o.cleanup.ram_bytes), disk: bytes(o.cleanup.disk_bytes) }) : undefined;
   return (
-    <section className="home-section" aria-labelledby="attention-h">
-      <div className="section-head">
-        <h2 id="attention-h">{t("home.attention")}</h2>
-        {list.length > ATTENTION_FIRST && (
-          <button type="button" className="card-link link-plain" aria-expanded={all} aria-controls="attention-list" onClick={() => setAll((v) => !v)}>
-            {all ? t("home.attentionLess") : t("home.attentionMore", { n: list.length })}
-          </button>
-        )}
-      </div>
-      {list.length === 0 ? (
-        <div className="state ok-state">
-          <strong>{t("home.attentionEmpty")}</strong>
-          <span>{t("home.attentionEmptyHint")}</span>
-        </div>
-      ) : (
-        <div className="stack-v" id="attention-list">
-          {shown.map((i) => (
-            <InsightCard key={i.id} insight={i} />
+    <Panel
+      title={t("home.attention")}
+      icon="alert"
+      sub={sub}
+      actions={
+        <div className="seg" role="group" aria-label={t("home.insightsView")}>
+          {INSIGHT_TABS.map((k) => (
+            <button key={k} type="button" className="seg-btn" aria-pressed={k === tab} onClick={() => setTab(k)}>
+              {t(`home.tab.${k}`)} <span className="num">{lists[k].length}</span>
+            </button>
           ))}
         </div>
-      )}
-    </section>
+      }
+    >
+      <CompactList
+        key={tab}
+        items={list}
+        keyOf={(i) => i.id}
+        row={(g) => {
+          const i = g.items[0]!;
+          return { title: <span dir="auto">{tx(i.title)}</span>, tag: tab === "attention" ? t(`insight.severity.${i.severity}`) : undefined, value: savesOf(i) || (isZeroTime(i.since) ? "" : relative(i.since)) };
+        }}
+        label={t(`home.tab.${tab}`)}
+        empty={tab === "attention" ? t("home.attentionEmpty") : tab === "cleanup" ? t("home.cleanupEmpty") : t("home.fyiEmpty")}
+        onOpen={(g) => sheets.open("insight", g.items[0]!.id)}
+      />
+    </Panel>
   );
 }
 
-function Cleanup({ o }: { o: Overview }) {
-  const list = cleanupInsights(infoInsights(o.insights ?? []));
-  const { cleanup } = o;
+type TopTab = "mem" | "cpu" | "events";
+const TOP_TABS: TopTab[] = ["mem", "cpu", "events"];
+
+function TopPanel({ groups }: { groups: Group[] }) {
+  const [tab, setTab] = useState<TopTab>("mem");
+  const sheets = useSheets();
+  const known = useServiceKeys();
+  const sorted = tab === "cpu" ? [...groups].sort((a, b) => b.cpu_pct - a.cpu_pct) : [...groups].sort((a, b) => b.mem.anon_bytes - a.mem.anon_bytes);
   return (
-    <Card title={t("home.cleanup")} icon="files" accent="violet">
-      {list.length === 0 && cleanup.count === 0 ? (
-        <div className="state">
-          <strong>{t("home.cleanupEmpty")}</strong>
+    <Panel
+      title={tab === "events" ? t("nav.events") : t("home.top")}
+      icon={tab === "events" ? "events" : "memory"}
+      sub={tab === "mem" ? t("home.topMemNote") : undefined}
+      actions={
+        <div className="seg" role="group" aria-label={t("home.topView")}>
+          {TOP_TABS.map((k) => (
+            <button key={k} type="button" className="seg-btn" aria-pressed={k === tab} onClick={() => setTab(k)}>
+              {t(`home.topTab.${k}`)}
+            </button>
+          ))}
         </div>
+      }
+    >
+      {tab === "events" ? (
+        <EventsTimeline exclude={["agent_started"]} />
       ) : (
-        <div className="scroll-box" style={{ "--box": "300px" } as CSSProperties}>
-          {(cleanup.ram_bytes > 0 || cleanup.disk_bytes > 0) && <p className="plain-sentence">{t("home.cleanupSummary", { ram: bytes(cleanup.ram_bytes), disk: bytes(cleanup.disk_bytes) })}</p>}
-          <ul className="plain-list">
-            {list.map((i) => (
-              <li key={i.id} className="cleanup-row">
-                <div className="cleanup-head">
-                  <span>{tx(i.title)}</span>
-                  <span className="plain-save">
-                    {(i.saves_ram_bytes ?? 0) > 0 && <span>{t("home.cleanupRam", { ram: bytes(i.saves_ram_bytes ?? 0) })}</span>}
-                    {(i.saves_disk_bytes ?? 0) > 0 && <span>{t("home.cleanupDisk", { disk: bytes(i.saves_disk_bytes ?? 0) })}</span>}
-                  </span>
-                </div>
-                <ul className="cleanup-items">
-                  {(i.items ?? []).slice(0, 5).map((it, n) => (
-                    <li key={`${n}:${it.subject}`}>
-                      {it.app_id ? (
-                        <Link to={appLink(it.app_id)} className="inline-link">
-                          <Ltr>{it.subject}</Ltr>
-                        </Link>
-                      ) : (
-                        <Ltr className="mono">{it.subject}</Ltr>
-                      )}
-                      <span className="row-meta">{tx(it.detail)}</span>
-                    </li>
-                  ))}
-                </ul>
-                {tx(i.action) && <p className="row-meta">{tx(i.action)}</p>}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <CompactList
+          key={tab}
+          items={sorted.slice(0, 50)}
+          keyOf={(g) => g.key}
+          row={(x) => {
+            const g = x.items[0]!;
+            return { title: <Ltr>{g.key}</Ltr>, tag: <KindTag kind={g.kind} />, value: tab === "cpu" ? pct(g.cpu_pct) : bytes(g.mem.anon_bytes) };
+          }}
+          label={t(`home.topTab.${tab}`)}
+          empty={t("home.topMemEmpty")}
+          canOpen={(x) => known.has(x.items[0]!.key)}
+          onOpen={(x) => sheets.open("service", x.items[0]!.key)}
+        />
       )}
-    </Card>
+    </Panel>
   );
 }
 
-function Bar({ value, label, level }: { value: number; label: string; level: "ok" | "warn" | "bad" }) {
-  const w = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-  return (
-    <div className="cap-bar" role="img" aria-label={`${label}: ${pct(value)}`} data-level={level}>
-      <i style={{ width: `${w}%` }} />
-    </div>
-  );
+function diskForecast(o: Overview | undefined): string {
+  const c = o?.capacity;
+  if (!c || c.mount === "" || !c.has_forecast) return "";
+  return c.growth_pct_per_day <= 0 || c.days_until_full <= 0 ? t("home.diskStable") : t("home.diskFull", { span: futureSpan(c.days_until_full * 86400) });
 }
 
-const levelOf = (v: number): "ok" | "warn" | "bad" => (v >= 90 ? "bad" : v >= 75 ? "warn" : "ok");
-
-function Capacity({ o, live }: { o: Overview; live: Live | undefined }) {
-  const c = o.capacity;
-  const hasDisk = c.mount !== "";
-  const net = live?.host.net;
-  let forecast = t("home.diskNoForecast");
-  if (c.has_forecast) forecast = c.growth_pct_per_day <= 0 || c.days_until_full <= 0 ? t("home.diskStable") : t("home.diskFull", { span: futureSpan(c.days_until_full * 86400) });
-  return (
-    <Card title={t("home.capacity")} icon="disk" accent="amber">
-      <div className="cap-row">
-        {hasDisk ? (
-          <>
-            <p className="plain-sentence">
-              {t("home.diskNow", { mount: c.mount, pct: pct(c.used_pct) })} {forecast}
-            </p>
-            <Bar value={c.used_pct} label={t("home.diskBar")} level={levelOf(c.used_pct)} />
-          </>
-        ) : (
-          <p className="plain-sentence">{t("home.diskNone")}</p>
-        )}
-      </div>
-      <div className="cap-row">
-        <p className="plain-sentence">{c.mem_peak_pct > 0 ? t("home.memNow", { pct: pct(c.mem_used_pct), peak: pct(c.mem_peak_pct) }) : t("home.memNowOnly", { pct: pct(c.mem_used_pct) })}</p>
-        <Bar value={c.mem_used_pct} label={t("home.memBar")} level={levelOf(c.mem_used_pct)} />
-      </div>
-      {net && (
-        <div className="cap-row">
-          <p className="plain-sentence">
-            {t("signal.network")}: {t("home.netSentence", { rx: rate(net.rx_bytes_per_sec), tx: rate(net.tx_bytes_per_sec) })}
-          </p>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Kpis({ live }: { live: Live }) {
+function Kpis({ live, o }: { live: Live; o: Overview | undefined }) {
   const series = useHostSeries("1h");
   const points = dataOf(series)?.points ?? [];
   const h = live.host;
   const total = h.mem.total_bytes;
   const disk = fullestDisk(h);
   return (
-    <div className="grid grid-kpi">
+    <div className="grid grid-kpi is-compact">
       <Kpi title={t("home.kpiCpu")} icon="cpu" accent="blue">
         <div className="kpi-value num">{pct(activePct(h.cpu))}</div>
         <div className="kpi-foot">{t("home.cpuSub", { busy: pct(busyPct(h.cpu)), io: pct(h.cpu.iowait_pct), steal: pct(h.cpu.steal_pct) })}</div>
@@ -173,7 +152,9 @@ function Kpis({ live }: { live: Live }) {
           {bytes(total - h.mem.available_bytes)}
           <small>{t("home.of", { total: bytes(total) })}</small>
         </div>
-        <div className="kpi-foot">{t("home.memSub", { size: bytes(h.mem.available_bytes) })}</div>
+        <div className="kpi-foot">
+          {[t("home.memSub", { size: bytes(h.mem.available_bytes) }), o && o.capacity.mem_peak_pct > 0 ? t("home.memPeak", { pct: pct(o.capacity.mem_peak_pct) }) : ""].filter(Boolean).join(" · ")}
+        </div>
         <Spark data={xy(points, (p) => pointMemPct(p, total))} color="var(--accent-success)" label={t("home.kpiMem")} domain={PCT} />
       </Kpi>
       <Kpi title={t("home.kpiDisk")} icon="disk" accent="violet">
@@ -185,6 +166,7 @@ function Kpis({ live }: { live: Live }) {
             </div>
             <div className="kpi-foot">
               <Ltr>{t("home.diskSub", { mount: disk.mount })}</Ltr>
+              {diskForecast(o) && <span>{diskForecast(o)}</span>}
             </div>
           </>
         ) : (
@@ -204,87 +186,26 @@ function Kpis({ live }: { live: Live }) {
   );
 }
 
-const TOP_COLORS = ["var(--accent-violet)", "var(--accent-blue-strong)", "var(--accent-success)", "var(--accent-coral)", "var(--accent-amber)"];
-
-function TopMemory({ groups }: { groups: Group[] }) {
-  const top = [...groups].sort((a, b) => b.mem.anon_bytes - a.mem.anon_bytes).slice(0, 5);
-  const max = Math.max(1, top[0]?.mem.anon_bytes ?? 1);
-  return (
-    <Card title={t("home.topMem")} icon="memory" accent="green" linkTo="/memory" linkLabel={t("home.topMemAll")}>
-      {top.length === 0 ? (
-        <div className="state">
-          <strong>{t("home.topMemEmpty")}</strong>
-        </div>
-      ) : (
-        <ol className="top-mem">
-          {top.map((g, i) => (
-            <li key={g.key}>
-              <span className="top-rank num">{i + 1}</span>
-              <Link to={groupLink(g.key)} className="top-name">
-                <Ltr>{g.key}</Ltr>
-              </Link>
-              <KindTag kind={g.kind} />
-              <span className="top-val num">{bytes(g.mem.anon_bytes)}</span>
-              <span className="top-bar">
-                <Track value={(g.mem.anon_bytes / max) * 100} color={TOP_COLORS[i] ?? "var(--accent-blue)"} />
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <p className="card-sub">{t("home.topMemNote")}</p>
-    </Card>
-  );
-}
-
-function Fyi({ all }: { all: Insight[] }) {
-  const list = all.filter((i) => (i.saves_ram_bytes ?? 0) === 0 && (i.saves_disk_bytes ?? 0) === 0);
-  if (list.length === 0) return null;
-  return (
-    <section className="home-section quiet" aria-labelledby="fyi-h">
-      <h2 id="fyi-h">{t("home.fyi")}</h2>
-      <ul className="plain-list quiet-list">
-        {list.map((i) => (
-          <li key={i.id}>
-            <b>{tx(i.title)}</b>
-            <span>{tx(i.why)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function Home() {
   const overview = useOverview();
   const live = useLive();
   const o = dataOf(overview);
   const l = dataOf(live);
-  const insights = o?.insights ?? [];
+  const ready = o !== undefined && !isZeroTime(o.at);
   return (
-    <div className="home">
+    <div className="page-fit home">
       <Onboarding />
-      <Async state={overview} isEmpty={(x) => isZeroTime(x.at)} emptyTitle={t("home.noOverview")} emptyHint={t("home.noOverviewHint")} skeletonHeight={90}>
-        {(x) => <StatusCard o={x} />}
+      <Async state={overview} isEmpty={(x) => isZeroTime(x.at)} emptyTitle={t("home.noOverview")} emptyHint={t("home.noOverviewHint")} skeletonHeight={44}>
+        {(x) => <StatusLine o={x} />}
       </Async>
-      <Async state={live} isEmpty={(x) => isZeroTime(x.at)} emptyTitle={t("state.waitingSample")} emptyHint={t("state.waitingSampleHint")} skeletonHeight={150}>
-        {(x) => <Kpis live={x} />}
+      <Async state={live} isEmpty={(x) => isZeroTime(x.at)} emptyTitle={t("state.waitingSample")} emptyHint={t("state.waitingSampleHint")} skeletonHeight={96}>
+        {(x) => <Kpis live={x} o={o} />}
       </Async>
-      <div className="grid grid-2-1">
-        <CpuHistoryCard link />
-        {l && !isZeroTime(l.at) ? <TopMemory groups={l.groups ?? []} /> : <Skeleton height={300} />}
+      <div className="grid grid-3 fill-row">
+        {ready ? <InsightsPanel o={o} /> : <Skeleton height={300} />}
+        <CpuHistoryCard link compact />
+        {l && !isZeroTime(l.at) ? <TopPanel groups={l.groups ?? []} /> : <Skeleton height={300} />}
       </div>
-      {o && !isZeroTime(o.at) && <Attention list={attentionInsights(insights)} />}
-      <div className="grid grid-3">
-        {o && !isZeroTime(o.at) && <Cleanup o={o} />}
-        {o && !isZeroTime(o.at) && <Capacity o={o} live={l} />}
-        <Card title={t("home.recent")} icon="events" accent="coral" linkTo="/events" linkLabel={t("home.recentAll")}>
-          <div className="scroll-box" style={{ "--box": "300px" } as CSSProperties}>
-            <EventsTimeline exclude={["agent_started"]} />
-          </div>
-        </Card>
-      </div>
-      <Fyi all={infoInsights(insights)} />
     </div>
   );
 }

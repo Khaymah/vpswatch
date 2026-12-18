@@ -1,4 +1,5 @@
-import { FEEDS, useFeed, type FeedState } from "./feed";
+import { useMemo } from "react";
+import { FEEDS, dataOf, useFeed, type FeedState } from "./feed";
 import type { AppAnalysis, Posture, SettingsView, AgentStatus, Report, App, AppConfig, Overview, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport } from "./types";
 
 export const useLive = (): FeedState<Live> => useFeed<Live>(FEEDS.live.url, FEEDS.live.everyMs);
@@ -7,6 +8,10 @@ export const useIncidents = (): FeedState<Incident[]> => useFeed<Incident[]>(FEE
 export const useMemory = (): FeedState<MemReport> => useFeed<MemReport>(FEEDS.memory.url, FEEDS.memory.everyMs);
 export const useIncident = (id: number | null): FeedState<Incident> => useFeed<Incident>(id === null ? null : `/api/incidents/${id}`, 5000);
 export const useServices = (): FeedState<ServiceReport[]> => useFeed<ServiceReport[]>("/api/services", 30_000, []);
+export function useServiceKeys(): Set<string> {
+  const services = dataOf(useServices());
+  return useMemo(() => new Set((services ?? []).map((s) => s.group_key)), [services]);
+}
 export const useFindings = (): FeedState<Finding[]> => useFeed<Finding[]>("/api/findings", 30_000, []);
 export const useInventory = (): FeedState<Inventory> => useFeed<Inventory>("/api/inventory", 30_000);
 export const useStatus = (): FeedState<AgentStatus> => useFeed<AgentStatus>("/api/status", 10_000);

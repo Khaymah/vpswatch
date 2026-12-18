@@ -24,7 +24,7 @@ type ServiceReport struct {
 	Unit        string       `json:"unit,omitempty"`
 	Running     bool         `json:"running"`
 	Usage       Usage        `json:"usage"`
-	UsageReason string       `json:"usage_reason"`
+	UsageReason Text         `json:"usage_reason"`
 	Verdict     Verdict      `json:"verdict"`
 	CPUPct      float64      `json:"cpu_pct"`
 	AvgCPUPct   float64      `json:"avg_cpu_pct"`

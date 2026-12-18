@@ -463,7 +463,7 @@ func fromFinding(now time.Time, f model.Finding, appID string) (model.Insight, b
 		Title:     model.Text{AR: fmt.Sprintf(t.title.AR, name), EN: fmt.Sprintf(t.title.EN, name)},
 		Why:       t.why,
 		Action:    t.action,
-		Technical: []string{f.Evidence, f.Advice},
+		Technical: []string{f.Evidence.EN, f.Advice.EN},
 		Items:     []model.InsightItem{{Subject: name, AppID: appID, Since: since}},
 	}, true
 }

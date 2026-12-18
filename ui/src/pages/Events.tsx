@@ -1,11 +1,11 @@
 import { t, type Key } from "../i18n";
 import { useMemo, useState } from "react";
 import { Async } from "../components/Async";
-import { Card } from "../components/Card";
-import { EVENT_KIND_IDS, EventDetail, EventTarget, SEVERITIES, SeverityBadge, kindLabel } from "../components/EventParts";
+import { Panel } from "../components/Card";
+import { FilterSeg } from "../components/FilterSeg";
+import { EVENT_KIND_IDS, EventDetail, EventTarget, SEVERITIES, SeverityBadge, eventTime, kindLabel } from "../components/EventParts";
 import { RangeSelect } from "../components/RangeSelect";
 import { useEvents } from "../lib/hooks";
-import { dateTime, relative } from "../lib/format";
 import type { Range } from "../lib/ranges";
 import type { Severity } from "../lib/types";
 
@@ -26,36 +26,27 @@ export function Events() {
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   }, [all, kind, severity, query]);
 
+  const allLabel = t("apps.f.all");
+
   return (
-    <>
-      <div className="page-head">
-        <p>{t("ev.intro")}</p>
-      </div>
-      <div className="toolbar">
-        <RangeSelect value={range} onChange={setRange} label={t("ev.rangeLabel")} />
+    <div className="page-fit events">
+      <div className="filter-bar">
         <input className="search" type="search" placeholder={t("ev.search")} aria-label={t("ev.searchLabel")} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <label className="chips">
-          <span className="chips-label">{t("ev.kind")}</span>
-          <select className="search" style={{ flex: "none", height: 34, padding: "0 12px", maxWidth: 200 }} value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t("ev.kindLabel")}>
-            <option value="">{t("ev.allKinds")}</option>
-            {EVENT_KIND_IDS.map((k) => (
-              <option key={k} value={k}>{kindLabel(k)}</option>
-            ))}
-          </select>
-        </label>
-        <div className="chips" role="group" aria-label={t("ev.severity")}>
-          <span className="chips-label">{t("ev.severity")}</span>
-          {SEVERITIES.map((s) => (
-            <button key={s} type="button" className="chip" aria-pressed={s === severity} onClick={() => setSeverity(s === severity ? null : s)}>
-              {t(`sev.${s}` as Key)}
-            </button>
+        <RangeSelect value={range} onChange={setRange} label={t("ev.rangeLabel")} />
+        <FilterSeg
+          label={t("ev.severity")}
+          options={[{ key: "", label: allLabel, n: all.length }, ...SEVERITIES.map((s) => ({ key: s, label: t(`sev.${s}` as Key), n: all.filter((e) => e.severity === s).length }))]}
+          value={severity ?? ""}
+          onChange={(k) => setSeverity(k === "" ? null : (k as Severity))}
+        />
+        <select className="search ev-kind" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t("ev.kindLabel")}>
+          <option value="">{t("ev.allKinds")}</option>
+          {EVENT_KIND_IDS.map((k) => (
+            <option key={k} value={k}>{kindLabel(k)}</option>
           ))}
-        </div>
+        </select>
       </div>
-      {all.length >= 500 && (
-        <p className="note">{t("ev.limit")}</p>
-      )}
-      <Card title={t("ev.title")} icon="events" sub={all.length > 0 ? t("tech.ofN", { a: rows.length, b: all.length }) : undefined}>
+      <Panel title={t("ev.title")} icon="events" sub={[all.length > 0 ? t("tech.ofN", { a: rows.length, b: all.length }) : "", all.length >= 500 ? t("ev.limit") : t("ev.intro")].filter(Boolean).join(" · ")}>
         <Async state={events} isEmpty={(l) => l.length === 0} emptyTitle={t("ev.empty")} emptyHint={t("ev.emptyHint")} skeletonHeight={300}>
           {() =>
             rows.length === 0 ? (
@@ -65,7 +56,7 @@ export function Events() {
               </div>
             ) : (
               <div className="table-wrap">
-                <table className="table" style={{ minWidth: 720 }}>
+                <table className="table ev-table">
                   <thead>
                     <tr>
                       <th>{t("tech.when")}</th>
@@ -78,14 +69,11 @@ export function Events() {
                   <tbody>
                     {rows.map((e) => (
                       <tr key={e.id}>
-                        <td className="num" title={dateTime(e.at)}>
-                          {dateTime(e.at)}
-                          <span className="cell-sub">{relative(e.at)}</span>
-                        </td>
+                        <td className="num ev-when">{eventTime(e.at, false)}</td>
                         <td><SeverityBadge severity={e.severity} /></td>
-                        <td>{kindLabel(e.kind)}</td>
-                        <td className="wrap-cell"><EventDetail e={e} /></td>
-                        <td className="wrap-cell"><EventTarget e={e} />{!e.group_key && !e.path && <span className="muted">–</span>}</td>
+                        <td><span className="ev-clip">{kindLabel(e.kind)}</span></td>
+                        <td><span className="ev-clip"><EventDetail e={e} /></span></td>
+                        <td><span className="ev-clip">{e.group_key || e.path ? <EventTarget e={e} /> : <span className="muted">–</span>}</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -94,7 +82,7 @@ export function Events() {
             )
           }
         </Async>
-      </Card>
-    </>
+      </Panel>
+    </div>
   );
 }

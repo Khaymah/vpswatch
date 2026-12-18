@@ -188,8 +188,8 @@ export interface Finding {
   group_key: string;
   rule: string;
   verdict: Verdict;
-  evidence: string;
-  advice: string;
+  evidence: LText;
+  advice: LText;
   first_seen: string;
   last_seen: string;
   resolved: boolean;
@@ -201,7 +201,7 @@ export interface ServiceReport {
   unit?: string;
   running: boolean;
   usage: Usage;
-  usage_reason: string;
+  usage_reason: LText;
   verdict: Verdict;
   cpu_pct: number;
   avg_cpu_pct: number;

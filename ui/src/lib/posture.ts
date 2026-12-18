@@ -104,3 +104,7 @@ export function hygieneCard(p: Posture): CardState {
   if (isZeroTime(p.at)) return "pending";
   return (p.hygiene ?? []).length > 0 ? "attention" : "ok";
 }
+
+export function firstToOpen(states: [string, CardState][]): string {
+  return (states.find(([, s]) => s === "attention") ?? states[0])?.[0] ?? "";
+}
