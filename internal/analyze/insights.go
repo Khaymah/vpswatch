@@ -112,7 +112,7 @@ func earliest(a, b time.Time) time.Time {
 }
 
 func brokenSites(in InsightsInput) (model.Insight, bool) {
-	i := model.Insight{Kind: InsightBrokenSites, Severity: model.SeverityWarning, Confidence: 0.95}
+	i := model.Insight{Kind: InsightBrokenSites, Severity: model.SeverityWarning, Confidence: 0.95, Commands: []string{"sudo nginx -t"}}
 	visitors := 0
 	for _, a := range in.Apps {
 		for _, d := range a.Domains {
@@ -131,6 +131,7 @@ func brokenSites(in InsightsInput) (model.Insight, bool) {
 			}
 			i.Items = append(i.Items, model.InsightItem{Subject: d.Name, AppID: a.ID, Detail: detail, Since: a.StateSince})
 			i.Technical = append(i.Technical, d.Name+" → "+d.File)
+			siteCommand(&i, "curl -sSI https://%s", d.Name)
 			i.Since = earliest(i.Since, a.StateSince)
 		}
 	}
@@ -278,6 +279,12 @@ func unusedApps(in InsightsInput) (model.Insight, bool) {
 		}
 		i.Items = append(i.Items, model.InsightItem{Subject: a.Name, AppID: a.ID, Detail: detail, Since: a.LastUsedAt, Bytes: a.Mem.AnonBytes})
 		i.SavesRAMBytes += a.Mem.AnonBytes
+		switch a.Kind {
+		case model.AppKindPM2:
+			addCommand(&i, "pm2 stop %s", a.Name)
+		case model.AppKindSystemd:
+			addCommand(&i, "sudo systemctl disable --now %s", a.Name)
+		}
 	}
 	n := len(i.Items)
 	if n == 0 {
@@ -350,6 +357,10 @@ func diskFilling(in InsightsInput) (model.Insight, bool) {
 	if in.FileAudit.ReclaimableBytes > 0 {
 		i.SavesDiskBytes = in.FileAudit.ReclaimableBytes
 	}
+	addCommand(&i, "sudo du -xh --max-depth=1 %s | sort -h | tail", c.Mount)
+	if c.Mount == "/" || c.Mount == "/var" {
+		i.Commands = append(i.Commands, "sudo journalctl --vacuum-size=500M")
+	}
 	return i, true
 }
 
@@ -395,6 +406,12 @@ func pressure(s model.SignalStatus) (model.Insight, bool) {
 	i.Title = model.Text{AR: name + " مرتفع الآن: " + value, EN: s.Signal + " is high right now: " + value}
 	i.Why = model.Text{AR: "السيرفر يعمل قرب حدّه الأقصى، وقد تصبح المواقع أبطأ.", EN: "The server is running close to its limit and sites may get slower."}
 	i.Action = model.Text{AR: "افتح صفحة التطبيقات لترى من يستهلك أكثر الآن.", EN: "Open the Apps page to see who is using the most right now."}
+	switch s.Signal {
+	case model.SignalMemory:
+		i.Commands = []string{"ps aux --sort=-%mem | head"}
+	case model.SignalCPU, model.SignalLoad:
+		i.Commands = []string{"ps aux --sort=-%cpu | head"}
+	}
 	if s.Signal == model.SignalSteal {
 		i.Why = model.Text{AR: "مزوّد الخدمة يأخذ جزءاً من وقت المعالج المخصص لك، وهذا خارج عن سيطرة تطبيقاتك.", EN: "Your provider is taking part of your CPU time; this is outside your apps' control."}
 		i.Action = model.Text{AR: "إن استمر ذلك، تواصل مع مزوّد الخدمة أو انقل السيرفر إلى خطة أخرى.", EN: "If it continues, contact the provider or move to another plan."}
@@ -461,14 +478,20 @@ func fromFinding(now time.Time, f model.Finding, appID string) (model.Insight, b
 	if since.IsZero() {
 		since = now
 	}
-	return model.Insight{
+	i := model.Insight{
 		Kind: f.Rule, ID: f.Rule + ":" + f.GroupKey, Severity: model.SeverityWarning, Confidence: 0.75, Since: since,
 		Title:     model.Text{AR: fmt.Sprintf(t.title.AR, name), EN: fmt.Sprintf(t.title.EN, name)},
 		Why:       t.why,
 		Action:    t.action,
 		Technical: []string{f.Evidence.EN, f.Advice.EN},
 		Items:     []model.InsightItem{{Subject: name, AppID: appID, Since: since}},
-	}, true
+	}
+	if f.Rule == RuleStarved {
+		i.Commands = []string{"ps aux --sort=-%mem | head"}
+	} else if format, arg := logsCommand(f.GroupKey); format != "" {
+		addCommand(&i, format, arg)
+	}
+	return i, true
 }
 
 func BuildOverview(now time.Time, apps []model.App, insights []model.Insight, capacity model.Capacity) model.Overview {

@@ -390,18 +390,19 @@ const (
 )
 
 type Posture struct {
-	At         time.Time        `json:"at"`
-	SitesAt    time.Time        `json:"sites_at"`
-	SitesOn    bool             `json:"sites_on"`
-	Sites      []SiteCheck      `json:"sites"`
-	Exposed    []ExposedPort    `json:"exposed"`
-	Firewall   FirewallState    `json:"firewall"`
-	SSH        SSHState         `json:"ssh"`
-	Updates    UpdateState      `json:"updates"`
-	Backups    BackupState      `json:"backups"`
-	Hygiene    []HygieneFinding `json:"hygiene"`
-	CertRenews bool             `json:"cert_renewal_found"`
-	Journal    JournalState     `json:"journal"`
+	At          time.Time        `json:"at"`
+	SitesAt     time.Time        `json:"sites_at"`
+	SitesOn     bool             `json:"sites_on"`
+	Sites       []SiteCheck      `json:"sites"`
+	Exposed     []ExposedPort    `json:"exposed"`
+	Firewall    FirewallState    `json:"firewall"`
+	SSH         SSHState         `json:"ssh"`
+	Updates     UpdateState      `json:"updates"`
+	Backups     BackupState      `json:"backups"`
+	Hygiene     []HygieneFinding `json:"hygiene"`
+	CertRenews  bool             `json:"cert_renewal_found"`
+	CertRenewer string           `json:"-"`
+	Journal     JournalState     `json:"journal"`
 }
 
 type ShareRow struct {

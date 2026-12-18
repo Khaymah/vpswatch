@@ -3,6 +3,7 @@ package analyze
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,6 +85,34 @@ func shellArg(s string) (string, bool) {
 		return s, true
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'", true
+}
+
+const maxCommands = 6
+
+func addCommand(i *model.Insight, format, name string) {
+	arg, ok := shellArg(name)
+	if !ok || len(i.Commands) >= maxCommands {
+		return
+	}
+	if c := fmt.Sprintf(format, arg); !slices.Contains(i.Commands, c) {
+		i.Commands = append(i.Commands, c)
+	}
+}
+
+func siteCommand(i *model.Insight, format, domain string) {
+	if !strings.HasPrefix(domain, "*") && !strings.HasPrefix(domain, "_") {
+		addCommand(i, format, domain)
+	}
+}
+
+func logsCommand(groupKey string) (string, string) {
+	if name, ok := strings.CutPrefix(groupKey, "pm2:"); ok {
+		return "pm2 logs %s --lines 50 --nostream", name
+	}
+	if strings.HasSuffix(groupKey, ".service") && !strings.Contains(groupKey, ":") {
+		return "journalctl -u %s -n 50 --no-pager", groupKey
+	}
+	return "", ""
 }
 
 func unitFailure(u model.Unit) model.Text {

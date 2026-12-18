@@ -188,7 +188,8 @@ func (a *agent) collectPosture(ctx context.Context, now time.Time) {
 		}
 	}
 	p.Hygiene = checks.Hygiene(fsys, roots)
-	p.CertRenews = checks.RenewalFound(inv, a.layout.Panel)
+	p.CertRenewer = checks.RenewalFound(inv, a.layout.Panel)
+	p.CertRenews = p.CertRenewer != ""
 	p.Journal = checks.Journal(ctx, a.post.runner, inv.Cron, redactLine)
 	a.post.mu.Lock()
 	updatesDue := now.Sub(a.post.updatesAt) >= updatesEvery

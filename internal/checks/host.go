@@ -559,24 +559,29 @@ func Hygiene(fsys inventory.FS, roots map[string]string) []model.HygieneFinding 
 	return out
 }
 
-func RenewalFound(inv model.Inventory, panel string) bool {
+func RenewalFound(inv model.Inventory, panel string) string {
 	if panel != "" && panel != "none" {
-		return true
+		return "panel"
 	}
+	tools := []string{"certbot", "acme", "dehydrated"}
 	for _, t := range inv.Timers {
-		if strings.Contains(t.Name, "certbot") || strings.Contains(t.Name, "acme") || strings.Contains(t.Name, "dehydrated") {
-			return true
+		for _, tool := range tools {
+			if strings.Contains(t.Name, tool) {
+				return tool
+			}
 		}
 	}
 	for _, c := range inv.Cron {
-		if strings.Contains(c.Command, "certbot") || strings.Contains(c.Command, "acme.sh") || strings.Contains(c.Command, "dehydrated") || strings.Contains(c.Command, "lego ") {
-			return true
+		for _, tool := range []string{"certbot", "acme.sh", "dehydrated", "lego "} {
+			if strings.Contains(c.Command, tool) {
+				return strings.TrimSpace(tool)
+			}
 		}
 	}
 	for _, u := range inv.Units {
 		if strings.HasPrefix(u.Name, "caddy") && u.ActiveState == "active" {
-			return true
+			return "caddy"
 		}
 	}
-	return false
+	return ""
 }

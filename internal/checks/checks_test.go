@@ -331,3 +331,23 @@ func TestUpdates_RPMAndAlpineSystems(t *testing.T) {
 		t.Errorf("alpine %+v", st)
 	}
 }
+
+func TestRenewalFound_NamesTheTool(t *testing.T) {
+	cases := []struct {
+		inv   model.Inventory
+		panel string
+		want  string
+	}{
+		{model.Inventory{}, "aapanel", "panel"},
+		{model.Inventory{Timers: []model.Timer{{Name: "certbot.timer"}}}, "none", "certbot"},
+		{model.Inventory{Cron: []model.CronEntry{{Command: "/root/.acme.sh/acme.sh --cron"}}}, "", "acme.sh"},
+		{model.Inventory{Cron: []model.CronEntry{{Command: "lego renew"}}}, "", "lego"},
+		{model.Inventory{Units: []model.Unit{{Name: "caddy.service", ActiveState: "active"}}}, "", "caddy"},
+		{model.Inventory{}, "", ""},
+	}
+	for _, c := range cases {
+		if got := RenewalFound(c.inv, c.panel); got != c.want {
+			t.Errorf("RenewalFound(%+v, %q) = %q, want %q", c.inv, c.panel, got, c.want)
+		}
+	}
+}
