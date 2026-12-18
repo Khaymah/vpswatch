@@ -312,16 +312,18 @@ func (a *agent) appLogErrors(app model.App, now time.Time) ([]model.LogErrorGrou
 
 type incidentView struct {
 	model.Incident
-	App     string        `json:"app_id,omitempty"`
-	Trigger model.Trigger `json:"trigger"`
-	Before  []model.Event `json:"before"`
+	App        string            `json:"app_id,omitempty"`
+	Trigger    model.Trigger     `json:"trigger"`
+	Before     []model.Event     `json:"before"`
+	Recurrence *model.Recurrence `json:"recurrence,omitempty"`
 }
 
 func (a *agent) incidentView(ctx context.Context, inc model.Incident) incidentView {
 	out := incidentView{Incident: inc}
 	apps := a.view.Apps()
 	in := analyze.TriggerInput{Start: inc.StartedAt, Cron: a.view.Inventory().Cron}
-	if culprit := topCulprit(inc); culprit != "" {
+	culprit := analyze.IncidentGroup(inc)
+	if culprit != "" {
 		if id := analyze.AppOfGroup(apps)[culprit]; id != "" {
 			out.App = id
 			if app, ok := a.view.App(id); ok {
@@ -335,6 +337,9 @@ func (a *agent) incidentView(ctx context.Context, inc model.Incident) incidentVi
 	}, 30)
 	in.Events = out.Before
 	out.Trigger = analyze.IncidentTrigger(in)
+	if r, ok := analyze.GroupRecurrence(a.view.Incidents(), culprit, time.Now()); ok {
+		out.Recurrence = &r
+	}
 	return out
 }
 

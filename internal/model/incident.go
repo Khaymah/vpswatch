@@ -23,3 +23,21 @@ type Culprit struct {
 	CPUPct   float64 `json:"cpu_pct"`
 	SharePct float64 `json:"share_pct"`
 }
+
+type Recurrence struct {
+	Kind     string    `json:"kind"`
+	EveryMin int       `json:"every_min,omitempty"`
+	Hour     int       `json:"hour"`
+	Minute   int       `json:"minute"`
+	Count    int       `json:"count"`
+	Days     int       `json:"days,omitempty"`
+	Count24h int       `json:"count_24h"`
+	LastAt   time.Time `json:"last_at"`
+	Text     Text      `json:"text"`
+}
+
+const (
+	RecurInterval = "interval"
+	RecurHourly   = "hourly"
+	RecurDaily    = "daily"
+)

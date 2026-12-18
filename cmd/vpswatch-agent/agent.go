@@ -195,26 +195,19 @@ func (a *agent) recordIncident(inc model.Incident, change analyze.Change, now ti
 	a.view.UpsertIncident(inc)
 	switch change {
 	case analyze.ChangeOpened:
-		slog.Info("incident opened", "incident_id", inc.ID, "cause", inc.Cause, "culprit", topCulprit(inc))
+		slog.Info("incident opened", "incident_id", inc.ID, "cause", inc.Cause, "culprit", analyze.IncidentGroup(inc))
 	case analyze.ChangeClosed:
-		slog.Info("incident closed", "incident_id", inc.ID, "peak_cpu_pct", inc.PeakCPUPct, "culprit", topCulprit(inc), "duration_ms", inc.EndedAt.Sub(inc.StartedAt).Milliseconds())
+		slog.Info("incident closed", "incident_id", inc.ID, "peak_cpu_pct", inc.PeakCPUPct, "culprit", analyze.IncidentGroup(inc), "duration_ms", inc.EndedAt.Sub(inc.StartedAt).Milliseconds())
 	}
 }
 
 func (a *agent) incidentEvent(inc model.Incident, change analyze.Change, now time.Time) {
 	switch change {
 	case analyze.ChangeOpened:
-		a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d: %s spike, peak %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct), Text: analyze.IncidentText(inc, false)})
+		a.emit(model.Event{At: now, Kind: model.EventIncidentOpened, Severity: model.SeverityWarning, GroupKey: analyze.IncidentGroup(inc), Detail: fmt.Sprintf("incident %d: %s spike, peak %.0f%%", inc.ID, inc.Cause, inc.PeakCPUPct), Text: analyze.IncidentText(inc, false)})
 	case analyze.ChangeClosed:
-		a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: topCulprit(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct), Text: analyze.IncidentText(inc, true)})
+		a.emit(model.Event{At: now, Kind: model.EventIncidentClosed, Severity: model.SeverityInfo, GroupKey: analyze.IncidentGroup(inc), Detail: fmt.Sprintf("incident %d closed after %s, peak %.0f%%", inc.ID, inc.EndedAt.Sub(inc.StartedAt).Round(time.Second), inc.PeakCPUPct), Text: analyze.IncidentText(inc, true)})
 	}
-}
-
-func topCulprit(inc model.Incident) string {
-	if len(inc.Culprits) == 0 {
-		return ""
-	}
-	return inc.Culprits[0].GroupKey
 }
 
 func run(ctx context.Context, cfg, base config.Config) error {
