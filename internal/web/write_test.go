@@ -87,6 +87,8 @@ func TestWrite_GuardsOnTheLocalSite(t *testing.T) {
 		{"cross-site fetch", "/api/settings", with(okHeaders, "Sec-Fetch-Site", "cross-site"), []*http.Cookie{cookie}, http.StatusForbidden},
 		{"read path", "/api/live", okHeaders, []*http.Cookie{cookie}, http.StatusMethodNotAllowed},
 		{"unknown write path", "/api/settings/other", okHeaders, []*http.Cookie{cookie}, http.StatusMethodNotAllowed},
+		{"chat without write header", "/api/chat/send", with(okHeaders, writeHeader, ""), []*http.Cookie{cookie}, http.StatusForbidden},
+		{"chat delete cross-site", "/api/chat/delete", with(okHeaders, "Origin", "https://evil.example"), []*http.Cookie{cookie}, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if rec := post(h, c.target, testHost, body, c.headers, c.cookies...); rec.Code != c.want {
@@ -120,6 +122,15 @@ func TestWrite_GuardsOnTheLocalSite(t *testing.T) {
 	agent.err = nil
 	if rec := post(h, "/api/insights/explain", testHost, `{"id":"disk_filling","lang":"ar"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodInsightExplain || agent.within < 90*time.Second {
 		t.Errorf("explain: %d %s within %s", rec.Code, agent.method, agent.within)
+	}
+	if rec := post(h, "/api/chat/send", testHost, `{"conversation_id":3,"text":"why slow?","page":"/apps","lang":"en"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodChatSend || agent.within < 3*time.Minute || agent.params["text"] != "why slow?" || agent.params["conversation_id"] != float64(3) {
+		t.Errorf("chat send: %d %s within %s %+v", rec.Code, agent.method, agent.within, agent.params)
+	}
+	if rec := post(h, "/api/chat/send", testHost, `{"conversation_id":-1,"text":"x"}`, okHeaders, cookie); rec.Code != http.StatusBadRequest {
+		t.Errorf("negative conversation: %d", rec.Code)
+	}
+	if rec := post(h, "/api/chat/delete", testHost, `{"all":true}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodChatDelete || agent.params["all"] != true {
+		t.Errorf("chat delete: %d %+v", rec.Code, agent.params)
 	}
 	if rec := post(h, "/api/insights/ignore", testHost, `{"id":"unused_apps","days":7}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodInsightIgnore || agent.params["id"] != "unused_apps" {
 		t.Errorf("ignore: %d %+v", rec.Code, agent.params)

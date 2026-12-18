@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ const (
 	ReauthRequired  = "reauth_required"
 	testWithin      = 20 * time.Second
 	explainWithin   = 100 * time.Second
+	chatWithin      = 200 * time.Second
 )
 
 var writePaths = map[string]bool{
@@ -26,6 +28,8 @@ var writePaths = map[string]bool{
 	"/api/settings/test":    true,
 	"/api/insights/ignore":  true,
 	"/api/insights/explain": true,
+	"/api/chat/send":        true,
+	"/api/chat/delete":      true,
 }
 
 type actorKey struct{}
@@ -153,4 +157,51 @@ func (s *Server) handleIgnore(w http.ResponseWriter, r *http.Request) {
 	var out json.RawMessage
 	err := s.agent.Call(r.Context(), ipc.MethodInsightIgnore, map[string]any{"id": body.ID, "days": body.Days, "note": body.Note, "remove": body.Remove, "actor": actorOf(r)}, &out)
 	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleChatSend(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ConversationID int64  `json:"conversation_id"`
+		Text           string `json:"text"`
+		Page           string `json:"page"`
+		Lang           string `json:"lang"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	if body.ConversationID < 0 {
+		writeError(w, http.StatusBadRequest, "bad conversation id")
+		return
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(chatWithin + 10*time.Second))
+	var out json.RawMessage
+	err := s.agent.Call(ipc.WithTimeout(r.Context(), chatWithin), ipc.MethodChatSend, body, &out)
+	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID  int64 `json:"id"`
+		All bool  `json:"all"`
+	}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	var out json.RawMessage
+	err := s.agent.Call(r.Context(), ipc.MethodChatDelete, body, &out)
+	s.writeResult(w, err, out)
+}
+
+func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "bad id")
+		return
+	}
+	var out json.RawMessage
+	if err := s.agent.Call(r.Context(), ipc.MethodChatGet, map[string]int64{"id": id}, &out); err != nil {
+		s.agentError(w, err)
+		return
+	}
+	writeJSON(w, out)
 }
