@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/chat"
@@ -256,5 +257,28 @@ func TestChatSend_OneAnswerAtATime(t *testing.T) {
 	close(release)
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProposeWatch_ChecksTheTargetAndConvertsMegabytes(t *testing.T) {
+	a := chatAgent(t)
+	a.view.SetApps([]model.App{{ID: "pm2:api", Name: "api"}}, model.Overview{})
+	w, err := a.proposeWatch(a.conf(), json.RawMessage(`{"target":"app:pm2:api","metric":"ram_bytes","op":"above","value":1024,"for_minutes":5,"severity":"warning"}`))
+	if err != nil || w.Value != 1<<30 || w.For != 5*time.Minute || w.ID != "" {
+		t.Fatalf("proposal %+v %v", w, err)
+	}
+	for _, bad := range []string{
+		`{"target":"app:ghost","metric":"down","severity":"critical"}`,
+		`{"target":"project:nope","metric":"down","severity":"critical"}`,
+		`{"target":"app:pm2:api","metric":"cpu_pct","op":"above","value":400,"severity":"warning"}`,
+		`{"target":"app:pm2:api","metric":"disk","op":"above","value":1,"severity":"warning"}`,
+	} {
+		if _, err := a.proposeWatch(a.conf(), json.RawMessage(bad)); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	down, err := a.proposeWatch(a.conf(), json.RawMessage(`{"target":"app:pm2:api","metric":"down","op":"above","value":3,"severity":"critical"}`))
+	if err != nil || down.Op != "" || down.Value != 0 {
+		t.Errorf("down ignores op and value: %+v %v", down, err)
 	}
 }
