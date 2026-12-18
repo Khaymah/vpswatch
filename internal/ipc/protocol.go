@@ -73,6 +73,7 @@ type Request struct {
 
 type Response struct {
 	ID     uint64          `json:"id"`
+	Event  json.RawMessage `json:"event,omitempty"`
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`
 	Code   string          `json:"code,omitempty"`
