@@ -278,14 +278,14 @@ func journalEvents(j model.JournalState, crashSince, accountSince time.Time) []m
 		if crashSince.IsZero() || c.Kind != model.CrashOOM || !c.LastAt.After(crashSince) {
 			continue
 		}
-		out = append(out, model.Event{At: c.LastAt, Kind: model.EventProcessKilled, Severity: model.SeverityWarning, Detail: "out of memory: the kernel killed " + c.Process,
+		out = append(out, model.Event{At: c.LastAt, Kind: model.EventProcessKilled, Severity: model.SeverityWarning, GroupKey: c.Process, Detail: "out of memory: the kernel killed " + c.Process,
 			Text: model.Text{AR: "نفدت الذاكرة فأوقف النظام العملية " + c.Process, EN: "Out of memory: the kernel killed " + c.Process}})
 	}
 	for _, c := range j.Accounts {
 		if accountSince.IsZero() || !c.At.After(accountSince) {
 			continue
 		}
-		e := model.Event{At: c.At, Kind: model.EventAccountAdded, Severity: model.SeverityWarning}
+		e := model.Event{At: c.At, Kind: model.EventAccountAdded, Severity: model.SeverityWarning, GroupKey: c.User}
 		if c.Kind == model.AccountAdmin {
 			e.Detail = "account " + c.User + " added to admin group " + c.Group
 			e.Text = model.Text{AR: "أُضيف الحساب " + c.User + " إلى مجموعة المدراء " + c.Group, EN: "Account " + c.User + " was added to the admin group " + c.Group}
