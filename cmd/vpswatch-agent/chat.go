@@ -192,6 +192,29 @@ func (a *agent) chatTools(conf config.Config, lang string) ([]chat.Tool, []strin
 			b, _ := json.Marshal(w)
 			return "Copy this block into your answer unchanged:\n```vpswatch-watch\n" + string(b) + "\n```", nil
 		}},
+		{Name: "list_actions", Scope: config.ChatScopeApps, Description: "The restart and reload actions the owner allowed on this server, with the exact command each one runs, and whether they can run now.", Run: func(context.Context, json.RawMessage) (any, error) {
+			v := a.actionsList()
+			v.History = nil
+			return v, nil
+		}},
+		{Name: "propose_action", Scope: config.ChatScopeApps, Description: "Return one allowed action (id from list_actions) as a block the owner can run with a button. It runs nothing.", Properties: idProp, Required: []string{"id"}, Run: func(_ context.Context, raw json.RawMessage) (any, error) {
+			var p struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(raw, &p); err != nil {
+				return nil, err
+			}
+			l, _, err := a.actionsAvailable()
+			if err != nil {
+				return nil, err
+			}
+			x, ok := l.Find(p.ID)
+			if !ok {
+				return nil, errors.New("no allowed action with this id, call list_actions first; only the owner can add actions")
+			}
+			b, _ := json.Marshal(map[string]string{"id": x.ID})
+			return "Copy this block into your answer unchanged:\n```vpswatch-action\n" + string(b) + "\n```", nil
+		}},
 		{Name: "list_spikes", Scope: config.ChatScopeIncidents, Description: "Recent CPU spikes (incidents): when, how high, the cause and the culprit groups.", Run: func(context.Context, json.RawMessage) (any, error) {
 			list := a.view.Incidents()
 			for i := range list {

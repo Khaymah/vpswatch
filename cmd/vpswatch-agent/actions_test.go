@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"path/filepath"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/act"
+	"github.com/Khaymah/vpswatch/internal/chat"
 	"github.com/Khaymah/vpswatch/internal/config"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/live"
@@ -175,5 +178,35 @@ func TestActionEvent_Failure(t *testing.T) {
 	}
 	if late := actionEvent(act.Record{ID: "x", OK: true}, true); late.Severity != model.SeverityCritical {
 		t.Fatalf("late %+v", late)
+	}
+}
+
+func TestProposeAction_OnlyListedIDs(t *testing.T) {
+	a := chatAgent(t)
+	a.actions.load = func() (act.Allowlist, error) { return agentList, nil }
+	a.actions.sock = filepath.Join(t.TempDir(), "missing.sock")
+	tools, _ := a.chatTools(a.conf(), "en")
+	var propose, list chat.Tool
+	for _, tool := range tools {
+		switch tool.Name {
+		case "propose_action":
+			propose = tool
+		case "list_actions":
+			list = tool
+		}
+	}
+	if propose.Run == nil || list.Run == nil {
+		t.Fatal("action tools not offered")
+	}
+	out, err := propose.Run(context.Background(), json.RawMessage(`{"id":"redis"}`))
+	if err != nil || !strings.Contains(out.(string), "```vpswatch-action\n{\"id\":\"redis\"}\n```") {
+		t.Fatalf("propose: %v %v", out, err)
+	}
+	if _, err := propose.Run(context.Background(), json.RawMessage(`{"id":"rm-rf"}`)); err == nil {
+		t.Fatal("proposed an id that is not listed")
+	}
+	v, err := list.Run(context.Background(), nil)
+	if err != nil || len(v.(actionsView).Items) != 1 || v.(actionsView).History != nil {
+		t.Fatalf("list: %+v %v", v, err)
 	}
 }
