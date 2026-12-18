@@ -95,3 +95,68 @@ func TestClient_Call_WithTimeoutOutlivesTheDefault(t *testing.T) {
 		t.Errorf("a longer per-call timeout failed: %v %+v", err, out)
 	}
 }
+
+func TestClient_Call_StreamsEventsBeforeTheResult(t *testing.T) {
+	c := startServer(t, map[string]Handler{
+		"count.run": func(ctx context.Context, _ json.RawMessage) (any, error) {
+			for i := range 3 {
+				if err := Emit(ctx, map[string]int{"step": i}); err != nil {
+					return nil, err
+				}
+			}
+			return map[string]string{"done": "yes"}, nil
+		},
+	})
+	var steps []int
+	ctx := WithEvents(context.Background(), func(raw json.RawMessage) {
+		var e struct{ Step int }
+		_ = json.Unmarshal(raw, &e)
+		steps = append(steps, e.Step)
+	})
+	var out struct{ Done string }
+	if err := c.Call(ctx, "count.run", nil, &out); err != nil || out.Done != "yes" {
+		t.Fatalf("result %+v %v", out, err)
+	}
+	if len(steps) != 3 || steps[2] != 2 {
+		t.Errorf("events %v", steps)
+	}
+	if err := c.Call(context.Background(), "count.run", nil, &out); err != nil || out.Done != "yes" {
+		t.Errorf("a caller without a listener should skip the events: %+v %v", out, err)
+	}
+}
+
+func TestClient_Call_CancelEndsTheCallAndTheHandlerSeesTheClose(t *testing.T) {
+	gone := make(chan error, 1)
+	c := startServer(t, map[string]Handler{
+		"slow.run": func(ctx context.Context, _ json.RawMessage) (any, error) {
+			_ = Emit(ctx, "first")
+			deadline := time.Now().Add(5 * time.Second)
+			for time.Now().Before(deadline) {
+				if err := Emit(ctx, "tick"); err != nil {
+					gone <- err
+					return nil, err
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			gone <- nil
+			return "late", nil
+		},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	ctx = WithEvents(ctx, func(json.RawMessage) { cancel() })
+	start := time.Now()
+	if err := c.Call(ctx, "slow.run", nil, nil); err == nil {
+		t.Fatal("a cancelled call should fail")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Errorf("the call outlived its context: %v", time.Since(start))
+	}
+	select {
+	case err := <-gone:
+		if err == nil {
+			t.Error("the handler should see the closed connection")
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("the handler kept writing after the caller left")
+	}
+}

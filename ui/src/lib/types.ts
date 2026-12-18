@@ -572,8 +572,33 @@ export interface AISettings {
   enabled: boolean;
   model: string;
   private_paths: string[] | null;
+  chat_scopes: string[] | null;
   key_set: boolean;
   key?: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  tools?: string[];
+  model?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  at: string;
+}
+
+export interface ChatConversation {
+  id: number;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages?: ChatMessage[];
+}
+
+export interface ChatSent {
+  conversation_id: number;
+  message: ChatMessage;
 }
 
 export interface ExplainResult {

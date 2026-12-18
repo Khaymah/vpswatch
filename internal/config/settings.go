@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,11 +64,32 @@ type AI struct {
 	Enabled      bool     `yaml:"enabled" json:"enabled"`
 	Model        string   `yaml:"model" json:"model"`
 	PrivatePaths []string `yaml:"private_paths" json:"private_paths"`
+	ChatScopes   []string `yaml:"chat_scopes" json:"chat_scopes"`
 	KeySet       bool     `yaml:"-" json:"key_set"`
 	Key          string   `yaml:"-" json:"key,omitempty"`
 }
 
 const AISecretID = "_ai"
+
+const (
+	ChatScopeSummary   = "summary"
+	ChatScopeApps      = "apps"
+	ChatScopeIncidents = "incidents"
+	ChatScopeEvents    = "events"
+	ChatScopeSecurity  = "security"
+	ChatScopeAppErrors = "app_errors"
+	ChatScopeProcesses = "processes"
+)
+
+var ChatScopes = []string{ChatScopeSummary, ChatScopeApps, ChatScopeIncidents, ChatScopeEvents, ChatScopeSecurity, ChatScopeAppErrors, ChatScopeProcesses}
+
+func DefaultChatScopes() []string {
+	return []string{ChatScopeSummary, ChatScopeApps, ChatScopeIncidents, ChatScopeEvents}
+}
+
+func (a AI) ChatAllows(scope string) bool {
+	return slices.Contains(a.ChatScopes, scope)
+}
 
 type Project struct {
 	Name string   `yaml:"name" json:"name"`
@@ -139,6 +161,9 @@ func (c Config) WithSettings(s Settings) Config {
 	c.Files.ExtraRoots, c.Files.WatchPaths, c.Files.AuditEvery = s.Files.ExtraRoots, s.Files.WatchPaths, s.Files.AuditEvery
 	c.Inventory, c.Insights, c.Projects, c.Update, c.Checks, c.AI = s.Inventory, s.Insights, s.Projects, s.Update, s.Checks, s.AI
 	c.AI.Key, c.AI.KeySet = "", false
+	if c.AI.ChatScopes == nil {
+		c.AI.ChatScopes = DefaultChatScopes()
+	}
 	return c
 }
 
@@ -248,6 +273,13 @@ func (c Config) validateSettings() error {
 		return fmt.Errorf("config: at most %d projects", maxProjects)
 	case !modelRe.MatchString(c.AI.Model):
 		return errors.New("config: ai.model must be a Claude model id such as claude-opus-5-5")
+	}
+	scopes := map[string]bool{}
+	for _, sc := range c.AI.ChatScopes {
+		if !slices.Contains(ChatScopes, sc) || scopes[sc] {
+			return fmt.Errorf("config: ai.chat_scopes has an unknown or repeated scope %q", sc)
+		}
+		scopes[sc] = true
 	}
 	seen := map[string]bool{}
 	for _, ch := range c.Alerts.Channels {

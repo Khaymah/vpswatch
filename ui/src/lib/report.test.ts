@@ -33,7 +33,7 @@ const base = (over: Partial<SettingsData["ai"]> = {}): SettingsData => ({
   projects: null,
   update: { channel: "auto" },
   checks: { sites: true, backup_dirs: null },
-  ai: { enabled: true, model: "claude-opus-5-5", private_paths: ["/srv/acme"], key_set: true, ...over },
+  ai: { enabled: true, model: "claude-opus-5-5", private_paths: ["/srv/acme"], chat_scopes: ["summary"], key_set: true, ...over },
 });
 
 describe("report rows", () => {
@@ -115,6 +115,7 @@ describe("ai settings payload", () => {
     const ok = buildAI(base(), { ...aiDraft(base()), model: "", privatePaths: "/a\n/a\n/b" });
     expect(ok.ok && ok.settings.ai.private_paths).toEqual(["/a", "/b"]);
     expect(ok.ok && ok.settings.ai.model).toBe(AI_DEFAULT_MODEL);
+    expect(ok.ok && ok.settings.ai.chat_scopes).toEqual(["summary"]);
   });
 
   it("is kept, without any key, when another section is saved", () => {

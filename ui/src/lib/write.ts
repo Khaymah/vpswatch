@@ -38,6 +38,10 @@ export async function postJSON<T>(path: string, body: unknown, timeoutMs = 20_00
   } catch (e) {
     return { kind: e instanceof DOMException && e.name === "TimeoutError" ? "unsure" : "down" };
   }
+  return readWrite<T>(res);
+}
+
+export async function readWrite<T>(res: Response): Promise<WriteResult<T>> {
   if (res.status === 401) {
     markExpired();
     return { kind: "expired" };

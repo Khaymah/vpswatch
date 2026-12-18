@@ -22,6 +22,8 @@ const PATHS = {
   clock: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   close: "M6 6l12 12M18 6L6 18",
   sidebar: "M4 4h16v16H4zM9 4v16",
+  chat: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5",
+  send: "M4 12l16-8-6 16-2.5-5.5zM20 4l-10.5 10.5",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 } as const;
 

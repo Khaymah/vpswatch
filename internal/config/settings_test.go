@@ -80,6 +80,8 @@ func TestSettings_RejectsHostileValues(t *testing.T) {
 		"digest hour":    func(c *Config) { c.Alerts.Digest.Hour = 24 },
 		"project name":   func(c *Config) { c.Projects = []Project{{Name: ""}} },
 		"sustain":        func(c *Config) { c.Spike.Sustain = 0 },
+		"chat scope":     func(c *Config) { c.AI.ChatScopes = []string{"files"} },
+		"repeated scope": func(c *Config) { c.AI.ChatScopes = []string{ChatScopeApps, ChatScopeApps} },
 	}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
@@ -157,5 +159,25 @@ func TestEditablePath_DeniesSensitiveRoots(t *testing.T) {
 	s.Checks.BackupDirs, s.Files.ExtraRoots = []string{"/backup"}, []string{"/data"}
 	if got := s.EditablePaths(); len(got) != 5 {
 		t.Errorf("editable paths %v", got)
+	}
+}
+
+func TestChatScopes_DefaultWhenMissingAndKeptWhenEmptied(t *testing.T) {
+	c := Default().WithSettings(Settings{AI: AI{Model: "claude-opus-5-5"}})
+	if !c.AI.ChatAllows(ChatScopeSummary) || c.AI.ChatAllows(ChatScopeProcesses) || c.AI.ChatAllows(ChatScopeSecurity) {
+		t.Errorf("an old settings file should get the default scopes: %v", c.AI.ChatScopes)
+	}
+	none := Default().WithSettings(Settings{AI: AI{Model: "claude-opus-5-5", ChatScopes: []string{}}})
+	if len(none.AI.ChatScopes) != 0 {
+		t.Errorf("turning every scope off was undone: %v", none.AI.ChatScopes)
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, SettingsFile)
+	if err := SaveSettings(file, none.Settings()); err != nil {
+		t.Fatal(err)
+	}
+	back, _, err := LoadSettings(file)
+	if err != nil || back.AI.ChatScopes == nil || len(back.AI.ChatScopes) != 0 {
+		t.Errorf("empty scopes after a save and load: %#v %v", back.AI.ChatScopes, err)
 	}
 }

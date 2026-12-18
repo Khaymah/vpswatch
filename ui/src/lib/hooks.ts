@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { FEEDS, dataOf, useFeed, type FeedState } from "./feed";
-import type { AppAnalysis, Posture, SettingsView, AgentStatus, Report, App, AppConfig, Overview, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport, ServiceErrors } from "./types";
+import type { AppAnalysis, ChatConversation, Posture, SettingsView, AgentStatus, Report, App, AppConfig, Overview, FileAudit, VpsEvent, Finding, HostPoint, Incident, Inventory, Live, MemReport, ServiceReport, ServiceErrors } from "./types";
 
 export const useLive = (): FeedState<Live> => useFeed<Live>(FEEDS.live.url, FEEDS.live.everyMs);
 export const useHistory = (): FeedState<HostPoint[]> => useFeed<HostPoint[]>(FEEDS.history.url, FEEDS.history.everyMs, []);
@@ -28,3 +28,8 @@ export const useAnalysis = (id: string | null): FeedState<AppAnalysis> => useFee
 export const useServiceErrors = (unit: string | null): FeedState<ServiceErrors> => useFeed<ServiceErrors>(unit === null ? null : `/api/service/errors?id=${encodeURIComponent(unit)}`, 60_000);
 export const usePosture = (): FeedState<Posture> => useFeed<Posture>("/api/posture", 60_000);
 export const useReport = (days: number): FeedState<Report> => useFeed<Report>(`/api/report?days=${days}`, 60_000);
+export const CHATS_URL = "/api/chats";
+export const CHAT_EVERY_MS = 300_000;
+export const chatUrl = (id: number) => `${CHATS_URL}/${id}`;
+export const useChats = (on: boolean): FeedState<ChatConversation[]> => useFeed<ChatConversation[]>(on ? CHATS_URL : null, CHAT_EVERY_MS, []);
+export const useChat = (id: number | null): FeedState<ChatConversation> => useFeed<ChatConversation>(id === null ? null : chatUrl(id), CHAT_EVERY_MS);

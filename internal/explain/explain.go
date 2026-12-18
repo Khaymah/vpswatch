@@ -153,6 +153,8 @@ func (c Client) Explain(ctx context.Context, modelID, evidence, lang string) (st
 	return text, nil
 }
 
+func Classify(err error) error { return classify(err) }
+
 func classify(err error) error {
 	var apiErr *anthropic.Error
 	if errors.As(err, &apiErr) {
