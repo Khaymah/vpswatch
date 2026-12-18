@@ -1,6 +1,6 @@
 # ADR-0010: محادثة AI بتقرا بيانات السيرفر وبتقترح، ومن غير ما تنفّذ (المرحلة 1)
 
-- **Status:** Proposed (مستني موافقة الـ owner)
+- **Status:** Accepted (2026-12-18)
 - **Date:** 2026-12-18
 - **Deciders:** Sabry Dawood
 - **Project:** vpswatch
@@ -13,7 +13,7 @@
 > in-memory view directly (no shell, no file reads, no network). What each tool may return is controlled by data
 > scopes on the chat settings page; summaries are on by default, security posture, app error logs and process
 > command lines are off. Every tool result goes through `explain.Redact` and is capped. Conversations are stored in
-> the agent's SQLite for 30 days (at most 100), and the owner can delete them. Replies may suggest commands as text
+> the agent's SQLite until the owner deletes them; nothing expires on its own. Replies may suggest commands as text
 > only; commands the model wrote are labelled unverified, unlike the ones in Insights. Execution is ADR-0011.
 
 ## Context
@@ -63,13 +63,13 @@
 
 - جدولين جداد في SQLite بتاع الـ agent: `chat_conversations` و `chat_messages`.
 - بيتخزّن اللي اتبعت فعلاً (بعد الـ redact) والرد، وأسماء الأدوات اللي اتستدعت. نتايج الأدوات نفسها ما بتتخزنش.
-- الاحتفاظ: 30 يوم، و100 محادثة بالكتير. الأقدم بيتمسح لوحده.
+- **المحادثات بتفضل لحد ما الـ owner يمسحها بإيده** (قرار الـ owner). مفيش مدة ولا عدد أقصى.
 - الـ owner يقدر يمسح محادثة أو كل المحادثات من الـ UI.
-- لما الـ AI يتقفل من الإعدادات، المحادثات بتفضل لحد ما مدتها تخلص أو الـ owner يمسحها.
+- لما الـ AI يتقفل من الإعدادات، المحادثات بتفضل زي ما هي.
 
 ### الكتابة من الـ Dashboard (تعديل ADR-0005)
 
-- مسارات جديدة في `internal/web/write.go`: إرسال رسالة، ومسح محادثة، ومسح الكل، وحفظ الـ scopes. كلها بنفس guards الكتابة (header ‏`X-Vpswatch-Write`، و `Origin`، وsession حديثة في الـ remote modes، و rate limit).
+- مسارات جديدة في `internal/web/write.go`: إرسال رسالة (`/api/chat/send`)، ومسح محادثة أو الكل (`/api/chat/delete`). الـ scopes بتتحفظ مع الإعدادات العادية في `ai.chat_scopes` عن طريق `/api/settings`. كلها بنفس guards الكتابة (header ‏`X-Vpswatch-Write`، و `Origin`، وsession حديثة في الـ remote modes، و rate limit).
 - القراءة (قايمة المحادثات ومحتواها) read-only عادية.
 
 ### الاقتراحات
@@ -95,7 +95,7 @@
 
 - ✅ الـ owner بيسأل بلغته عن السيرفر كله من مكان واحد، وبيتحكم في كل نوع بيانات بيخرج.
 - ✅ اللي مش مفعّل الـ AI ما بيتغيرش عنده حاجة: لا بيانات بتخرج، ولا جداول بتتملا.
-- ⚠️ **المحادثات المحفوظة فيها بيانات عن السيرفر** في `state_dir`. ليها نفس صلاحيات قاعدة البيانات الحالية (‏`vpswatch` بس)، ومن غير تشفير إضافي.
+- ⚠️ **المحادثات المحفوظة فيها بيانات عن السيرفر** في `state_dir`، وما بتتمسحش لوحدها، فحجمها بيكبر مع الاستخدام (نص بس، فالحجم صغير). ليها نفس صلاحيات قاعدة البيانات الحالية (‏`vpswatch` بس)، ومن غير تشفير إضافي.
 - ⚠️ لما الـ owner يفعّل «سجلات الأخطاء» أو «العمليات»، سطور ممكن تكون فيها بيانات عملاء بتخرج بعد الـ mask. الـ mask مش مضمون 100%، وعلشان كده الاتنين مقفولين by default والإعدادات بتقول كده.
 - ⚠️ الموديل ممكن يقترح أمر غلط أو خطر بسبب prompt injection في اسم أو سطر سجل. ده سبب علامة «اقتراح آلي».
 - ⚠️ من غير streaming الرد الطويل بيبان بطيء. ممكن نضيفه بعدين لو احتجنا.
