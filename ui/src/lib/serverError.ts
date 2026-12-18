@@ -24,6 +24,13 @@ const RULES: Rule[] = [
   { re: /unknown channel|no such channel/, key: "srv.err.noChannel", names: [] },
   { re: /cross-origin write refused|missing write header/, key: "srv.err.origin", names: [] },
   { re: /agent\.state_dir is empty or not writable/, key: "srv.err.stateDir", names: [] },
+  { re: /^actions_ssh_only$/, key: "srv.err.sshOnly", names: [] },
+  { re: /another action is running/, key: "srv.err.actionBusy", names: [] },
+  { re: /at most (\d+) actions an hour/, key: "srv.err.actionHourly", names: ["n"] },
+  { re: /ran less than \S+ ago/, key: "srv.err.actionGap", names: [] },
+  { re: /this confirmation expired/, key: "srv.err.actionExpired", names: [] },
+  { re: /the action changed since it was shown/, key: "srv.err.actionChanged", names: [] },
+  { re: /the pm2 daemon of \S+ is not running/, key: "srv.err.pm2Down", names: [] },
 ];
 
 export function serverError(message: string): { key: Key; params: Record<string, string> } | null {

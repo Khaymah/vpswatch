@@ -860,3 +860,46 @@ export interface ServiceErrors {
   known: boolean;
   groups: LogErrorGroup[];
 }
+
+export type ActionVerb = "pm2_restart" | "unit_restart" | "nginx_reload";
+
+export interface ActionItem {
+  id: string;
+  verb: ActionVerb;
+  target?: string;
+  user?: string;
+  steps: string[][];
+  hash: string;
+}
+
+export interface ActionRecord {
+  run_id: string;
+  id: string;
+  verb: ActionVerb;
+  target?: string;
+  source: "dashboard" | "chat";
+  start: string;
+  duration_ms: number;
+  ok: boolean;
+  exit_code: number;
+  error?: string;
+  output?: string;
+}
+
+export type ActionsReason = "no_file" | "invalid" | "listener" | "no_executor";
+
+export interface ActionsView {
+  available: boolean;
+  reason?: ActionsReason;
+  error?: string;
+  items: ActionItem[];
+  history: ActionRecord[];
+  ssh: boolean;
+}
+
+export interface ActionPrepared {
+  nonce: string;
+  id: string;
+  steps: string[][];
+  expires_at: string;
+}

@@ -19,6 +19,7 @@ import { Services } from "./pages/Services";
 import { SessionEnded } from "./pages/SessionEnded";
 import { Settings } from "./pages/Settings";
 import { Chat } from "./pages/Chat";
+import { Actions } from "./pages/Actions";
 import { Soon } from "./pages/Soon";
 
 function AppRedirect() {
@@ -51,6 +52,8 @@ function RoutedPage() {
       return <Settings />;
     case "/chat":
       return <Chat />;
+    case "/actions":
+      return <Actions />;
     case "/cpu":
       return <CpuForensics />;
     case "/memory":

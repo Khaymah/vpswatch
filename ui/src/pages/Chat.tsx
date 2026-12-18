@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { Markdown } from "../components/chat/Markdown";
 import { WatchProposal } from "../components/watch/WatchProposal";
+import { ActionProposal } from "../components/actions/ActionProposal";
 import { WriteNotice } from "../components/settings/WriteNotice";
 import { CHAT_MAX, chatErrorKey, deleteChats, sendChat, useChatAvailable, type ChatEvent } from "../lib/chat";
 import { dataOf } from "../lib/feed";
@@ -45,7 +46,11 @@ function useAppRef() {
 
 function useBlock(live: boolean) {
   const ref = useAppRef();
-  return (lang: string, text: string) => (lang === "vpswatch-watch" ? <WatchProposal json={text} appName={ref.name} live={live} /> : undefined);
+  return (lang: string, text: string) => {
+    if (lang === "vpswatch-watch") return <WatchProposal json={text} appName={ref.name} live={live} />;
+    if (lang === "vpswatch-action") return <ActionProposal json={text} live={live} />;
+    return undefined;
+  };
 }
 
 function Bubble({ m }: { m: ChatMessage }) {
