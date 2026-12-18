@@ -43,7 +43,7 @@
 | T10 | **Repudiation** | فعل اتنفّذ والـ owner ما يعرفش | event ‏`action_run` في الـ store، وإشعار على كل تنفيذ، والـ executor بيكتب في الـ journal بتاعه | الـ journal بيقراه root بس، والـ store ممكن يتمسح لو الـ agent اتخرق |
 | T11 | **Information disclosure** في الـ output | الـ output فيه أسرار (env، connection strings) | آخر 2KB بس، وبعد `Redact`، وما بيتبعتش للموديل | `Redact` مش كامل، زي باقي vpswatch |
 | T12 | **pm2 كـ root بالغلط** | `user: root` في الملف | الـ executor بيرفض `user: root`، ولازم المستخدم يكون موجود وما يبقاش system account | لا شيء |
-| T13 | **Timeout / hang** | `nginx -t` أو pm2 علق | timeout ‏60 ثانية و kill للـ process group، والـ unit عنده `RuntimeMaxSec=90` | لا شيء |
+| T13 | **Timeout / hang** | `nginx -t` أو pm2 علق | timeout ‏60 ثانية لكل الخطوات و kill للـ process group، والـ unit عنده `RuntimeMaxSec=90` | لا شيء |
 | T14 | **Container** | vpswatch جوه Docker بيعمل restart برّاه | الـ executor مش موجود في الـ image، والمسارين بيرجعوا «غير متاح» | لا شيء |
 | T15 | **Update** يبدّل الـ executor بـ binary خبيث | تحديث مزيّف | نفس توقيع `checksums.txt` بتاع ADR-0003، والـ executor جزء من نفس الأرشيف | زي ADR-0003 |
 
@@ -61,6 +61,20 @@
 
 - **R1:** (اتقفلت جزئياً) الـ agent بيرفض الأفعال لو `web.listen` متحدد، إلا بـ `allow_with_listener` في ملف root. الباقي: خرق كامل للـ web في وضع SSH، أو مع الـ opt-in، يقدر ينفّذ أفعال من الـ allowlist، لأن الـ web هو اللي بيقول إن الـ session محلية. **ليه مقبول:** الأفعال كلها restart أو reload لحاجة الـ owner اختارها، وكل تنفيذ بيبعت إشعار. **لو عايزين نقفلها:** الـ agent يرفض الأفعال تماماً لما `web.listen` يكون متحدد، وتمنها إن الـ owner يخسر الأفعال حتى من SSH.
 - **R2:** لحد 10 restarts في الساعة ممكن تحصل قبل ما الـ owner يتدخل، والإشعار بيوصله من أول واحد.
+- **R3:** ‏`GET /api/actions` بيعرض قائمة الأفعال والأوامر بتاعتها وسجل التنفيذ للـ sessions الـ remote كمان (من غير الـ output والـ error)، وأداة `list_actions` بتبعت نفس الأوامر لمزوّد الـ AI. **ليه مقبول:** الأوامر مش أسرار (اسم خدمة أو تطبيق ومسار pm2)، وعرضها بيخلّي الـ owner يشوف إيه المتاح. الـ output ممكن يكون فيه تفاصيل، فبيتشال للـ remote.
+
+## من المراجعة الأمنية على الكود
+
+- deadline واحد (60 ثانية) لكل خطوات الفعل، والترتيب: executor ‏60 < ‏`RuntimeMaxSec` ‏90 < الـ agent ‏100 < الـ web ‏110 < الـ UI ‏125.
+- سطر «started» في الـ audit قبل التنفيذ، والسجل بياخد آخر سطر لكل run.
+- الـ executor هو اللي بيختار الـ run ID، فالـ agent ما يقدرش يخبّي تنفيذ متأخر.
+- الفحص (Check) قبل حجز مكان في العدّاد، فالفحص الفاشل ما بيصرفش من الـ 10.
+- عدّاد الساعة ما بيتصفّرش لو الساعة رجعت لورا، وملف `runs.json` التالف بيوقف التنفيذ لحد ما root يمسحه.
+- الـ output في الذاكرة محدود بـ 64KiB (آخره بس).
+- ‏include بـ glob ما بيطابقش حاجة: أقرب مجلد موجود في مساره لازم يبقى ملك root. والمسارات النسبية بتتفحص على `/etc/nginx` و `/usr/share/nginx` و `/usr/lib/nginx`.
+- مستخدم pm2 لازم uid ‏≥ 1000 (مش system account، T12).
+- الـ unit: ‏`KillMode=process` (عشان daemon ‏pm2 لو اتولد من جديد ما يموتش مع الـ unit)، و `TasksMax=64`، و `MemoryMax=512M`، و `AF_INET/AF_INET6/AF_NETLINK` عشان `nginx -t` يحل أسماء الـ upstreams.
+- لسه محتاج تجربة على سيرفر حقيقي: `nginx -t` جوه الـ sandbox، و pm2 حقيقي.
 
 ## الاختبارات اللي لازم تثبت الحمايات
 
