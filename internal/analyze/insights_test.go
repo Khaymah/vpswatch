@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,22 @@ func TestInsights_PanelHostStory(t *testing.T) {
 	if got[0].Kind != InsightBrokenSites {
 		t.Errorf("most important first, got %s", got[0].Kind)
 	}
+	commands := map[string][]string{
+		InsightBrokenSites: {"sudo nginx -t", "curl -sSI https://old.example.com"},
+		InsightDiskFilling: {"sudo du -xh --max-depth=1 '/' | sort -h | tail", "sudo journalctl --vacuum-size=500M"},
+		InsightPressure:    {"ps aux --sort=-%mem | head"},
+		RuleMemoryLeak:     {"pm2 logs shop-api --lines 50 --nostream"},
+	}
+	for kind, want := range commands {
+		for _, c := range want {
+			if !slices.Contains(by[kind].Commands, c) {
+				t.Errorf("%s commands %q lack %q", kind, by[kind].Commands, c)
+			}
+		}
+	}
+	if c := by[InsightDiskWaste].Commands; len(c) != 0 {
+		t.Errorf("waste must not suggest deleting: %q", c)
+	}
 
 	o := BuildOverview(now, apps, got, DiskForecast(model.Host{}, nil))
 	if o.Level != model.LevelCritical || !strings.Contains(o.Summary.AR, "6 أمور تحتاج انتباهك، وأهمها: موقعان") || o.AppCounts.Broken != 1 || o.AppCounts.Stopped != 2 || o.Cleanup.DiskBytes != 5*gib {
@@ -156,6 +173,52 @@ func TestShellArg_QuotesHostileNames(t *testing.T) {
 		return
 	}
 	t.Error("no stopped apps insight")
+}
+
+func TestInsights_CommandsQuoteNamesAndPickTheManager(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	apps := []model.App{
+		{ID: "pm2:idle", Name: "idle; rm -rf /", Kind: model.AppKindPM2, State: model.AppRunning, Unused: true},
+		{ID: "systemd:worker", Name: "worker", Kind: model.AppKindSystemd, State: model.AppRunning, Unused: true},
+		{ID: "proc:x", Name: "x", Kind: model.AppKindProcess, State: model.AppRunning, Unused: true},
+	}
+	by := insightsByKind(Insights(InsightsInput{Now: now, Apps: apps,
+		Status: []model.SignalStatus{{Signal: model.SignalSteal, Level: model.LevelWarning, Value: 30, Unit: "%"}},
+		Findings: []model.Finding{
+			{GroupKey: "sync.service", Rule: RuleCrashLoop},
+			{GroupKey: "-x.service", Rule: RuleCPUSpin},
+			{GroupKey: "exe:/usr/bin/foo", Rule: RuleFDLeak},
+			{GroupKey: "pm2:api", Rule: RuleStarved},
+		}}))
+	if got := by[InsightUnusedApps].Commands; !slices.Equal(got, []string{"pm2 stop 'idle; rm -rf /'", "sudo systemctl disable --now worker"}) {
+		t.Errorf("unused commands %q", got)
+	}
+	if got := by[RuleCrashLoop].Commands; !slices.Equal(got, []string{"journalctl -u sync.service -n 50 --no-pager"}) {
+		t.Errorf("crash loop commands %q", got)
+	}
+	if len(by[RuleCPUSpin].Commands) != 0 || len(by[RuleFDLeak].Commands) != 0 || len(by[InsightPressure].Commands) != 0 {
+		t.Errorf("unsafe or unknown names got commands: %q %q %q", by[RuleCPUSpin].Commands, by[RuleFDLeak].Commands, by[InsightPressure].Commands)
+	}
+	if got := by[RuleStarved].Commands; !slices.Equal(got, []string{"ps aux --sort=-%mem | head"}) {
+		t.Errorf("starved commands %q", got)
+	}
+}
+
+func TestInsights_CommandsAreCappedAndDeduped(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	var domains []model.AppDomain
+	for _, d := range []string{"a.io", "a.io", "b.io", "c.io", "d.io", "e.io", "f.io", "g.io"} {
+		domains = append(domains, model.AppDomain{Name: d, UpstreamMissing: []uint16{3000}})
+	}
+	by := insightsByKind(Insights(InsightsInput{Now: now, Apps: []model.App{{ID: "site:x", Name: "x", Kind: model.AppKindSite, Domains: domains}},
+		Host: model.Host{Disks: []model.DiskUsage{{Mount: "/data", UsedBytes: 95, AvailBytes: 5}}}}))
+	got := by[InsightBrokenSites].Commands
+	if len(got) != maxCommands || got[0] != "sudo nginx -t" || got[1] != "curl -sSI https://a.io" || got[2] != "curl -sSI https://b.io" {
+		t.Errorf("broken site commands %q", got)
+	}
+	if got := by[InsightDiskFilling].Commands; len(got) != 1 {
+		t.Errorf("vacuum offered for a data disk: %q", got)
+	}
 }
 
 func TestInsights_FailedUnitSaysWhyAndFindingsLinkToTheirApp(t *testing.T) {

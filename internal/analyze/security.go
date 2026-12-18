@@ -3,6 +3,7 @@ package analyze
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -112,9 +113,12 @@ func brokenDomains(apps []model.App) map[string]bool {
 
 func siteInsights(now time.Time, p model.Posture, apps []model.App) []model.Insight {
 	known := brokenDomains(apps)
-	down := model.Insight{Kind: InsightSiteDown, Severity: model.SeverityCritical, Confidence: 0.85}
+	down := model.Insight{Kind: InsightSiteDown, Severity: model.SeverityCritical, Confidence: 0.85, Commands: []string{"sudo nginx -t"}}
 	dns := model.Insight{Kind: InsightSiteDNS, Severity: model.SeverityWarning, Confidence: 0.7}
 	expiring := model.Insight{Kind: InsightCertExpiring, Severity: model.SeverityWarning, Confidence: 0.95}
+	if p.CertRenewer == "certbot" {
+		expiring.Commands = []string{"sudo certbot renew --dry-run"}
+	}
 	problem := model.Insight{Kind: InsightCertProblem, Severity: model.SeverityCritical, Confidence: 0.9}
 	for _, s := range p.Sites {
 		item := model.InsightItem{Subject: s.Domain, Since: s.Since}
@@ -125,6 +129,7 @@ func siteInsights(now time.Time, p model.Posture, apps []model.App) []model.Insi
 				item.Detail = model.Text{AR: "الشهادة صادرة لاسم موقع آخر", EN: "the certificate was issued for another name"}
 			}
 			problem.Items = append(problem.Items, item)
+			siteCommand(&problem, "curl -sSI https://%s", s.Domain)
 		case s.TLS != nil && !s.TLS.NotAfter.IsZero() && s.TLS.DaysLeft <= certWarnDays:
 			if s.TLS.DaysLeft <= 0 || s.TLS.Problem == "expired" {
 				item.Detail = model.Text{AR: "انتهت الشهادة، والمتصفحات تعرض تحذيراً للزوار", EN: "the certificate has expired and browsers warn visitors"}
@@ -136,13 +141,16 @@ func siteInsights(now time.Time, p model.Posture, apps []model.App) []model.Insi
 				}
 			}
 			expiring.Items = append(expiring.Items, item)
+			siteCommand(&expiring, "curl -sSI https://%s", s.Domain)
 		case s.OK || s.FailingFor < siteFailsBefore || s.Error == "not_public" || known[s.Domain]:
 		case s.Error == "dns":
 			item.Detail = model.Text{AR: "الدومين لا يشير إلى أي عنوان", EN: "the domain does not resolve to any address"}
 			dns.Items = append(dns.Items, item)
+			siteCommand(&dns, "dig +short %s", s.Domain)
 		case s.Error != "tls":
 			item.Detail = join(siteReason(s), sinceText(now, s.Since, true), " ", " ")
 			down.Items = append(down.Items, item)
+			siteCommand(&down, "curl -sSI https://%s", s.Domain)
 		}
 	}
 	var out []model.Insight
@@ -178,6 +186,7 @@ func siteInsights(now time.Time, p model.Posture, apps []model.App) []model.Insi
 
 func exposedInsight(p model.Posture) (model.Insight, bool) {
 	i := model.Insight{Kind: InsightExposed, Severity: model.SeverityWarning, Confidence: 0.8}
+	var ports []string
 	for _, e := range p.Exposed {
 		if !riskyKinds[e.Kind] {
 			continue
@@ -185,6 +194,15 @@ func exposedInsight(p model.Posture) (model.Insight, bool) {
 		i.Items = append(i.Items, model.InsightItem{Subject: e.Name, AppID: e.AppID,
 			Detail: model.Text{AR: fmt.Sprintf("يستمع على المنفذ %d لكل العناوين وليس للسيرفر فقط", e.Port), EN: fmt.Sprintf("listens on port %d for every address, not only this server", e.Port)}})
 		i.Technical = append(i.Technical, fmt.Sprintf("%s:%d", e.Address, e.Port))
+		ports = append(ports, strconv.Itoa(int(e.Port)))
+	}
+	if p.Firewall.Active && p.Firewall.Name == "ufw" {
+		for _, port := range ports {
+			addCommand(&i, "sudo ufw deny %s", port)
+		}
+	}
+	for _, port := range ports {
+		addCommand(&i, "sudo ss -ltnp 'sport = :%s'", port)
 	}
 	n := len(i.Items)
 	if n == 0 {
@@ -203,11 +221,13 @@ func exposedInsight(p model.Posture) (model.Insight, bool) {
 func sshInsights(p model.Posture) []model.Insight {
 	var out []model.Insight
 	s := p.SSH
+	check := func() []string { return []string{"sudo sshd -T | grep -Ei 'passwordauth|permitroot'"} }
 	if s.ConfigKnown && s.PasswordLogin {
 		i := model.Insight{Kind: InsightSSHPassword, Severity: model.SeverityInfo, Confidence: 0.8,
-			Title:  model.Text{AR: "الدخول إلى السيرفر بكلمة السر ما زال مفعّلاً", EN: "Password login to the server is still on"},
-			Why:    model.Text{AR: "كلمات السر يمكن تخمينها بالتجربة المتكررة، أما مفتاح SSH فلا.", EN: "Passwords can be guessed by repeated tries; an SSH key cannot."},
-			Action: model.Text{AR: "تأكد أن الدخول بالمفتاح يعمل، ثم عطّل PasswordAuthentication في إعدادات SSH وأعد تشغيلها.", EN: "Make sure key login works, then turn PasswordAuthentication off in the SSH settings and restart it."},
+			Title:    model.Text{AR: "الدخول إلى السيرفر بكلمة السر ما زال مفعّلاً", EN: "Password login to the server is still on"},
+			Why:      model.Text{AR: "كلمات السر يمكن تخمينها بالتجربة المتكررة، أما مفتاح SSH فلا.", EN: "Passwords can be guessed by repeated tries; an SSH key cannot."},
+			Action:   model.Text{AR: "تأكد أن الدخول بالمفتاح يعمل، ثم عطّل PasswordAuthentication في إعدادات SSH وأعد تشغيلها.", EN: "Make sure key login works, then turn PasswordAuthentication off in the SSH settings and restart it."},
+			Commands: check(),
 		}
 		if s.LogKnown && s.Failed24h > 0 {
 			i.Why = model.Text{AR: fmt.Sprintf("في آخر 24 ساعة حاول أحدهم الدخول %d مرة وفشل. ", s.Failed24h) + i.Why.AR, EN: fmt.Sprintf("In the last 24 hours there were %d failed login attempts. ", s.Failed24h) + i.Why.EN}
@@ -222,9 +242,10 @@ func sshInsights(p model.Posture) []model.Insight {
 	}
 	if s.ConfigKnown && s.RootLogin == "yes" {
 		out = append(out, model.Insight{Kind: InsightSSHRoot, Severity: model.SeverityWarning, Confidence: 0.8,
-			Title:  model.Text{AR: "حساب root يستطيع الدخول بكلمة السر", EN: "The root account can log in with a password"},
-			Why:    model.Text{AR: "root هو أول اسم يجرّبه المهاجمون، ومن يدخل به يملك السيرفر كله.", EN: "root is the first name attackers try, and whoever logs in as root owns the whole server."},
-			Action: model.Text{AR: "اجعل PermitRootLogin بقيمة prohibit-password أو no في إعدادات SSH، وادخل بمستخدم عادي مع sudo.", EN: "Set PermitRootLogin to prohibit-password or no in the SSH settings and use a normal user with sudo."},
+			Title:    model.Text{AR: "حساب root يستطيع الدخول بكلمة السر", EN: "The root account can log in with a password"},
+			Why:      model.Text{AR: "root هو أول اسم يجرّبه المهاجمون، ومن يدخل به يملك السيرفر كله.", EN: "root is the first name attackers try, and whoever logs in as root owns the whole server."},
+			Action:   model.Text{AR: "اجعل PermitRootLogin بقيمة prohibit-password أو no في إعدادات SSH، وادخل بمستخدم عادي مع sudo.", EN: "Set PermitRootLogin to prohibit-password or no in the SSH settings and use a normal user with sudo."},
+			Commands: check(),
 		})
 	}
 	if len(s.NewLogins) > 0 {
@@ -338,6 +359,9 @@ func hygieneInsight(p model.Posture) (model.Insight, bool) {
 			detail = model.Text{AR: "مجلد git داخل مجلد الموقع، وقد يكشف كود الموقع وتاريخه للزوار", EN: "a git folder inside the site folder that may expose the code and its history to visitors"}
 		}
 		i.Items = append(i.Items, model.InsightItem{Subject: f.Path, Detail: detail})
+		if f.Kind == model.HygieneEnvReadable {
+			addCommand(&i, "sudo chmod 640 %s", f.Path)
+		}
 	}
 	n := len(i.Items)
 	if n == 0 {

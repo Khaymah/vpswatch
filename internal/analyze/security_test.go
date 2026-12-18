@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +12,7 @@ import (
 func TestSecurityInsights_FullPosture(t *testing.T) {
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	apps := []model.App{{ID: "pm2:old", Name: "old", State: model.AppStopped, Domains: []model.AppDomain{{Name: "old.example.com"}}}}
-	p := model.Posture{At: now, SitesAt: now, CertRenews: true,
+	p := model.Posture{At: now, SitesAt: now, CertRenews: true, CertRenewer: "certbot",
 		Sites: []model.SiteCheck{
 			{Domain: "ok.example.com", OK: true, TLS: &model.TLSCheck{NotAfter: now.Add(60 * 24 * time.Hour), DaysLeft: 60}},
 			{Domain: "soon.example.com", OK: true, TLS: &model.TLSCheck{NotAfter: now.Add(2 * 24 * time.Hour), DaysLeft: 2}},
@@ -61,13 +62,38 @@ func TestSecurityInsights_FullPosture(t *testing.T) {
 	check(InsightEOL, model.SeverityCritical, 0, "انتهى دعم")
 	check(InsightNoBackup, model.SeverityWarning, 3, "بلا نسخة احتياطية حديثة")
 	check(InsightHygiene, model.SeverityWarning, 2, "640")
+	commands := map[string][]string{
+		InsightSiteDown:     {"sudo nginx -t", "curl -sSI https://down.example.com"},
+		InsightSiteDNS:      {"dig +short gone.example.com"},
+		InsightCertExpiring: {"sudo certbot renew --dry-run", "curl -sSI https://soon.example.com"},
+		InsightCertProblem:  {"curl -sSI https://wrong.example.com"},
+		InsightExposed:      {"sudo ss -ltnp 'sport = :3306'", "sudo ss -ltnp 'sport = :6379'"},
+		InsightSSHPassword:  {"sudo sshd -T | grep -Ei 'passwordauth|permitroot'"},
+		InsightSSHRoot:      {"sudo sshd -T | grep -Ei 'passwordauth|permitroot'"},
+		InsightHygiene:      {"sudo chmod 640 '/www/wwwroot/shop/.env'"},
+	}
+	for kind, want := range commands {
+		if got := by[kind].Commands; !slices.Equal(got, want) {
+			t.Errorf("%s commands %q, want %q", kind, got, want)
+		}
+	}
 	if d := by[InsightSiteDown]; d.Items[0].Subject != "down.example.com" || !strings.Contains(d.Items[0].Detail.AR, "502") {
 		t.Errorf("site down item %+v", d.Items)
 	}
+	p.Firewall = model.FirewallState{Known: true, Name: "ufw"}
+	p.CertRenewer = "acme.sh"
+	p.Sites = append(p.Sites, model.SiteCheck{Domain: "*.example.com", Error: "dns", FailingFor: 5}, model.SiteCheck{Domain: "_", Error: "dns", FailingFor: 5})
+	for _, i := range SecurityInsights(now, p, apps) {
+		for _, c := range i.Commands {
+			if strings.Contains(c, "ufw") || strings.Contains(c, "certbot") || strings.Contains(c, "*") || strings.HasSuffix(c, " _") {
+				t.Errorf("%s: %q does not fit this server", i.Kind, c)
+			}
+		}
+	}
 	p.Firewall = model.FirewallState{Known: true, Active: true, Name: "ufw"}
 	for _, i := range SecurityInsights(now, p, apps) {
-		if i.Kind == InsightExposed && (i.Severity != model.SeverityInfo || !strings.Contains(i.Why.AR, "ufw")) {
-			t.Errorf("exposure behind an active firewall: %s %s", i.Severity, i.Why.AR)
+		if i.Kind == InsightExposed && (i.Severity != model.SeverityInfo || !strings.Contains(i.Why.AR, "ufw") || i.Commands[0] != "sudo ufw deny 3306") {
+			t.Errorf("exposure behind an active firewall: %s %s %q", i.Severity, i.Why.AR, i.Commands)
 		}
 	}
 }

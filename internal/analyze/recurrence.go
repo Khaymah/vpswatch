@@ -210,6 +210,7 @@ func recurringSpikes(in InsightsInput) (model.Insight, bool) {
 		AR: "افتح صفحة المعالج لترى كل مرة، وقارن الموعد بالمهام المجدولة في صفحة السجلات. وإن كان الارتفاع يزعجك، انقل المهمة إلى وقت أهدأ.",
 		EN: "Open the CPU page to see each occurrence, and compare the time with the scheduled jobs on the Logs page. If the spike bothers you, move the job to a quieter time.",
 	}
+	i.Commands = []string{"systemctl list-timers --no-pager", "sudo crontab -l", "ls /etc/cron.d"}
 	return i, true
 }
 
