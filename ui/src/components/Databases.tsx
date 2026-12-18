@@ -50,7 +50,7 @@ function Item({ d }: { d: Database }) {
 
 const secs = (v: number): string => iso(`${v.toFixed(v < 10 ? 1 : 0)}s`);
 
-function Slow({ slow, engine }: { slow: SlowQueries | undefined; engine: "mysql" | "postgres" }) {
+export function Slow({ slow, engine }: { slow: SlowQueries | undefined; engine: "mysql" | "postgres" }) {
   if (!slow?.known) return <p className="row-meta">{t(engine === "mysql" ? "db.slowUnknown" : "db.slowUnknownPg")}</p>;
   const rows = slow.databases ?? [];
   if (slow.count_24h === 0) return <p className="plain-sentence">{t("db.slowNone")}</p>;

@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { Async } from "../components/Async";
 import { Panel } from "../components/Card";
 import { FilterSeg } from "../components/FilterSeg";
-import { EVENT_KIND_IDS, EventDetail, EventTarget, SEVERITIES, SeverityBadge, eventTime, kindLabel } from "../components/EventParts";
+import { EVENT_KIND_IDS, SEVERITIES, kindLabel } from "../components/EventParts";
+import { EventTable } from "../components/EventTable";
 import { RangeSelect } from "../components/RangeSelect";
 import { useEvents } from "../lib/hooks";
 import type { Range } from "../lib/ranges";
@@ -55,30 +56,7 @@ export function Events() {
                 <span>{t("ev.noMatchHint")}</span>
               </div>
             ) : (
-              <div className="table-wrap">
-                <table className="table ev-table">
-                  <thead>
-                    <tr>
-                      <th>{t("tech.when")}</th>
-                      <th>{t("tech.severity")}</th>
-                      <th>{t("tech.kind")}</th>
-                      <th>{t("tech.detail")}</th>
-                      <th>{t("tech.target")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((e) => (
-                      <tr key={e.id}>
-                        <td className="num ev-when">{eventTime(e.at, false)}</td>
-                        <td><SeverityBadge severity={e.severity} /></td>
-                        <td><span className="ev-clip">{kindLabel(e.kind)}</span></td>
-                        <td><span className="ev-clip"><EventDetail e={e} /></span></td>
-                        <td><span className="ev-clip">{e.group_key || e.path ? <EventTarget e={e} /> : <span className="muted">–</span>}</span></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <EventTable rows={rows} />
             )
           }
         </Async>
