@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/Khaymah/vpswatch/internal/model"
 )
 
 const DefaultPath = "/etc/vpswatch/config.yaml"
@@ -24,20 +26,21 @@ func Path() string {
 }
 
 type Config struct {
-	Agent     Agent     `yaml:"agent" json:"agent"`
-	Spike     Spike     `yaml:"spike" json:"spike"`
-	Web       Web       `yaml:"web" json:"web"`
-	Store     Store     `yaml:"store" json:"store"`
-	Files     Files     `yaml:"files" json:"files"`
-	Inventory Inventory `yaml:"inventory" json:"inventory"`
-	Update    Update    `yaml:"update" json:"update"`
-	Alerts    Alerts    `yaml:"alerts" json:"alerts"`
-	Language  string    `yaml:"language" json:"language"`
-	Onboarded bool      `yaml:"onboarded" json:"onboarded"`
-	Insights  Insights  `yaml:"insights" json:"insights"`
-	Projects  []Project `yaml:"projects" json:"projects"`
-	Checks    Checks    `yaml:"checks" json:"checks"`
-	AI        AI        `yaml:"ai" json:"ai"`
+	Agent     Agent         `yaml:"agent" json:"agent"`
+	Spike     Spike         `yaml:"spike" json:"spike"`
+	Web       Web           `yaml:"web" json:"web"`
+	Store     Store         `yaml:"store" json:"store"`
+	Files     Files         `yaml:"files" json:"files"`
+	Inventory Inventory     `yaml:"inventory" json:"inventory"`
+	Update    Update        `yaml:"update" json:"update"`
+	Alerts    Alerts        `yaml:"alerts" json:"alerts"`
+	Language  string        `yaml:"language" json:"language"`
+	Onboarded bool          `yaml:"onboarded" json:"onboarded"`
+	Insights  Insights      `yaml:"insights" json:"insights"`
+	Projects  []Project     `yaml:"projects" json:"projects"`
+	Watches   []model.Watch `yaml:"watches" json:"watches"`
+	Checks    Checks        `yaml:"checks" json:"checks"`
+	AI        AI            `yaml:"ai" json:"ai"`
 }
 
 type Update struct {
