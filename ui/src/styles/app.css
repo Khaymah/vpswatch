@@ -104,6 +104,9 @@ a.nav-item:hover { color: var(--text-primary); background: var(--color-surface-i
 .card-head { display: flex; align-items: center; gap: 10px; min-height: 34px; flex: none; }
 .card-head h2 { font-size: var(--text-lg); font-weight: var(--weight-regular); white-space: nowrap; }
 .card-head .spacer { flex: 1; }
+.card-head > h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.card-head > .seg { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; overscroll-behavior-x: contain; }
+.card-head > .seg > .seg-btn { flex: none; }
 :is(.card.is-panel, .fill-row > .card) > .card-head { display: grid; grid-template-columns: auto minmax(0, max-content) minmax(96px, 1fr); grid-template-areas: "icon title act"; column-gap: 10px; row-gap: 6px; }
 :is(.card.is-panel, .fill-row > .card) > .card-head:has(> .card-sub, > .card-link) { grid-template-areas: "icon title act" "sub sub link"; }
 :is(.card.is-panel, .fill-row > .card) > .card-head:has(> .card-sub):not(:has(> .card-link)) { grid-template-areas: "icon title act" "sub sub sub"; }
@@ -600,6 +603,7 @@ kbd { font-family: var(--font-sans); font-size: 10px; padding: 1px 6px; border-r
 .filter-bar .search { flex: 0 1 260px; min-width: 140px; }
 .filter-bar .seg { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; overscroll-behavior-x: contain; }
 .filter-bar .seg-btn { flex: none; }
+@media (max-width: 767px) { .filter-bar { flex-wrap: wrap; } .filter-bar .search { flex: 1 1 100%; max-width: none; } .filter-bar .seg { max-width: 100%; } }
 .filter-bar .seg-btn[data-empty]:not([aria-pressed="true"]) { color: var(--text-muted); }
 .page-fit > .card.is-panel { flex: 1; min-height: 0; }
 .svc-table { min-width: 960px; }
