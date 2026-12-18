@@ -90,8 +90,8 @@ function ErrorHours({ hours }: { hours: { at: string; count: number }[] }) {
   return <p className="plain-sentence">{t("an.logHours", { n: count(total), hour: hourLabel(new Date(peak.at).getHours()), m: count(peak.count) })}</p>;
 }
 
-export function LogErrors({ groups, hours }: { groups: LogErrorGroup[]; hours: { at: string; count: number }[] }) {
-  if (groups.length === 0) return <p className="row-meta">{t("an.logsNone")}</p>;
+export function LogErrors({ groups, hours, none }: { groups: LogErrorGroup[]; hours: { at: string; count: number }[]; none?: string }) {
+  if (groups.length === 0) return <p className="row-meta">{none ?? t("an.logsNone")}</p>;
   return (
     <>
       <ErrorHours hours={hours} />

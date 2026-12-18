@@ -9,6 +9,7 @@ import { Apps } from "./pages/Apps";
 import { CpuForensics } from "./pages/CpuForensics";
 import { Events } from "./pages/Events";
 import { Files } from "./pages/Files";
+import { Logs } from "./pages/Logs";
 import { Health } from "./pages/Health";
 import { Home } from "./pages/Home";
 import { Memory } from "./pages/Memory";
@@ -39,6 +40,8 @@ function RoutedPage() {
       return <AppRedirect />;
     case "/security":
       return <Security />;
+    case "/logs":
+      return <Logs />;
     case "/files":
       return <Files />;
     case "/report":

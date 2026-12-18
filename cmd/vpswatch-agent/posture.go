@@ -32,6 +32,8 @@ type postureState struct {
 	mu        sync.Mutex
 	posture   model.Posture
 	updatesAt time.Time
+	crashAt   time.Time
+	accountAt time.Time
 	client    *http.Client
 	runner    inventory.Runner
 }
@@ -187,6 +189,7 @@ func (a *agent) collectPosture(ctx context.Context, now time.Time) {
 	}
 	p.Hygiene = checks.Hygiene(fsys, roots)
 	p.CertRenews = checks.RenewalFound(inv, a.layout.Panel)
+	p.Journal = checks.Journal(ctx, a.post.runner, inv.Cron, redactLine)
 	a.post.mu.Lock()
 	updatesDue := now.Sub(a.post.updatesAt) >= updatesEvery
 	prev := a.post.posture
@@ -201,7 +204,21 @@ func (a *agent) collectPosture(ctx context.Context, now time.Time) {
 	if updatesDue {
 		a.post.updatesAt = now
 	}
+	crashSince, accountSince := a.post.crashAt, a.post.accountAt
+	if p.Journal.KernelKnown {
+		a.post.crashAt = journalCutoff(crashSince, now, newestCrash(p.Journal))
+	} else {
+		crashSince = time.Time{}
+	}
+	if p.Journal.SecurityKnown {
+		a.post.accountAt = journalCutoff(accountSince, now, newestAccount(p.Journal))
+	} else {
+		accountSince = time.Time{}
+	}
 	a.post.mu.Unlock()
+	for _, e := range journalEvents(p.Journal, crashSince, accountSince) {
+		a.emit(e)
+	}
 	slog.Info("security checks done", "exposed", len(p.Exposed), "hygiene", len(p.Hygiene), "backup_files", p.Backups.Files, "duration_ms", time.Since(now).Milliseconds())
 }
 
@@ -223,4 +240,60 @@ func (a *agent) postureHandlers(h map[string]ipc.Handler) {
 		}
 		return p, nil
 	}
+}
+
+func journalCutoff(prev, start, newest time.Time) time.Time {
+	if prev.IsZero() {
+		prev = start
+	}
+	if newest.After(prev) {
+		return newest
+	}
+	return prev
+}
+
+func newestCrash(j model.JournalState) time.Time {
+	var t time.Time
+	for _, c := range j.Crashes {
+		if c.Kind == model.CrashOOM && c.LastAt.After(t) {
+			t = c.LastAt
+		}
+	}
+	return t
+}
+
+func newestAccount(j model.JournalState) time.Time {
+	var t time.Time
+	for _, c := range j.Accounts {
+		if c.At.After(t) {
+			t = c.At
+		}
+	}
+	return t
+}
+
+func journalEvents(j model.JournalState, crashSince, accountSince time.Time) []model.Event {
+	var out []model.Event
+	for _, c := range j.Crashes {
+		if crashSince.IsZero() || c.Kind != model.CrashOOM || !c.LastAt.After(crashSince) {
+			continue
+		}
+		out = append(out, model.Event{At: c.LastAt, Kind: model.EventProcessKilled, Severity: model.SeverityWarning, Detail: "out of memory: the kernel killed " + c.Process,
+			Text: model.Text{AR: "نفدت الذاكرة فأوقف النظام العملية " + c.Process, EN: "Out of memory: the kernel killed " + c.Process}})
+	}
+	for _, c := range j.Accounts {
+		if accountSince.IsZero() || !c.At.After(accountSince) {
+			continue
+		}
+		e := model.Event{At: c.At, Kind: model.EventAccountAdded, Severity: model.SeverityWarning}
+		if c.Kind == model.AccountAdmin {
+			e.Detail = "account " + c.User + " added to admin group " + c.Group
+			e.Text = model.Text{AR: "أُضيف الحساب " + c.User + " إلى مجموعة المدراء " + c.Group, EN: "Account " + c.User + " was added to the admin group " + c.Group}
+		} else {
+			e.Detail = "new account " + c.User
+			e.Text = model.Text{AR: "أُنشئ حساب جديد: " + c.User, EN: "New account created: " + c.User}
+		}
+		out = append(out, e)
+	}
+	return out
 }

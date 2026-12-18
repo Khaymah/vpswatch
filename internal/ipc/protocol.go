@@ -33,6 +33,7 @@ const (
 	MethodReportGet      = "report.get"
 	MethodReportCSV      = "report.csv"
 	MethodInsightExplain = "insight.explain"
+	MethodServiceErrors  = "service.errors"
 )
 
 const maxRequestBytes = 1 << 20

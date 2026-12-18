@@ -401,6 +401,7 @@ type Posture struct {
 	Backups    BackupState      `json:"backups"`
 	Hygiene    []HygieneFinding `json:"hygiene"`
 	CertRenews bool             `json:"cert_renewal_found"`
+	Journal    JournalState     `json:"journal"`
 }
 
 type ShareRow struct {

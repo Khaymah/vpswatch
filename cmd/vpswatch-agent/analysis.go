@@ -10,6 +10,7 @@ import (
 
 	"github.com/Khaymah/vpswatch/internal/analyze"
 	"github.com/Khaymah/vpswatch/internal/applog"
+	"github.com/Khaymah/vpswatch/internal/checks"
 	"github.com/Khaymah/vpswatch/internal/collect"
 	"github.com/Khaymah/vpswatch/internal/ipc"
 	"github.com/Khaymah/vpswatch/internal/model"
@@ -347,4 +348,57 @@ func (a *agent) analysisHandlers(h map[string]ipc.Handler) {
 		}
 		return a.appAnalysis(ctx, p.ID)
 	}
+	h[ipc.MethodServiceErrors] = func(ctx context.Context, raw json.RawMessage) (any, error) {
+		var p struct {
+			ID string `json:"id"`
+		}
+		if err := decode(raw, &p); err != nil {
+			return nil, ipc.Invalid(err)
+		}
+		return a.serviceErrors(ctx, p.ID)
+	}
+}
+
+type cachedUnitErrors struct {
+	at  time.Time
+	out model.ServiceErrors
+}
+
+func (a *agent) serviceErrors(ctx context.Context, unit string) (model.ServiceErrors, error) {
+	known := false
+	for _, u := range a.view.Inventory().Units {
+		if u.Name == unit {
+			known = true
+			break
+		}
+	}
+	if !known || !checks.ValidUnit(unit) {
+		return model.ServiceErrors{}, ipc.ErrNotFound
+	}
+	cached := func() (model.ServiceErrors, bool) {
+		a.unitErrMu.Lock()
+		defer a.unitErrMu.Unlock()
+		c, ok := a.unitErrCache[unit]
+		return c.out, ok && time.Since(c.at) < analysisCacheFor
+	}
+	if out, ok := cached(); ok {
+		return out, nil
+	}
+	a.unitErrRun.Lock()
+	defer a.unitErrRun.Unlock()
+	if out, ok := cached(); ok {
+		return out, nil
+	}
+	groups, ok := checks.ServiceErrors(ctx, a.post.runner, unit)
+	out := model.ServiceErrors{Unit: unit, Known: ok, Groups: groups}
+	if out.Groups == nil {
+		out.Groups = []model.LogErrorGroup{}
+	}
+	a.unitErrMu.Lock()
+	if a.unitErrCache == nil || len(a.unitErrCache) >= maxCachedAnalyses {
+		a.unitErrCache = map[string]cachedUnitErrors{}
+	}
+	a.unitErrCache[unit] = cachedUnitErrors{at: time.Now(), out: out}
+	a.unitErrMu.Unlock()
+	return out, nil
 }

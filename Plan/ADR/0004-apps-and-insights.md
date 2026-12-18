@@ -102,6 +102,68 @@
 
 **مخاطر مقبولة:** client على PostgreSQL يقدر يزوّر أرقام الاستعلامات البطيئة (عن طريق `application_name` أو `RAISE LOG`) أو ينسبها لقاعدة موجودة تانية. مفيش نص بيخرج. ومستخدم postgres يقدر يوجّه القراءة لملف `.log` تاني، واللي بيخرج منه عدد ومدة بس.
 
+## Amendment 4 (2026-12-18): صفحة «السجلات» وقراءة أرقام من الـ journal
+
+> **English summary:** Accepted 2026-12-18. Journal lines are accepted only when written by root (`_UID=0`). A Logs page groups what vpswatch already reads (operations,
+> SSH, website numbers, slow queries) and adds four narrow journal readers: cron run times, repeated error messages
+> of one service on demand, kernel OOM kills and segfaults (process name and count), and sudo use and new accounts
+> (user names and counts). No raw line is stored or sent; commands, arguments and addresses never leave the agent.
+> Security review (L6) done: `_UID=0` is passed to journalctl, overlong lines are skipped, each reader has its own known flag,
+> service errors use their own lock, and event cutoffs follow the newest entry seen.
+
+**الحالة: الـ owner وافق (2026-12-18)، ومعاه قرار إن سطور الـ journal بتتقبل من root بس.** الـ owner طلب متابعة السجلات (Operation و Run و Cron و Website و Security و SSH و Soft) واختار الخيار A في `Plan/UX/logs-analysis.md`، على مراحل.
+
+نفس قاعدة القرار: أرقام وأسماء، أو رسائل متكررة بعد `applog.Mask`، ومن غير تخزين سطور. والقراءة من الـ journal بس عن طريق `journalctl` بفلتر ضيق (زي قراءة SSH الموجودة في `checks.Logins`): مهلة 30 ثانية، وآخر 24 ساعة، وحد لعدد السطور، وحد 8MiB للناتج.
+
+### اللي مفيش فيه قراءة جديدة
+
+- **العمليات:** أحداث vpswatch نفسه (تغيير الإعدادات، والتحديث، وبداية الـ agent) من جدول الأحداث.
+- **المواقع:** أرقام الـ access logs وأخطاء nginx لكل تطبيق (Amendment 2)، متجمّعة في جدول واحد.
+- **SSH:** محاولات الدخول الموجودة في فحوصات الأمان.
+- **الأعطال (جزء):** الاستعلامات البطيئة (MySQL و PostgreSQL) وسجل php-fpm البطيء، زي ما هم.
+
+### القراءة الجديدة
+
+1. **آخر تشغيل لكل مهمة cron.** ‏`journalctl _UID=0 -t CRON -t CROND -t crond` لآخر 24 ساعة. من سطر `(user) CMD (...)` بنقارن الأمر جوه الـ agent بالأوامر اللي في الـ inventory (تطابق كامل بعد trim و `redact`، والمستخدم الفاضي معناه root)، وبيخرج: رقم المهمة في الـ inventory، وآخر وقت تشغيل، وعدد مرات التشغيل. **نص الأمر من الـ journal ما بيخرجش**، والأمر اللي ما يطابقش مهمة معروفة بيتعدّ بس تحت «مهام غير معروفة».
+   - لو مهمتين ليهم نفس المستخدم والأمر بجدولين مختلفين، التشغيل بيتحسب للاتنين.
+   - لو الناتج وصل لحد السطور (20000) النتيجة «غير معروفة» بدل «لم يعمل»، لأن السطور الأقدم اتقطعت.
+   - cron العادي ما بيسجّلش نجح ولا فشل، فالنتيجة بتتعرض «غير معروفة». الـ systemd timers نتيجتها معروفة من حالة الوحدة (موجودة النهارده).
+2. **رسائل الخطأ المتكررة لخدمة واحدة.** ‏`journalctl -u <unit> -p err` لآخر 24 ساعة، عند فتح شيت الخدمة بس، وما بتتخزنش. بنفس قواعد `applog`: الـ `Mask`، وأعلى 5 رسائل اتكررت مرتين على الأقل، و 160 byte للرسالة. الوحدة لازم تكون موجودة في تقرير الخدمات وتطابق `^[A-Za-z0-9@._:-]{1,200}\.service$`، والنتيجة بتتخزن في الذاكرة 20 ثانية، وقراءة واحدة بس في نفس الوقت (lock منفصل عن تحليل التطبيقات). بنقبل السطر لو `_SYSTEMD_UNIT` هو الوحدة، أو رسالة `systemd` من root.
+3. **OOM و segfault من الـ kernel.** ‏`journalctl -k -p warning` لآخر 24 ساعة، مع دورة الفحوصات. بنقبل سطور `_TRANSPORT=kernel` بس، وبناخد من `Killed process N (name)` و `name[N]: segfault at` و `traps: name[N] general protection fault`: اسم العملية بعد `safeName`، والعدد، وآخر وقت. ‏`-k` بيقرا الـ boot الحالي بس، فالـ OOM اللي قبل آخر reboot مش بيظهر. العنوان والـ registers والمكتبة ما بيتقروش. وكل OOM kill جديد بيطلع حدث `process_killed` باسم العملية.
+4. **sudo والحسابات الجديدة.** ‏`journalctl _UID=0 -t sudo -t useradd -t usermod -t gpasswd` لآخر 24 ساعة، مع دورة الفحوصات.
+   - من سطر sudo: المستخدم اللي شغّل (قبل أول ` : `) والمستخدم الهدف (`USER=` اللي قبل `COMMAND=` مباشرة) بس، والعدد، وآخر وقت. السطر بيتقطع قبل `COMMAND=`، فالأمر ما بيتقريش أصلاً. ومحاولات الباسورد الغلط بتتعدّ.
+   - من useradd و usermod و gpasswd: اسم الحساب الجديد والـ UID، وإضافة حساب لجروب `sudo` أو `wheel` أو `admin` أو `root`. كل واحدة بتطلع حدث `account_added`، وبنحتفظ بآخر وقت لو اتكررت.
+
+### الحدود والقيود
+
+- الأسماء (مستخدمين وعمليات) بتعدّي على `safeName`: حروف وأرقام و `._-:/@+` بس، وأي حاجة تانية بتتبدّل بـ `?`، ولحد 32 حرف.
+- الفلتر `_UID=0` بيتبعت لـ `journalctl` نفسه، فسطور المستخدم العادي ما بتزاحمش سطور root في حد الـ 20000، وبيتأكد تاني بعد القراءة.
+- السطر الأطول من 64KiB بيتساب ونكمّل بعده، وكل قارئ ليه حالة «معروف» لوحده (`known` و `kernel_known` و `security_known`).
+- الأحداث بتتطلع للسطور الأحدث من آخر وقت شفناه لكل نوع، وأول قراءة بعد تشغيل الـ agent بتحدد البداية بس من غير أحداث.
+- مفيش سطر خام بيتخزن أو بيتبعت، ومفيش زرار بيعمل أي إجراء من الصفحة (report only).
+- لو `journalctl` مش موجود (Alpine أو OpenRC من غير journald) التبويب بيقول «غير متاح على هذا السيرفر»، ومفيش fallback لقراءة `/var/log/syslog` أو `auth.log` في المرحلة دي.
+- الـ parsers في `internal/checks` بـ fixtures، والتحليل في `internal/analyze` pure.
+
+### المراجعة الأمنية (L6، 2026-12-18)
+
+مفيش Critical ولا High. اللي اتصلح قبل الـ merge:
+
+- **Medium:** سطر واحد أطول من 64KiB من مستخدم عادي كان بيوقّف القراءة وكل اللي بعده بيختفي. دلوقتي بيتساب.
+- **Medium:** فلتر `_UID=0` كان بعد `-n 20000`، فمستخدم عادي يقدر يغرّق الـ journal بـ `logger -t sudo` ويطرد سطور root. الفلتر دلوقتي جوه أمر `journalctl`، ولكل قارئ حالة لوحده بدل ما الفشل يبان «مفيش حاجة حصلت».
+- **Medium:** قراءة أخطاء الخدمة كانت ماسكة الـ lock بتاع تحليل التطبيقات لحد 30 ثانية. بقى ليها lock لوحدها، وقراءة واحدة في نفس الوقت، والـ cache بيتشيّك قبل وبعد.
+- **Low:** الهدف في سطر sudo بقى الـ `USER=` اللي قبل `COMMAND=` مباشرة.
+- **Low:** الأحداث كانت ممكن تتكرر بين دورتين أو تضيع لو قارئ فشل. الـ cutoff بقى آخر وقت اتشاف لكل نوع.
+
+### مخاطر مقبولة
+
+- التزوير بـ `logger -t CRON` أو `-t sudo` من مستخدم عادي اتقفل بشرط `_UID=0`. اللي عنده root يقدر يزوّر، وده خارج نموذج التهديد.
+- اسم العملية في OOM أو segfault ممكن يكون أي اسم اختاره صاحب العملية. ده نفس الاسم اللي بيظهر في قايمة العمليات النهارده.
+- رسائل خطأ الخدمة ممكن يفضل فيها اسم شخص مكتوب من غير علامات تنصيص، زي حد سجلات pm2.
+- المستخدم يتحكم في `PWD` في سطر sudo بتاعه. لو المسار نفسه فيه `; COMMAND=` الهدف ممكن يتقرا غلط، بس في سجل المستخدم ده بس، والمستخدم اللي شغّل sudo ما بيتزوّرش.
+- الأحداث اللي حصلت والـ agent واقف ما بتطلعش، وبتفضل ظاهرة في جداول الصفحة لآخر 24 ساعة.
+- لو `journalctl` اشتغل من غير صلاحية قراية الـ journal بيرجع فاضي وكأن مفيش حاجة. الـ agent بيشتغل root فده مش بيحصل في الإعداد العادي.
+- الأحداث الجديدة (`process_killed` و `account_added`) بتظهر في الصفحة والجرس بس، ومش بتتبعت إشعار لحد ما الـ owner يقرر.
+
 ## Security review (2026-12-03)
 
 مراجعة للـ log reader والـ pm2 والـ setup قبل ما الـ repo يبقى public. مفيش Critical. اللي اتصلح:

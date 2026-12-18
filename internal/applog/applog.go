@@ -7,6 +7,7 @@ import (
 	"io"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -231,4 +232,29 @@ func group(r io.Reader, source string, prep prepare, now time.Time) ([]model.Log
 	}
 	sort.Slice(perHour, func(i, j int) bool { return perHour[i].At.Before(perHour[j].At) })
 	return out, perHour
+}
+
+type Line struct {
+	Message string
+	At      time.Time
+}
+
+func GroupLines(lines []Line, source string) []model.LogErrorGroup {
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(strconv.FormatInt(l.At.UnixMicro(), 10))
+		b.WriteByte('\t')
+		b.WriteString(strings.ReplaceAll(l.Message, "\n", " "))
+		b.WriteByte('\n')
+	}
+	prep := func(line string) prepared {
+		stamp, msg, ok := strings.Cut(strings.TrimRight(line, "\n"), "\t")
+		usec, err := strconv.ParseInt(stamp, 10, 64)
+		if !ok || err != nil {
+			return prepared{}
+		}
+		return prepared{message: msg, at: time.UnixMicro(usec), ok: true}
+	}
+	groups, _ := group(strings.NewReader(b.String()), source, prep, time.Now())
+	return groups
 }
