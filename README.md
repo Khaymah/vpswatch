@@ -4,7 +4,7 @@
 
 أداة مراقبة وتحليل لـ VPS لينكس واحد. بتقولك مين عمل الـ CPU spike، ومين ماسك الرام فعلاً، وإيه اللي شغال ومحدش بيستخدمه، والملفات تبع مين. الـ dashboard بيتفتح من اللابتوب عبر SSH من غير ما تفتح أي port على السيرفر، وفيه modes تانية للـ reverse proxy و VPN و HTTPS مباشر.
 
-**الأداة report وتوصيات فقط.** عمرها ما بتعمل kill ولا renice ولا restart ولا delete لأي حاجة على السيرفر.
+**الأداة بتقرّر وتوصي، وما بتعملش حاجة لوحدها.** عمرها ما بتعمل kill ولا renice ولا limit ولا delete لأي حاجة على السيرفر. الاستثناء الوحيد اختياري: الـ restart والـ reload اللي انت بنفسك بتكتبهم في `/etc/vpswatch/actions.yaml`، وكل واحد بيتنفّذ بس لما تضغط عليه في dashboard مفتوح عبر SSH (شوف [الإجراءات المسموحة](#الإجراءات-المسموحة-اختياري)).
 
 الـ screenshots هتبقى في `docs/screenshots/` (لسه مفيش صور).
 
@@ -327,6 +327,38 @@ vpswatch servers cost mail 20 USD
 - بيتبعت المشكلة اللي ضغطت عليها بس، بعد شيل عناوين الـ IP والإيميلات وأي مسار تحدده كـ private.
 - مفيش حاجة بتتبعت قبل ما تضغط، والتكلفة على حسابك عند Anthropic.
 - الحد 10 شروحات في الساعة.
+
+## الإجراءات المسموحة (اختياري)
+
+مقفولة by default: لو مفيش `/etc/vpswatch/actions.yaml`، مفيش أي حاجة تتنفّذ. علشان تسمح بشوية إصلاحات من الـ dashboard، اكتب الملف كـ root:
+
+```yaml
+actions:
+  - id: restart-shop
+    verb: pm2_restart
+    target: shop-api
+    user: deploy
+    pm2_bin: /home/deploy/.nvm/versions/node/v20.11.0/bin/pm2
+  - id: restart-redis
+    verb: unit_restart
+    target: redis-server.service
+  - id: reload-nginx
+    verb: nginx_reload
+```
+
+وبعدين اتأكد منه:
+
+```bash
+sudo vpswatch actions
+```
+
+- فيه 3 أفعال بس: restart لتطبيق pm2، أو restart لـ `.service`، أو `nginx -t` وبعدها reload لو الاختبار نجح. مفيش shell حر.
+- الملف ملك root وما بيتعدّلش من الـ dashboard. وفيه executor ‏root منفصل (`vpswatch-act.socket`، على systemd بس) بيقرا الملف تاني قبل كل تنفيذ وبيشغّل أمر ثابت من غير shell.
+- صفحة **الإجراءات** بتعرض الأمر بالظبط قبل ما تأكد. والمحادثة ممكن تقترح إجراء من القائمة في كارت، وما بيتنفّذش غير لما تضغط.
+- التنفيذ من dashboard مفتوح عبر SSH بس. ولو `web.listen` متحدد، الإجراءات بتتقفل، إلا لو الملف فيه `allow_with_listener: true`.
+- الحد 10 تنفيذات في الساعة، ودقيقتين بين كل تنفيذ والتاني لنفس الإجراء. وكل تنفيذ بيتسجّل وبيوصلك عليه إشعار.
+
+التصميم والـ threat model في [ADR-0011](Plan/ADR/0011-allowlisted-actions.md).
 
 ## الترقية (تلقائية)
 

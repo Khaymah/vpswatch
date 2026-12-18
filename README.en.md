@@ -4,7 +4,7 @@
 
 A monitor and analyzer for a single Linux VPS. It tells you who caused a CPU spike, who really holds the memory, which services run but are not used, and who owns which files. You open the dashboard from your laptop over SSH, with no port open on the server. Other modes exist for a reverse proxy, a VPN, or direct HTTPS.
 
-**vpswatch is report-only.** It never kills, renices, restarts, limits or deletes anything on the server.
+**vpswatch reports; it does not act on its own.** It never kills, renices, limits or deletes anything on the server. The only exception is optional: the restarts and reloads you list yourself in `/etc/vpswatch/actions.yaml`, each run only when you click it in a dashboard opened over SSH (see [Allowed actions](#allowed-actions-optional)).
 
 Screenshots will live in `docs/screenshots/` (none yet).
 
@@ -326,6 +326,38 @@ Off by default. When you turn it on in **Settings** and add your own Anthropic A
 - Only the problem you click is sent, after removing IP addresses, emails and any path you mark as private.
 - Nothing is sent before you click, and the cost is on your Anthropic account.
 - The limit is 10 explanations an hour.
+
+## Allowed actions (optional)
+
+Off by default: with no `/etc/vpswatch/actions.yaml`, nothing can run. To allow a few fixes from the dashboard, write the file as root:
+
+```yaml
+actions:
+  - id: restart-shop
+    verb: pm2_restart
+    target: shop-api
+    user: deploy
+    pm2_bin: /home/deploy/.nvm/versions/node/v20.11.0/bin/pm2
+  - id: restart-redis
+    verb: unit_restart
+    target: redis-server.service
+  - id: reload-nginx
+    verb: nginx_reload
+```
+
+Then check it:
+
+```bash
+sudo vpswatch actions
+```
+
+- Three verbs only: restart a pm2 app, restart a `.service`, or run `nginx -t` and reload nginx if the test passes. There is no free shell.
+- The file is owned by root and cannot be changed from the dashboard. A separate root executor (`vpswatch-act.socket`, systemd only) reads it again before each run and runs a fixed command with no shell.
+- The **Actions** page shows the exact command before you confirm. The chat can suggest a listed action as a card, and it runs only when you click.
+- Actions run only from a dashboard opened over SSH. With `web.listen` set they are off, unless the file has `allow_with_listener: true`.
+- At most 10 runs an hour, two minutes between runs of the same action. Every run is logged and sent to your notification channels.
+
+Design and threat model: [ADR-0011](Plan/ADR/0011-allowlisted-actions.md).
 
 ## Upgrading (automatic)
 
