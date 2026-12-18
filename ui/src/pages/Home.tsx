@@ -143,7 +143,10 @@ function Kpis({ live, o }: { live: Live; o: Overview | undefined }) {
   return (
     <div className="grid grid-kpi is-compact">
       <Kpi title={t("home.kpiCpu")} icon="cpu" accent="blue">
-        <div className="kpi-value num">{pct(activePct(h.cpu))}</div>
+        <div className="kpi-value num">
+          {pct(activePct(h.cpu))}
+          {h.cpu_count > 1 && <small>{t("home.cpuOfCores")}</small>}
+        </div>
         <div className="kpi-foot">{t("home.cpuSub", { busy: pct(busyPct(h.cpu)), io: pct(h.cpu.iowait_pct), steal: pct(h.cpu.steal_pct) })}</div>
         <Spark data={xy(points, pointActive)} color="var(--accent-blue)" label={t("home.kpiCpu")} domain={PCT} />
       </Kpi>

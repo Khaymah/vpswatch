@@ -8,6 +8,7 @@ import { Track } from "../Parts";
 import { Fact, Section } from "../Section";
 import { StateBadge } from "../../pages/Apps";
 import { dataOf } from "../../lib/feed";
+import { CpuPct } from "../CpuPct";
 import { useApp, useApps, useOverview, useStatus } from "../../lib/hooks";
 import { insightsForApp } from "../../lib/insights";
 import { describeCron } from "../../lib/cron";
@@ -175,8 +176,8 @@ function Detail({ app }: { app: App }) {
 
       <Section id={`${uid}-cost`} title={t("app.cost")}>
         <dl className="facts">
-          <Fact label={t("app.cpuNow")}><span className="num">{pct(app.cpu_pct)}</span></Fact>
-          <Fact label={t("app.cpuAvg")}><span className="num">{pct(app.avg_cpu_pct)}</span></Fact>
+          <Fact label={t("app.cpuNow")}><CpuPct value={app.cpu_pct} core /></Fact>
+          <Fact label={t("app.cpuAvg")}><CpuPct value={app.avg_cpu_pct} core /></Fact>
           <Fact label={t("app.memHeld")}><span className="num">{bytes(app.mem.anon_bytes)}</span></Fact>
           <Fact label={t("app.memShare")}>
             <span className="share">

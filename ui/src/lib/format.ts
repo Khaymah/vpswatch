@@ -23,6 +23,11 @@ export function pct(n: number): string {
   return iso(`${(Number.isFinite(n) ? n : 0).toFixed(1)}%`);
 }
 
+export function ofOneCore(pctOfServer: number, cores: number): number | null {
+  if (!Number.isFinite(pctOfServer) || !Number.isInteger(cores) || cores < 2) return null;
+  return pctOfServer * cores;
+}
+
 export function num(n: number, digits = 2): string {
   return iso((Number.isFinite(n) ? n : 0).toFixed(digits));
 }
