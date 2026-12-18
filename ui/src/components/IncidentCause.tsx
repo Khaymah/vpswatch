@@ -9,6 +9,8 @@ export function IncidentCause({ incident }: { incident: Incident }) {
   const trigger = incident.trigger;
   const before = [...(incident.before ?? [])].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const evidence = trigger?.evidence ?? [];
+  const during = [...(incident.during ?? [])].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  const sites = incident.sites ?? [];
   const sheets = useSheets();
   return (
     <>
@@ -43,6 +45,22 @@ export function IncidentCause({ incident }: { incident: Incident }) {
         <>
           <h3 className="section-title">{t("inc.before")}</h3>
           {before.length === 0 ? <p className="row-meta">{t("inc.beforeNone")}</p> : <TimelineList events={before} />}
+        </>
+      )}
+      {(incident.during || incident.sites) && (
+        <>
+          <h3 className="section-title">{t("inc.during")}</h3>
+          {during.length === 0 && sites.length === 0 && <p className="row-meta">{t("inc.duringNone")}</p>}
+          {sites.map((s) => (
+            <p key={s.app_id} className="plain-sentence">
+              <button type="button" className="link-btn inline" onClick={() => sheets.open("app", s.app_id)}>
+                <bdi>{s.app}</bdi>
+              </button>
+              {": "}
+              {t("inc.siteErrors", { n: s.errors_5xx, usual: s.usual_errors_5xx })}
+            </p>
+          ))}
+          {during.length > 0 && <TimelineList events={during} />}
         </>
       )}
     </>

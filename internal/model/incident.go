@@ -41,3 +41,10 @@ const (
 	RecurHourly   = "hourly"
 	RecurDaily    = "daily"
 )
+
+type SiteImpact struct {
+	AppID          string `json:"app_id"`
+	App            string `json:"app"`
+	Errors5xx      int    `json:"errors_5xx"`
+	UsualErrors5xx int    `json:"usual_errors_5xx"`
+}
