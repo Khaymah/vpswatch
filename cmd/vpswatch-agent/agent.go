@@ -32,6 +32,7 @@ import (
 const statusWindow = time.Minute
 
 type agent struct {
+	evaluated  atomic.Bool
 	cfg        config.Config
 	startedAt  time.Time
 	collector  *collect.Collector

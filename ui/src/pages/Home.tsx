@@ -77,7 +77,7 @@ function InsightsPanel({ o }: { o: Overview }) {
           return { title: <span dir="auto">{tx(i.title)}</span>, tag: tab === "attention" ? t(`insight.severity.${i.severity}`) : undefined, value: savesOf(i) || (isZeroTime(i.since) ? "" : relative(i.since)) };
         }}
         label={t(`home.tab.${tab}`)}
-        empty={tab === "attention" ? t("home.attentionEmpty") : tab === "cleanup" ? t("home.cleanupEmpty") : t("home.fyiEmpty")}
+        empty={tab === "attention" ? t(o.warming ? "home.attentionWarming" : "home.attentionEmpty") : tab === "cleanup" ? t("home.cleanupEmpty") : t("home.fyiEmpty")}
         onOpen={(g) => sheets.open("insight", g.items[0]!.id)}
       />
     </Panel>

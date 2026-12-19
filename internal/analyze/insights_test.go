@@ -110,6 +110,19 @@ func TestBuildOverview_QuietServer(t *testing.T) {
 	}
 }
 
+func TestMarkWarming_KeepsRealProblems(t *testing.T) {
+	quiet := BuildOverview(time.Unix(1, 0), nil, nil, model.Capacity{})
+	MarkWarming(&quiet)
+	if !quiet.Warming || strings.Contains(quiet.Summary.AR, "بشكل جيد") || !strings.Contains(quiet.Summary.AR, "الفحص الأول") {
+		t.Errorf("quiet: %+v", quiet)
+	}
+	bad := BuildOverview(time.Unix(1, 0), nil, []model.Insight{{ID: "x", Severity: model.SeverityCritical, Title: model.Text{AR: "خدمة متوقفة", EN: "down"}}}, model.Capacity{})
+	MarkWarming(&bad)
+	if !bad.Warming || !strings.Contains(bad.Summary.AR, "خدمة متوقفة") {
+		t.Errorf("bad: %+v", bad)
+	}
+}
+
 func TestDiskForecast_DaysUntilFull(t *testing.T) {
 	base := time.Unix(1764600000, 0)
 	var trend []model.HostPoint
