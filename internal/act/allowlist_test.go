@@ -64,6 +64,10 @@ func TestParse_Rejects(t *testing.T) {
 		"duplicate id":           "actions:\n  - id: a\n    verb: nginx_reload\n  - id: a\n    verb: unit_restart\n    target: redis.service\n",
 		"duplicate rule":         "actions:\n  - id: a\n    verb: nginx_reload\n  - id: b\n    verb: nginx_reload\n",
 		"nginx with target":      "actions:\n  - id: a\n    verb: nginx_reload\n    target: x\n",
+		"nginx relative conf":    "actions:\n  - id: a\n    verb: nginx_reload\n    conf: conf/nginx.conf\n",
+		"nginx dotdot conf":      "actions:\n  - id: a\n    verb: nginx_reload\n    conf: /www/../etc/nginx.conf\n",
+		"nginx conf not .conf":   "actions:\n  - id: a\n    verb: nginx_reload\n    conf: /etc/shadow\n",
+		"unit with conf":         "actions:\n  - id: a\n    verb: unit_restart\n    target: redis.service\n    conf: /etc/nginx/nginx.conf\n",
 		"pm2 all":                pm2("all", "deploy", bin),
 		"pm2 ALL":                pm2("ALL", "deploy", bin),
 		"pm2 numeric id":         pm2("3", "deploy", bin),
@@ -118,6 +122,17 @@ func TestHash_ChangesWithWhatRuns(t *testing.T) {
 		if b.Hash() == h {
 			t.Errorf("same hash for %+v", b)
 		}
+	}
+}
+
+func TestNginxConf_DefaultAndOverride(t *testing.T) {
+	def := Action{ID: "n", Verb: NginxReload}
+	own := Action{ID: "n", Verb: NginxReload, Conf: "/www/server/nginx/conf/nginx.conf"}
+	if def.Steps()[0][3] != NginxConf || own.Steps()[0][3] != own.Conf || def.Hash() == own.Hash() {
+		t.Fatalf("steps %v %v", def.Steps(), own.Steps())
+	}
+	if err := own.Validate(); err != nil {
+		t.Fatal(err)
 	}
 }
 

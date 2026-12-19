@@ -353,6 +353,7 @@ sudo vpswatch actions
 ```
 
 - فيه 3 أفعال بس: restart لتطبيق pm2، أو restart لـ `.service`، أو `nginx -t` وبعدها reload لو الاختبار نجح. مفيش shell حر.
+- ‏nginx بيتختبر بـ `/etc/nginx/nginx.conf`. لو الملف عندك في مكان تاني (في aaPanel: ‏`/www/server/nginx/conf/nginx.conf`)، زوّد `conf: <المسار>` على فعل `nginx_reload`.
 - الملف ملك root وما بيتعدّلش من الـ dashboard. وفيه executor ‏root منفصل (`vpswatch-act.socket`، على systemd بس) بيقرا الملف تاني قبل كل تنفيذ وبيشغّل أمر ثابت من غير shell.
 - صفحة **الإجراءات** بتعرض الأمر بالظبط قبل ما تأكد. والمحادثة ممكن تقترح إجراء من القائمة في كارت، وما بيتنفّذش غير لما تضغط.
 - التنفيذ من dashboard مفتوح عبر SSH بس. ولو `web.listen` متحدد، الإجراءات بتتقفل، إلا لو الملف فيه `allow_with_listener: true`.
