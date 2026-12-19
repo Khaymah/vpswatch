@@ -73,6 +73,18 @@ func (s *Store) EventsBetween(ctx context.Context, from, to time.Time, limit int
 	if err != nil {
 		return nil, fmt.Errorf("store: query events: %w", err)
 	}
+	return scanEvents(rows)
+}
+
+func (s *Store) EventsOfKind(ctx context.Context, kind string, since time.Time, limit int) ([]model.Event, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, at, kind, severity, group_key, path, detail, text_ar, text_en FROM events WHERE kind = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT ?`, kind, since.Unix(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: query events: %w", err)
+	}
+	return scanEvents(rows)
+}
+
+func scanEvents(rows *sql.Rows) ([]model.Event, error) {
 	defer func() { _ = rows.Close() }()
 	var out []model.Event
 	for rows.Next() {

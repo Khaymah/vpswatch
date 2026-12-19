@@ -13,6 +13,7 @@ if [ -d /run/systemd/system ]; then
 	systemd-tmpfiles --create /usr/lib/tmpfiles.d/vpswatch.conf || true
 	systemctl daemon-reload || true
 	systemctl enable vpswatch-agent.service vpswatch-web.service >/dev/null 2>&1 || true
+	systemctl enable --now vpswatch-act.socket >/dev/null 2>&1 || true
 	systemctl restart vpswatch-agent.service vpswatch-web.service || true
 fi
 

@@ -87,6 +87,7 @@ var happenedLines = []eventLine{
 	{model.EventAppDeployed, func(n int) string { return "نُشرت نسخ جديدة " + arTimes(n) }, "1 deploy", "%d deploys"},
 	{model.EventPackagesChanged, func(n int) string { return "تغيّرت حزم النظام " + arTimes(n) }, "system packages changed once", "system packages changed %d times"},
 	{model.EventFindingOpened, func(n int) string { return "ظهرت " + arProblems(n) }, "1 problem appeared", "%d problems appeared"},
+	{model.EventActionRun, func(n int) string { return "نُفّذت إجراءات من vpswatch " + arTimes(n) }, "1 action run from vpswatch", "%d actions run from vpswatch"},
 }
 
 func countText(n int, l eventLine) model.Text {

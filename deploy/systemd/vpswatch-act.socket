@@ -1,0 +1,16 @@
+[Unit]
+Description=vpswatch allowed actions (executor socket, ADR-0011)
+Documentation=https://github.com/Khaymah/vpswatch
+
+[Socket]
+ListenStream=/run/vpswatch-act/act.sock
+SocketUser=vpswatch
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

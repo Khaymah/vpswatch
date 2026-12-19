@@ -33,6 +33,9 @@ func (a *writeAgent) Call(ctx context.Context, method string, params, out any) e
 	if a.err != nil {
 		return a.err
 	}
+	if method == ipc.MethodActionsList {
+		return json.Unmarshal([]byte(`{"history":[{"id":"redis","ok":false,"output":"secret-ish","error":"boom"}]}`), out)
+	}
 	return json.Unmarshal([]byte(`{"ok":true}`), out)
 }
 
@@ -209,5 +212,63 @@ func TestChatSend_StreamsEventsThenTheResultOrError(t *testing.T) {
 		if lines[0] != `{"event":{"type":"tool","name":"list_apps"}}` || lines[2] != c.last {
 			t.Errorf("%v: lines %q", c.err, lines)
 		}
+	}
+}
+
+func TestActions_LocalSiteOnly(t *testing.T) {
+	agent := &writeAgent{}
+	ss := NewSessions(time.Minute, time.Minute)
+	srv := New(agent, ss)
+	h := srv.Handler()
+	cookie := login(t, srv, ss)
+	if rec := post(h, "/api/actions/prepare", testHost, `{"id":"redis"}`, with(okHeaders, writeHeader, ""), cookie); rec.Code != http.StatusForbidden || agent.calls != 0 {
+		t.Fatalf("prepare without the write header: %d", rec.Code)
+	}
+	if rec := post(h, "/api/actions/prepare", testHost, `{"id":"redis","session":"web-other"}`, okHeaders, cookie); rec.Code != http.StatusBadRequest {
+		t.Fatalf("a body naming the session was accepted: %d", rec.Code)
+	}
+	rec := post(h, "/api/actions/prepare", testHost, `{"id":"redis"}`, okHeaders, cookie)
+	if rec.Code != http.StatusOK || agent.method != ipc.MethodActionPrepare || agent.params["id"] != "redis" || !strings.HasPrefix(agent.params["session"].(string), "web-") {
+		t.Fatalf("prepare: %d %s %+v", rec.Code, rec.Body, agent.params)
+	}
+	session := agent.params["session"]
+	rec = post(h, "/api/actions/run", testHost, `{"id":"redis","nonce":"n1","source":"chat"}`, okHeaders, cookie)
+	if rec.Code != http.StatusOK || agent.method != ipc.MethodActionRun || agent.params["nonce"] != "n1" || agent.params["session"] != session || agent.within < 90*time.Second {
+		t.Fatalf("run: %d %s %+v within %s", rec.Code, rec.Body, agent.params, agent.within)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/actions", nil)
+	req.Host = testHost
+	req.AddCookie(cookie)
+	got := httptest.NewRecorder()
+	h.ServeHTTP(got, req)
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"ssh":true`) || agent.method != ipc.MethodActionsList {
+		t.Fatalf("list: %d %s", got.Code, got.Body)
+	}
+}
+
+func TestActions_RemoteSiteIsRefused(t *testing.T) {
+	agent := &writeAgent{}
+	ss := NewSessions(time.Minute, time.Minute)
+	srv := New(agent, ss)
+	u, _ := url.Parse("https://" + publicHost)
+	h := srv.RemoteHandler(u, []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")})
+	rec := serve(h, reqFrom("GET", "/?t="+ss.MintLogin(publicHost), publicHost, "203.0.113.5:4000"))
+	cookie := rec.Result().Cookies()[0]
+	headers := with(okHeaders, "Origin", "https://"+publicHost)
+	for _, path := range []string{"/api/actions/prepare", "/api/actions/run"} {
+		rec := post(h, path, publicHost, `{"id":"redis","nonce":"n1"}`, headers, cookie)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), SSHOnly) {
+			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	if agent.calls != 0 {
+		t.Fatalf("a remote action reached the agent %d times", agent.calls)
+	}
+	req := reqFrom("GET", "/api/actions", publicHost, "203.0.113.5:4000")
+	req.AddCookie(cookie)
+	got := serve(h, req)
+	body := got.Body.String()
+	if got.Code != http.StatusOK || !strings.Contains(body, `"ssh":false`) || !strings.Contains(body, `"id":"redis"`) || strings.Contains(body, "secret-ish") || strings.Contains(body, "boom") {
+		t.Fatalf("list: %d %s", got.Code, body)
 	}
 }

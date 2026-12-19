@@ -226,6 +226,12 @@ model  ◄── collect  ◄── cmd/vpswatch-agent (wiring)
 - **التقرير** (`analyze.Report`): متوسطات كل group من عينات الساعة، والزيارات اليومية من جدول `traffic_days`، وحصة كل تطبيق ومشروع. الـ CSV بيتبني في الـ agent.
 - **أكتر من سيرفر:** ‏`vpswatch overview` على جهاز المستخدم بيشغّل `vpswatch summary` على كل سيرفر عبر SSH. مفيش listener جديد ولا خدمة مركزية.
 - **`internal/explain`**: طلب واحد لـ Claude بالـ SDK الرسمي، بعد `Redact`. مقفول by default.
+- **الإجراءات المسموحة** (ADR-0011، `internal/act`): ‏`vpswatch act` بيشتغل root لكل اتصال من `vpswatch-act.socket` (`0600` للـ agent، و `SO_PEERCRED`).
+  بيقرا `/etc/vpswatch/actions.yaml` بنفسه (ملك root، `O_NOFOLLOW`، و parse صارم)، وبيقارن hash الأمر اللي اتعرض، وبيرفض لو `web.listen` متحدد من غير `allow_with_listener`.
+  وبعدها flock، وبيعدّ قبل التنفيذ (10 في الساعة، ودقيقتين لنفس الإجراء)، وبيفحص: ‏`LoadState` للخدمة، و daemon بتاع pm2، وملكية شجرة nginx.
+  التنفيذ argv ثابت بـ timeout ‏60 ثانية، و pm2 بـ uid المستخدم و env ثابت، والسجل في `/var/lib/vpswatch-act/audit.log`.
+  الـ agent (`cmd/vpswatch-agent/actions.go`) عنده `actions.list` و `action.prepare` (nonce لـ 60 ثانية مربوط بالـ id والـ hash والـ session) و `action.run`، وكل تنفيذ بيطلّع event ‏`action_run`، وعند البداية بيقارن سجل الـ executor بالـ store.
+  الـ web بيرجّع 403 لأي session ‏remote على `/api/actions/*`. والمحادثة عندها `list_actions` و `propose_action`، وده كارت بس.
 - **المتابعات** (`watches` في الإعدادات): ‏`analyze.Watches` (pure) بيحوّل الشرط اللي استمر مدته لـ `Insight` نوعه `watch`، فالتنبيه بيخرج ويتقفل من الـ dispatcher الموجود. الـ agent شايل وقت بداية كل شرط في الذاكرة بس.
 - **`internal/chat`** (ADR-0010): المحادثة بتشتغل في الـ agent (`chat.send` على الـ IPC)، بنفس المفتاح والتفعيل بتوع `explain`.
   الأدوات read-only على الـ view والـ store (`cmd/vpswatch-agent/chat.go`)، والأداة اللي الـ scope بتاعها مقفول (`ai.chat_scopes`) ما بتتبعتش للموديل أصلاً.

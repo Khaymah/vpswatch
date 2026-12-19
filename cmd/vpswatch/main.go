@@ -30,6 +30,8 @@ server:
   summary                          one-line JSON summary (run by "overview" over SSH)
   launch --port N                  mint a launch token (run by "open" over SSH)
   bridge                           pipe stdio to the web socket (run by "open" over SSH)
+  actions                          list the restart and reload actions allowed in /etc/vpswatch/actions.yaml
+  act                              run one allowed action (started by vpswatch-act.socket, root only)
 
   update [--apply]                 laptop: check for a newer vpswatch; --apply installs it (also checked daily by open)
                                    server (root): check the release channel; --apply installs and restarts
@@ -85,6 +87,10 @@ func dispatch(ctx context.Context, cmd string, args []string) error {
 		return cmdBridge(ctx, args)
 	case "update":
 		return cmdUpdate(ctx, args)
+	case "actions":
+		return cmdActions(ctx, args)
+	case "act":
+		return cmdAct(ctx, args)
 	case "version", "--version", "-version":
 		fmt.Println(version)
 		return nil

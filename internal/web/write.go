@@ -30,6 +30,8 @@ var writePaths = map[string]bool{
 	"/api/insights/explain": true,
 	"/api/chat/send":        true,
 	"/api/chat/delete":      true,
+	"/api/actions/prepare":  true,
+	"/api/actions/run":      true,
 }
 
 type actorKey struct{}

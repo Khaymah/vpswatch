@@ -24,6 +24,7 @@ export const NAV_TECH: NavItem[] = [
   { to: "/services", label: "nav.services", icon: "disk" },
   { to: "/health", label: "nav.health", icon: "health" },
   { to: "/events", label: "nav.events", icon: "events" },
+  { to: "/actions", label: "nav.actions", icon: "load" },
 ];
 
 export const NAV: NavItem[] = [...NAV_MAIN, ...NAV_TECH];

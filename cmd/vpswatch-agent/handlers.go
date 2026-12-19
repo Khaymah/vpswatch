@@ -83,6 +83,7 @@ func (a *agent) handlers() map[string]ipc.Handler {
 	a.reportHandlers(h)
 	a.explainHandlers(h)
 	a.chatHandlers(h)
+	a.actionsHandlers(h)
 	return h
 }
 

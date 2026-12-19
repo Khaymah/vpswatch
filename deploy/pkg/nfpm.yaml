@@ -20,6 +20,10 @@ contents:
     dst: /usr/lib/systemd/system/vpswatch-agent.service
   - src: ./pkg/systemd/vpswatch-web.service
     dst: /usr/lib/systemd/system/vpswatch-web.service
+  - src: ./deploy/systemd/vpswatch-act.socket
+    dst: /usr/lib/systemd/system/vpswatch-act.socket
+  - src: ./pkg/systemd/vpswatch-act@.service
+    dst: /usr/lib/systemd/system/vpswatch-act@.service
   - src: ./deploy/vpswatch.tmpfiles.conf
     dst: /usr/lib/tmpfiles.d/vpswatch.conf
   - src: ./deploy/systemd/web-remote.conf
