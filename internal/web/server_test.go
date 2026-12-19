@@ -132,6 +132,11 @@ func TestServer_Incident_NotFoundAndBadID(t *testing.T) {
 	if rec := do(srv.Handler(), "GET", "/api/incidents/abc", testHost, c); rec.Code != http.StatusBadRequest {
 		t.Errorf("got %d", rec.Code)
 	}
+	for _, bad := range []string{"/api/chats/abc", "/api/chats/0", "/api/chats/-3"} {
+		if rec := do(srv.Handler(), "GET", bad, testHost, c); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d", bad, rec.Code)
+		}
+	}
 }
 
 func TestServer_SPA_FallbackServesHTML(t *testing.T) {

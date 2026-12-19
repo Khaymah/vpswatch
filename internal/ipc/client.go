@@ -26,6 +26,20 @@ func WithTimeout(ctx context.Context, d time.Duration) context.Context {
 	return context.WithValue(ctx, timeoutKey{}, d)
 }
 
+type eventsKey struct{}
+
+func WithEvents(ctx context.Context, on func(json.RawMessage)) context.Context {
+	return context.WithValue(ctx, eventsKey{}, on)
+}
+
+func Events(ctx context.Context) func(json.RawMessage) {
+	on, _ := ctx.Value(eventsKey{}).(func(json.RawMessage))
+	if on == nil {
+		return func(json.RawMessage) {}
+	}
+	return on
+}
+
 func Timeout(ctx context.Context) (time.Duration, bool) {
 	d, ok := ctx.Value(timeoutKey{}).(time.Duration)
 	return d, ok && d > 0
@@ -44,6 +58,8 @@ func (c *Client) Call(ctx context.Context, method string, params, out any) error
 		return fmt.Errorf("ipc: dial %s: %w", c.path, err)
 	}
 	defer func() { _ = conn.Close() }()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	}
@@ -56,13 +72,22 @@ func (c *Client) Call(ctx context.Context, method string, params, out any) error
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
 		return fmt.Errorf("ipc: send %s: %w", method, err)
 	}
-	line, err := bufio.NewReaderSize(conn, 64*1024).ReadBytes('\n')
-	if err != nil {
-		return fmt.Errorf("ipc: read %s: %w", method, err)
-	}
+	on := Events(ctx)
+	r := bufio.NewReaderSize(conn, 64*1024)
 	var resp Response
-	if err := json.Unmarshal(line, &resp); err != nil {
-		return fmt.Errorf("ipc: decode %s: %w", method, err)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			return fmt.Errorf("ipc: read %s: %w", method, err)
+		}
+		resp = Response{}
+		if err := json.Unmarshal(line, &resp); err != nil {
+			return fmt.Errorf("ipc: decode %s: %w", method, err)
+		}
+		if resp.Event == nil {
+			break
+		}
+		on(resp.Event)
 	}
 	if resp.Error != "" {
 		return &RemoteError{Code: resp.Code, Message: resp.Error}

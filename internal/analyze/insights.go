@@ -41,6 +41,7 @@ type InsightsInput struct {
 	Ignored   map[string]bool
 	Posture   model.Posture
 	Incidents []model.Incident
+	Watched   []model.Insight
 }
 
 var severityWeight = map[string]float64{model.SeverityCritical: 100, model.SeverityWarning: 50, model.SeverityInfo: 10}
@@ -81,6 +82,9 @@ func Insights(in InsightsInput) []model.Insight {
 		add(i, true)
 	}
 	for _, i := range slowQueries(in) {
+		add(i, true)
+	}
+	for _, i := range in.Watched {
 		add(i, true)
 	}
 	byGroup := AppOfGroup(in.Apps)

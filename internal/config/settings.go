@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +32,7 @@ const (
 	maxPaths    = 32
 	maxIgnored  = 500
 	maxProjects = 100
+	maxWatches  = 50
 )
 
 type Insights struct {
@@ -63,11 +65,32 @@ type AI struct {
 	Enabled      bool     `yaml:"enabled" json:"enabled"`
 	Model        string   `yaml:"model" json:"model"`
 	PrivatePaths []string `yaml:"private_paths" json:"private_paths"`
+	ChatScopes   []string `yaml:"chat_scopes" json:"chat_scopes"`
 	KeySet       bool     `yaml:"-" json:"key_set"`
 	Key          string   `yaml:"-" json:"key,omitempty"`
 }
 
 const AISecretID = "_ai"
+
+const (
+	ChatScopeSummary   = "summary"
+	ChatScopeApps      = "apps"
+	ChatScopeIncidents = "incidents"
+	ChatScopeEvents    = "events"
+	ChatScopeSecurity  = "security"
+	ChatScopeAppErrors = "app_errors"
+	ChatScopeProcesses = "processes"
+)
+
+var ChatScopes = []string{ChatScopeSummary, ChatScopeApps, ChatScopeIncidents, ChatScopeEvents, ChatScopeSecurity, ChatScopeAppErrors, ChatScopeProcesses}
+
+func DefaultChatScopes() []string {
+	return []string{ChatScopeSummary, ChatScopeApps, ChatScopeIncidents, ChatScopeEvents}
+}
+
+func (a AI) ChatAllows(scope string) bool {
+	return slices.Contains(a.ChatScopes, scope)
+}
 
 type Project struct {
 	Name string   `yaml:"name" json:"name"`
@@ -118,6 +141,7 @@ type Settings struct {
 	Inventory Inventory     `yaml:"inventory" json:"inventory"`
 	Insights  Insights      `yaml:"insights" json:"insights"`
 	Projects  []Project     `yaml:"projects" json:"projects"`
+	Watches   []model.Watch `yaml:"watches" json:"watches"`
 	Update    Update        `yaml:"update" json:"update"`
 	Checks    Checks        `yaml:"checks" json:"checks"`
 	AI        AI            `yaml:"ai" json:"ai"`
@@ -128,7 +152,7 @@ func (c Config) Settings() Settings {
 		Language: c.Language, Onboarded: c.Onboarded, Spike: c.Spike,
 		Alerts:    AlertSettings{MinSeverity: c.Alerts.MinSeverity, Cooldown: c.Alerts.Cooldown, MaxPerHour: c.Alerts.MaxPerHour, Channels: c.Alerts.Channels, Digest: c.Alerts.Digest},
 		Files:     FileSettings{ExtraRoots: c.Files.ExtraRoots, WatchPaths: c.Files.WatchPaths, AuditEvery: c.Files.AuditEvery},
-		Inventory: c.Inventory, Insights: c.Insights, Projects: c.Projects, Update: c.Update, Checks: c.Checks, AI: c.AI,
+		Inventory: c.Inventory, Insights: c.Insights, Projects: c.Projects, Watches: c.Watches, Update: c.Update, Checks: c.Checks, AI: c.AI,
 	}
 }
 
@@ -138,7 +162,11 @@ func (c Config) WithSettings(s Settings) Config {
 	c.Alerts.Channels, c.Alerts.Digest = s.Alerts.Channels, s.Alerts.Digest
 	c.Files.ExtraRoots, c.Files.WatchPaths, c.Files.AuditEvery = s.Files.ExtraRoots, s.Files.WatchPaths, s.Files.AuditEvery
 	c.Inventory, c.Insights, c.Projects, c.Update, c.Checks, c.AI = s.Inventory, s.Insights, s.Projects, s.Update, s.Checks, s.AI
+	c.Watches = s.Watches
 	c.AI.Key, c.AI.KeySet = "", false
+	if c.AI.ChatScopes == nil {
+		c.AI.ChatScopes = DefaultChatScopes()
+	}
 	return c
 }
 
@@ -249,6 +277,13 @@ func (c Config) validateSettings() error {
 	case !modelRe.MatchString(c.AI.Model):
 		return errors.New("config: ai.model must be a Claude model id such as claude-opus-5-5")
 	}
+	scopes := map[string]bool{}
+	for _, sc := range c.AI.ChatScopes {
+		if !slices.Contains(ChatScopes, sc) || scopes[sc] {
+			return fmt.Errorf("config: ai.chat_scopes has an unknown or repeated scope %q", sc)
+		}
+		scopes[sc] = true
+	}
 	seen := map[string]bool{}
 	for _, ch := range c.Alerts.Channels {
 		if err := ch.validate(); err != nil {
@@ -275,6 +310,22 @@ func (c Config) validateSettings() error {
 				return fmt.Errorf("config: project %s has a bad app id", p.Name)
 			}
 		}
+	}
+	if len(c.Watches) > maxWatches {
+		return fmt.Errorf("config: at most %d watches", maxWatches)
+	}
+	ids := map[string]bool{}
+	rules := map[model.Watch]bool{}
+	for _, w := range c.Watches {
+		if err := ValidateWatch(w); err != nil {
+			return err
+		}
+		rule := w
+		rule.ID = ""
+		if ids[w.ID] || rules[rule] {
+			return fmt.Errorf("config: watch %s repeats an id or another watch", w.ID)
+		}
+		ids[w.ID], rules[rule] = true, true
 	}
 	for what, list := range map[string][]string{"files.extra_roots": c.Files.ExtraRoots, "files.watch_paths": c.Files.WatchPaths, "inventory.nginx_conf_dirs": c.Inventory.NginxConfDirs, "checks.backup_dirs": c.Checks.BackupDirs, "ai.private_paths": c.AI.PrivatePaths} {
 		if err := validPaths(what, list); err != nil {
@@ -448,4 +499,28 @@ func LoadWithSettings(configPath string) (cfg Config, overlayErr, err error) {
 		return cfg, fmt.Errorf("config: %s is ignored: %w", file, err), nil
 	}
 	return merged, nil, nil
+}
+
+func ValidateWatch(w model.Watch) error {
+	target, ok := strings.CutPrefix(w.Target, model.WatchTargetApp)
+	if !ok {
+		target, ok = strings.CutPrefix(w.Target, model.WatchTargetProject)
+	}
+	limit := map[string]float64{model.WatchRAMBytes: 1 << 50, model.WatchCPUPct: 100, model.WatchDown: 0, model.WatchRequests24h: 1e9, model.WatchErrorPct: 100}
+	most, known := limit[w.Metric]
+	switch {
+	case !plain(w.ID, 64) || !ok || !plain(target, 256):
+		return fmt.Errorf("config: watch %q needs a plain id and an app: or project: target", w.ID)
+	case !known:
+		return fmt.Errorf("config: watch %s has an unknown metric %q", w.ID, w.Metric)
+	case w.Metric == model.WatchDown && (w.Op != "" || w.Value != 0):
+		return fmt.Errorf("config: watch %s: down takes no op or value", w.ID)
+	case w.Metric != model.WatchDown && (w.Op != model.WatchAbove && w.Op != model.WatchBelow || w.Value < 0 || w.Value > most):
+		return fmt.Errorf("config: watch %s needs op above or below and a value between 0 and %g", w.ID, most)
+	case w.For < 0 || w.For > 24*time.Hour || w.For%time.Minute != 0:
+		return fmt.Errorf("config: watch %s: for must be whole minutes between 0 and 24h", w.ID)
+	case w.Severity != model.SeverityInfo && w.Severity != model.SeverityWarning && w.Severity != model.SeverityCritical:
+		return fmt.Errorf("config: watch %s has an unknown severity", w.ID)
+	}
+	return nil
 }

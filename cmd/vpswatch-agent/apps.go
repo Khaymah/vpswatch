@@ -82,10 +82,18 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 		a.appRecords = byID
 		a.mu.Unlock()
 	}
+	projects := make(map[string][]string, len(conf.Projects))
+	for _, p := range conf.Projects {
+		projects[p.Name] = p.Apps
+	}
+	a.mu.Lock()
+	watched, since := analyze.Watches(analyze.WatchInput{Now: now, Apps: apps, Projects: projects, Watches: conf.Watches, Since: a.watchSince})
+	a.watchSince = since
+	a.mu.Unlock()
 	insights := analyze.Insights(analyze.InsightsInput{
 		Now: now, Apps: apps, Findings: a.view.Findings(), FileAudit: a.view.FileAudit(),
 		Host: snap.Host, Status: snap.Status, DiskTrend: trend,
-		Channels: a.dispatch.Status(), Ignored: conf.Insights.IgnoredAt(now), Posture: a.currentPosture(), Incidents: a.view.Incidents(),
+		Channels: a.dispatch.Status(), Ignored: conf.Insights.IgnoredAt(now), Posture: a.currentPosture(), Incidents: a.view.Incidents(), Watched: watched,
 	})
 	overview := analyze.BuildOverview(now, apps, insights, analyze.DiskForecast(snap.Host, trend))
 	if !a.evaluated.Load() || a.currentPosture().At.IsZero() {

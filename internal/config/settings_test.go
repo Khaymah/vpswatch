@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Khaymah/vpswatch/internal/model"
 )
 
 func TestSettings_RoundTripThroughTheOverlay(t *testing.T) {
@@ -80,6 +82,8 @@ func TestSettings_RejectsHostileValues(t *testing.T) {
 		"digest hour":    func(c *Config) { c.Alerts.Digest.Hour = 24 },
 		"project name":   func(c *Config) { c.Projects = []Project{{Name: ""}} },
 		"sustain":        func(c *Config) { c.Spike.Sustain = 0 },
+		"chat scope":     func(c *Config) { c.AI.ChatScopes = []string{"files"} },
+		"repeated scope": func(c *Config) { c.AI.ChatScopes = []string{ChatScopeApps, ChatScopeApps} },
 	}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
@@ -157,5 +161,63 @@ func TestEditablePath_DeniesSensitiveRoots(t *testing.T) {
 	s.Checks.BackupDirs, s.Files.ExtraRoots = []string{"/backup"}, []string{"/data"}
 	if got := s.EditablePaths(); len(got) != 5 {
 		t.Errorf("editable paths %v", got)
+	}
+}
+
+func TestChatScopes_DefaultWhenMissingAndKeptWhenEmptied(t *testing.T) {
+	c := Default().WithSettings(Settings{AI: AI{Model: "claude-opus-5-5"}})
+	if !c.AI.ChatAllows(ChatScopeSummary) || c.AI.ChatAllows(ChatScopeProcesses) || c.AI.ChatAllows(ChatScopeSecurity) {
+		t.Errorf("an old settings file should get the default scopes: %v", c.AI.ChatScopes)
+	}
+	none := Default().WithSettings(Settings{AI: AI{Model: "claude-opus-5-5", ChatScopes: []string{}}})
+	if len(none.AI.ChatScopes) != 0 {
+		t.Errorf("turning every scope off was undone: %v", none.AI.ChatScopes)
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, SettingsFile)
+	if err := SaveSettings(file, none.Settings()); err != nil {
+		t.Fatal(err)
+	}
+	back, _, err := LoadSettings(file)
+	if err != nil || back.AI.ChatScopes == nil || len(back.AI.ChatScopes) != 0 {
+		t.Errorf("empty scopes after a save and load: %#v %v", back.AI.ChatScopes, err)
+	}
+}
+
+func TestValidate_Watches(t *testing.T) {
+	ok := model.Watch{ID: "w1", Target: "app:pm2:api", Metric: model.WatchCPUPct, Op: model.WatchAbove, Value: 80, For: 5 * time.Minute, Severity: model.SeverityWarning}
+	c := Default()
+	c.Watches = []model.Watch{ok, {ID: "w2", Target: "project:shop", Metric: model.WatchDown, Severity: model.SeverityCritical}}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	bad := map[string]func(w *model.Watch){
+		"no target kind": func(w *model.Watch) { w.Target = "pm2:api" },
+		"unknown metric": func(w *model.Watch) { w.Metric = "disk" },
+		"no op":          func(w *model.Watch) { w.Op = "" },
+		"over 100%":      func(w *model.Watch) { w.Value = 101 },
+		"too long":       func(w *model.Watch) { w.For = 25 * time.Hour },
+		"bad severity":   func(w *model.Watch) { w.Severity = "loud" },
+		"control chars":  func(w *model.Watch) { w.ID = "a\nb" },
+		"down with op":   func(w *model.Watch) { w.Metric = model.WatchDown },
+		"half a minute":  func(w *model.Watch) { w.For = 90 * time.Second },
+	}
+	for name, change := range bad {
+		w := ok
+		change(&w)
+		c.Watches = []model.Watch{w}
+		if c.Validate() == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	c.Watches = []model.Watch{ok, ok}
+	if c.Validate() == nil {
+		t.Error("a repeated id was accepted")
+	}
+	twin := ok
+	twin.ID = "w9"
+	c.Watches = []model.Watch{ok, twin}
+	if c.Validate() == nil {
+		t.Error("the same rule twice was accepted")
 	}
 }

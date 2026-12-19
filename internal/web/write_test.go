@@ -87,6 +87,8 @@ func TestWrite_GuardsOnTheLocalSite(t *testing.T) {
 		{"cross-site fetch", "/api/settings", with(okHeaders, "Sec-Fetch-Site", "cross-site"), []*http.Cookie{cookie}, http.StatusForbidden},
 		{"read path", "/api/live", okHeaders, []*http.Cookie{cookie}, http.StatusMethodNotAllowed},
 		{"unknown write path", "/api/settings/other", okHeaders, []*http.Cookie{cookie}, http.StatusMethodNotAllowed},
+		{"chat without write header", "/api/chat/send", with(okHeaders, writeHeader, ""), []*http.Cookie{cookie}, http.StatusForbidden},
+		{"chat delete cross-site", "/api/chat/delete", with(okHeaders, "Origin", "https://evil.example"), []*http.Cookie{cookie}, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if rec := post(h, c.target, testHost, body, c.headers, c.cookies...); rec.Code != c.want {
@@ -120,6 +122,15 @@ func TestWrite_GuardsOnTheLocalSite(t *testing.T) {
 	agent.err = nil
 	if rec := post(h, "/api/insights/explain", testHost, `{"id":"disk_filling","lang":"ar"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodInsightExplain || agent.within < 90*time.Second {
 		t.Errorf("explain: %d %s within %s", rec.Code, agent.method, agent.within)
+	}
+	if rec := post(h, "/api/chat/send", testHost, `{"conversation_id":3,"text":"why slow?","page":"/apps","lang":"en"}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodChatSend || agent.within < 3*time.Minute || agent.params["text"] != "why slow?" || agent.params["conversation_id"] != float64(3) {
+		t.Errorf("chat send: %d %s within %s %+v", rec.Code, agent.method, agent.within, agent.params)
+	}
+	if rec := post(h, "/api/chat/send", testHost, `{"conversation_id":-1,"text":"x"}`, okHeaders, cookie); rec.Code != http.StatusBadRequest {
+		t.Errorf("negative conversation: %d", rec.Code)
+	}
+	if rec := post(h, "/api/chat/delete", testHost, `{"all":true}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodChatDelete || agent.params["all"] != true {
+		t.Errorf("chat delete: %d %+v", rec.Code, agent.params)
 	}
 	if rec := post(h, "/api/insights/ignore", testHost, `{"id":"unused_apps","days":7}`, okHeaders, cookie); rec.Code != http.StatusOK || agent.method != ipc.MethodInsightIgnore || agent.params["id"] != "unused_apps" {
 		t.Errorf("ignore: %d %+v", rec.Code, agent.params)
@@ -163,5 +174,40 @@ func TestWrite_RemoteNeedsAFreshSession(t *testing.T) {
 	}
 	if agent.calls != 1 {
 		t.Errorf("agent calls %d", agent.calls)
+	}
+}
+
+type streamAgent struct{ err error }
+
+func (a streamAgent) Call(ctx context.Context, _ string, _, out any) error {
+	on := ipc.Events(ctx)
+	on(json.RawMessage(`{"type":"tool","name":"list_apps"}`))
+	on(json.RawMessage(`{"type":"text","text":"hi"}`))
+	if a.err != nil {
+		return a.err
+	}
+	return json.Unmarshal([]byte(`{"conversation_id":4}`), out)
+}
+
+func TestChatSend_StreamsEventsThenTheResultOrError(t *testing.T) {
+	ss := NewSessions(time.Minute, time.Minute)
+	for _, c := range []struct {
+		err  error
+		last string
+	}{
+		{nil, `{"result":{"conversation_id":4}}`},
+		{ipc.Invalid(errors.New("the hourly limit of chat messages is reached")), `{"error":{"kind":"invalid","message":"the hourly limit of chat messages is reached"}}`},
+		{errors.New("boom"), `{"error":{"kind":"down"}}`},
+	} {
+		srv := New(streamAgent{err: c.err}, ss)
+		cookie := login(t, srv, ss)
+		rec := post(srv.Handler(), "/api/chat/send", testHost, `{"text":"hi"}`, okHeaders, cookie)
+		lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/x-ndjson" || rec.Header().Get("X-Accel-Buffering") != "no" || len(lines) != 3 {
+			t.Fatalf("%v: %d %v %q", c.err, rec.Code, rec.Header(), rec.Body)
+		}
+		if lines[0] != `{"event":{"type":"tool","name":"list_apps"}}` || lines[2] != c.last {
+			t.Errorf("%v: lines %q", c.err, lines)
+		}
 	}
 }

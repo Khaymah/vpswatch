@@ -34,9 +34,10 @@ const base = (): SettingsData => ({
   inventory: { panel: "auto", nginx_conf_dirs: null },
   insights: { unused_after_days: 14, ignored: null },
   projects: null,
+  watches: null,
   update: { channel: "auto" },
   checks: { sites: true, backup_dirs: null },
-  ai: { enabled: false, model: "claude-opus-5-5", private_paths: null, key_set: false },
+  ai: { enabled: false, model: "claude-opus-5-5", private_paths: null, chat_scopes: null, key_set: false },
 });
 
 describe("channel payload", () => {

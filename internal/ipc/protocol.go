@@ -34,6 +34,10 @@ const (
 	MethodReportCSV      = "report.csv"
 	MethodInsightExplain = "insight.explain"
 	MethodServiceErrors  = "service.errors"
+	MethodChatList       = "chat.list"
+	MethodChatGet        = "chat.get"
+	MethodChatSend       = "chat.send"
+	MethodChatDelete     = "chat.delete"
 )
 
 const maxRequestBytes = 1 << 20
@@ -69,6 +73,7 @@ type Request struct {
 
 type Response struct {
 	ID     uint64          `json:"id"`
+	Event  json.RawMessage `json:"event,omitempty"`
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  string          `json:"error,omitempty"`
 	Code   string          `json:"code,omitempty"`

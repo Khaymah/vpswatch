@@ -4,6 +4,9 @@ import { Icon } from "./Icon";
 import { Ltr } from "./Ltr";
 import { VersionRows, useVersions } from "./Versions";
 import { useLive, useStatus } from "../lib/hooks";
+import { useSheets } from "../lib/sheets";
+import { Link, useNav } from "../lib/router";
+import { useChatAvailable } from "../lib/chat";
 import { fetchServers, switchServer, type OpenerServers } from "../lib/opener";
 import { dataOf } from "../lib/feed";
 import { bytes, isZeroTime, relative, uptime } from "../lib/format";
@@ -119,6 +122,19 @@ function ServerMenu() {
   );
 }
 
+function ChatButton() {
+  const available = useChatAvailable();
+  const { stack } = useSheets();
+  const { loc } = useNav();
+  if (!available || loc.path === "/chat") return null;
+  const from = [loc.path, ...stack.map((s) => `${s.kind}:${s.id}`)].join(" ");
+  return (
+    <Link to={`/chat?from=${encodeURIComponent(from)}`} className="icon-btn chat-btn edge-light" aria-label={t("chat.open")} title={t("chat.open")}>
+      <Icon name="chat" size={18} />
+    </Link>
+  );
+}
+
 export function Header({ title, open, onMenu, onSearch }: { title: string; open: boolean; onMenu: () => void; onSearch: () => void }) {
   const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
   return (
@@ -134,6 +150,7 @@ export function Header({ title, open, onMenu, onSearch }: { title: string; open:
         <span className="search-text">{t("header.search")}</span>
         <kbd dir="ltr">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
+      <ChatButton />
       <Bell />
       <StatusDot />
     </header>

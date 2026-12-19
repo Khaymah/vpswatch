@@ -72,11 +72,13 @@ type agent struct {
 	unitStates     map[string]string
 	groupStats     map[string]analyze.GroupStats
 	diskTrend      []model.HostPoint
+	watchSince     map[string]time.Time
 	appRecords     map[string]model.AppRecord
 	appMarks       map[string]appMark
 	packagesAt     time.Time
 	post           postureState
 	explain        explainState
+	chat           chatState
 }
 
 func newAgent(cfg, base config.Config) (*agent, error) {

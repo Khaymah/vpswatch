@@ -53,7 +53,13 @@ func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
 		if err := json.Unmarshal(sc.Bytes(), &req); err != nil {
 			resp.Error, resp.Code = "ipc: bad request", "bad_request"
 		} else {
-			resp = s.dispatch(ctx, req)
+			resp = s.dispatch(context.WithValue(ctx, emitKey{}, emitter(func(v any) error {
+				b, err := json.Marshal(v)
+				if err != nil {
+					return err
+				}
+				return enc.Encode(Response{ID: req.ID, Event: b})
+			})), req)
 		}
 		if err := enc.Encode(resp); err != nil {
 			return
@@ -89,4 +95,15 @@ func (s *Server) dispatch(ctx context.Context, req Request) Response {
 	}
 	resp.Result = b
 	return resp
+}
+
+type emitKey struct{}
+
+type emitter func(v any) error
+
+func Emit(ctx context.Context, v any) error {
+	if e, ok := ctx.Value(emitKey{}).(emitter); ok {
+		return e(v)
+	}
+	return nil
 }
