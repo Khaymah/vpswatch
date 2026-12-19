@@ -144,6 +144,7 @@ type Overview struct {
 	Capacity  Capacity  `json:"capacity"`
 	AppCounts AppCounts `json:"app_counts"`
 	Cleanup   Cleanup   `json:"cleanup"`
+	Warming   bool      `json:"warming,omitempty"`
 }
 
 type AppCounts struct {

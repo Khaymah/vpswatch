@@ -137,6 +137,7 @@ func (a *agent) evaluate(ctx context.Context, now time.Time) {
 	a.mu.Unlock()
 	a.diffFindings(now, findings)
 	a.view.SetServices(analyze.Services(analyze.ServicesInput{Groups: snap.Groups, Stats: stats, Inventory: inv, Findings: findings, Now: now}), findings)
+	a.evaluated.Store(true)
 }
 
 const unseenGrace = 15 * time.Minute

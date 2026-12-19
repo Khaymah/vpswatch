@@ -292,6 +292,7 @@ export const ar = {
   "sheet.insightGoneHint": "ربما زال السبب أو تجاهلته. ارجع إلى الرئيسية.",
   "home.attention": "ما يحتاج انتباهك",
   "home.attentionEmpty": "لا شيء يحتاج انتباهك الآن",
+  "home.attentionWarming": "الفحص الأول لم يكتمل بعد، وتظهر النتائج خلال دقيقتين",
   "home.cleanup": "ما يمكن حذفه أو إيقافه",
   "home.cleanupEmpty": "لا يوجد شيء يمكن حذفه الآن",
   "home.cleanupSummary": "يمكنك توفير {ram} من الذاكرة و{disk} من القرص.",

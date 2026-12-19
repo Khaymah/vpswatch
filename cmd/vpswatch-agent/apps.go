@@ -96,6 +96,9 @@ func (a *agent) buildApps(ctx context.Context, now time.Time) {
 		Channels: a.dispatch.Status(), Ignored: conf.Insights.IgnoredAt(now), Posture: a.currentPosture(), Incidents: a.view.Incidents(), Watched: watched,
 	})
 	overview := analyze.BuildOverview(now, apps, insights, analyze.DiskForecast(snap.Host, trend))
+	if !a.evaluated.Load() || a.currentPosture().At.IsZero() {
+		analyze.MarkWarming(&overview)
+	}
 	a.view.SetApps(apps, overview)
 	a.dispatch.Insights(now, insights)
 	if d := conf.Alerts.Digest; d.Enabled && a.dispatch.DigestDue(now, d.Weekday, d.Hour) {

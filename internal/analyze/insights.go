@@ -498,6 +498,13 @@ func fromFinding(now time.Time, f model.Finding, appID string) (model.Insight, b
 	return i, true
 }
 
+func MarkWarming(o *model.Overview) {
+	o.Warming = true
+	if o.Level == model.LevelNormal {
+		o.Summary = model.Text{AR: "السيرفر يعمل، والفحص الأول لم يكتمل بعد، وتظهر النتائج خلال دقيقتين.", EN: "The server is running. The first checks are still in progress; results appear within two minutes."}
+	}
+}
+
 func BuildOverview(now time.Time, apps []model.App, insights []model.Insight, capacity model.Capacity) model.Overview {
 	o := model.Overview{At: now, Level: model.LevelNormal, Insights: insights, Capacity: capacity}
 	if insights == nil {
