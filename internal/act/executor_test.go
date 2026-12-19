@@ -374,3 +374,10 @@ func TestCleanOutput_CapsAndMasks(t *testing.T) {
 		t.Fatalf("len %d: %q", len(got), got[:80])
 	}
 }
+
+func TestNginxTree_MissingConfSaysWhatToSet(t *testing.T) {
+	err := NginxTree(filepath.Join(t.TempDir(), "nginx.conf"))
+	if err == nil || !strings.Contains(err.Error(), "set conf") {
+		t.Fatalf("got %v", err)
+	}
+}

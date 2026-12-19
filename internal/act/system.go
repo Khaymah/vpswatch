@@ -37,7 +37,7 @@ func SystemCheck(ctx context.Context, a Action) (*Account, error) {
 	case UnitRestart:
 		return nil, checkUnit(ctx, a.Target)
 	case NginxReload:
-		return nil, NginxTree(NginxConf)
+		return nil, NginxTree(a.NginxConfPath())
 	case PM2Restart:
 		return checkPM2(a)
 	}
@@ -114,6 +114,9 @@ func checkPM2(a Action) (*Account, error) {
 }
 
 func NginxTree(root string) error {
+	if _, err := os.Stat(root); errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("act: nginx: %s does not exist; set conf in actions.yaml to the path of nginx.conf", root)
+	}
 	queue := []string{root}
 	seen := map[string]bool{}
 	for len(queue) > 0 {
@@ -153,7 +156,7 @@ func NginxTree(root string) error {
 		for _, ref := range nginxRefs(b) {
 			bases := []string{""}
 			if !filepath.IsAbs(ref) {
-				bases = []string{filepath.Dir(root), "/usr/share/nginx", "/usr/lib/nginx", "/etc/nginx"}
+				bases = []string{filepath.Dir(root), filepath.Dir(filepath.Dir(root)), "/usr/share/nginx", "/usr/lib/nginx", "/etc/nginx"}
 			}
 			for _, base := range bases {
 				pat := filepath.Join(base, ref)
