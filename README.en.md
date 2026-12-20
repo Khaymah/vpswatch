@@ -352,6 +352,7 @@ sudo vpswatch actions
 ```
 
 - Three verbs only: restart a pm2 app, restart a `.service`, or run `nginx -t` and reload nginx if the test passes. There is no free shell.
+- nginx is tested with `/etc/nginx/nginx.conf`. If yours lives elsewhere (aaPanel: `/www/server/nginx/conf/nginx.conf`), add `conf: <path>` to the `nginx_reload` action.
 - The file is owned by root and cannot be changed from the dashboard. A separate root executor (`vpswatch-act.socket`, systemd only) reads it again before each run and runs a fixed command with no shell.
 - The **Actions** page shows the exact command before you confirm. The chat can suggest a listed action as a card, and it runs only when you click.
 - Actions run only from a dashboard opened over SSH. With `web.listen` set they are off, unless the file has `allow_with_listener: true`.

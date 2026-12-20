@@ -374,3 +374,23 @@ func TestCleanOutput_CapsAndMasks(t *testing.T) {
 		t.Fatalf("len %d: %q", len(got), got[:80])
 	}
 }
+
+func TestCleanOutput_KeepsDetailAndDropsTables(t *testing.T) {
+	out := "[PM2] Applying action restartProcessId on app [est8-server](ids: [ 2 ])\n[PM2] [est8-server](2) \u2713\n\u250c\u2500\u2500\u252c\u2500\u2500\u2510\n\u2502 2  \u2502 est8-server \u2502\n\u2514\u2500\u2500\u2534\u2500\u2500\u2518\nnginx: [emerg] unknown directive \"proxy_pas\" in /www/server/panel/vhost/nginx/shop.conf:42\nAuthorization: Bearer abc.def"
+	got := cleanOutput(out)
+	for _, want := range []string{"est8-server](2)", "shop.conf:42", `"proxy_pas"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lost %q in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "\u2502") || strings.Contains(got, "abc.def") {
+		t.Errorf("kept a table row or a secret: %q", got)
+	}
+}
+
+func TestNginxTree_MissingConfSaysWhatToSet(t *testing.T) {
+	err := NginxTree(filepath.Join(t.TempDir(), "nginx.conf"))
+	if err == nil || !strings.Contains(err.Error(), "set conf") {
+		t.Fatalf("got %v", err)
+	}
+}

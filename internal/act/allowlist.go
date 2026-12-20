@@ -41,6 +41,14 @@ type Action struct {
 	Target string `yaml:"target,omitempty" json:"target,omitempty"`
 	User   string `yaml:"user,omitempty" json:"user,omitempty"`
 	PM2Bin string `yaml:"pm2_bin,omitempty" json:"pm2_bin,omitempty"`
+	Conf   string `yaml:"conf,omitempty" json:"conf,omitempty"`
+}
+
+func (a Action) NginxConfPath() string {
+	if a.Conf != "" {
+		return a.Conf
+	}
+	return NginxConf
 }
 
 type Allowlist struct {
@@ -114,6 +122,9 @@ func (a Action) Validate() error {
 		if !binRe.MatchString(a.PM2Bin) || filepath.Clean(a.PM2Bin) != a.PM2Bin || filepath.Base(a.PM2Bin) != "pm2" {
 			return bad("pm2_bin must be the absolute path of pm2")
 		}
+		if a.Conf != "" {
+			return bad("conf is only for nginx_reload")
+		}
 	case UnitRestart:
 		if !unitRe.MatchString(a.Target) || strings.Contains(a.Target, "@") {
 			return bad("target must be a plain .service name")
@@ -126,9 +137,15 @@ func (a Action) Validate() error {
 		if a.User != "" || a.PM2Bin != "" {
 			return bad("user and pm2_bin are only for pm2_restart")
 		}
+		if a.Conf != "" {
+			return bad("conf is only for nginx_reload")
+		}
 	case NginxReload:
 		if a.Target != "" || a.User != "" || a.PM2Bin != "" {
 			return bad("nginx_reload takes no target")
+		}
+		if a.Conf != "" && (!binRe.MatchString(a.Conf) || filepath.Clean(a.Conf) != a.Conf || !strings.HasSuffix(a.Conf, ".conf")) {
+			return bad("conf must be the absolute path of nginx.conf")
 		}
 	default:
 		return bad("verb must be pm2_restart, unit_restart or nginx_reload")
@@ -143,7 +160,7 @@ func (a Action) Steps() [][]string {
 	case UnitRestart:
 		return [][]string{{"systemctl", "--no-ask-password", "restart", "--", a.Target}}
 	case NginxReload:
-		return [][]string{{"nginx", "-t", "-c", NginxConf}, {"systemctl", "--no-ask-password", "reload", "--", "nginx.service"}}
+		return [][]string{{"nginx", "-t", "-c", a.NginxConfPath()}, {"systemctl", "--no-ask-password", "reload", "--", "nginx.service"}}
 	}
 	return nil
 }
