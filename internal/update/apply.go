@@ -160,7 +160,15 @@ func reports(ctx context.Context, bin string, args []string, want string) error 
 }
 
 func syncFile(p string) error {
-	f, err := os.Open(p)
+	fi, err := os.Stat(p)
+	if err != nil {
+		return err
+	}
+	flag := os.O_RDWR
+	if fi.IsDir() {
+		flag = os.O_RDONLY
+	}
+	f, err := os.OpenFile(p, flag, 0)
 	if err != nil {
 		return err
 	}
