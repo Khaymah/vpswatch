@@ -46,6 +46,17 @@ var (
 	errorWords = []string{"error", "exception", "fatal", "fail", "panic", "econn", "etimedout", "enotfound", "eaddrinuse", "unhandled", "rejected", "denied", "refused", "timeout", "killed", "segfault", "out of memory", "cannot", "undefined", "warning"}
 )
 
+func Redact(line string) string {
+	s := ansiRe.ReplaceAllString(line, "")
+	s = model.PlainText(strings.ReplaceAll(s, "\t", " "), maxLine)
+	s = jwtRe.ReplaceAllString(s, "<token>")
+	s = awsKeyRe.ReplaceAllString(s, "<token>")
+	s = bearerRe.ReplaceAllString(s, "$1 <secret>")
+	s = secretRe.ReplaceAllString(s, "$1=<secret>")
+	s = emailRe.ReplaceAllString(s, "<email>")
+	return strings.TrimSpace(s)
+}
+
 func Mask(line string) string {
 	s := ansiRe.ReplaceAllString(line, "")
 	s = model.PlainText(strings.ReplaceAll(s, "\t", " "), maxLine)

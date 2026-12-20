@@ -201,9 +201,14 @@ func cleanOutput(s string) string {
 	if len(s) > 4*MaxOutput {
 		s = s[len(s)-4*MaxOutput:]
 	}
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	for i, l := range lines {
-		lines[i] = applog.Mask(l)
+	var lines []string
+	for _, l := range strings.Split(strings.TrimSpace(s), "\n") {
+		if strings.ContainsAny(l, "│┌└├┬┴┼─") {
+			continue
+		}
+		if l = applog.Redact(l); l != "" {
+			lines = append(lines, l)
+		}
 	}
 	s = strings.Join(lines, "\n")
 	if len(s) > MaxOutput {
