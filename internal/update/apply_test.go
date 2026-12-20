@@ -187,3 +187,17 @@ func TestTrustedURL(t *testing.T) {
 		t.Error("default updater downloaded from a non-GitHub URL")
 	}
 }
+
+func TestSyncFile_FileAndDir(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "vpswatch.exe")
+	if err := os.WriteFile(p, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := syncFile(p); err != nil {
+		t.Fatalf("file: %v", err)
+	}
+	if err := syncFile(dir); err != nil {
+		t.Fatalf("dir: %v", err)
+	}
+}
